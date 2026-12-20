@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16081f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>家庭 KTV 點歌</title>
+<style>
+:root{--bg:#16081f;--card:#241133;--line:#3a2150;--ink:#f6eefc;--mute:#b9a6c9;--acc:#ff3d8b;--acc2:#ffd23f;--ok:#3ddc97}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;cursor:pointer;border-radius:12px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+input{font:inherit;font-size:17px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:8px}
+.top h1{font-size:20px;margin:0;flex:1;letter-spacing:.5px}
+.top h1 b{color:var(--acc)}
+.pill{background:var(--card);padding:6px 12px;font-size:14px;min-height:36px}
+.now{font-size:13px;color:var(--mute);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now b{color:var(--acc2);font-weight:600}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+nav button{background:var(--card);padding:10px 0;font-size:15px;min-height:44px}
+nav button.on{background:var(--acc);color:#fff;font-weight:700}
+nav .cnt{display:inline-block;min-width:20px;padding:0 5px;margin-left:4px;border-radius:10px;background:var(--acc2);color:#000;font-size:12px;font-weight:700}
+main{padding:10px 12px calc(90px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
+</style>
+<header>
+  <div class="top">
+    <h1>家庭 <b>KTV</b> 點歌</h1>
+    <button class="pill" id="btnCfg">設定</button>
+  </div>
+  <div class="now" id="now">尚未連線</div>
+  <nav id="nav">
+    <button data-v="search" class="on">搜尋</button>
+    <button data-v="lists">歌單</button>
+    <button data-v="queue">已點<span class="cnt" id="qcnt">0</span></button>
+    <button data-v="remote">遙控</button>
+  </nav>
+</header>
+
+<style>
+.sbox{display:flex;gap:6px}
+.sbox input{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--ink);padding:10px 12px;min-height:48px}
+.sbox button{background:var(--line);padding:0 14px;min-width:48px}
+.modes{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}
+.modes button{background:var(--card);padding:6px 12px;font-size:14px;min-height:36px}
+.modes button.on{background:var(--acc2);color:#000;font-weight:700}
+.hint{color:var(--mute);font-size:13px;margin:4px 0 8px}
+.zy{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin-bottom:10px}
+.zy button{background:var(--card);border:1px solid var(--line);font-size:20px;padding:8px 0;min-height:46px}
+.zy button:active{background:var(--acc)}
+.zy .fn{background:var(--line);font-size:15px}
+.zy .wide{grid-column:span 2}
+.len{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0 10px;align-items:center;font-size:14px;color:var(--mute)}
+.len button{background:var(--card);padding:4px 10px;min-height:34px;font-size:14px}
+.len button.on{background:var(--ok);color:#000;font-weight:700}
+.singers{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}
+.singers button{flex:none;background:var(--line);padding:6px 12px;font-size:14px;min-height:36px}
+</style>
+<main>
+<section id="v-search">
+  <div class="sbox">
+    <input id="q" type="search" autocomplete="off" placeholder="輸入歌名、歌手，或用下方注音首字">
+    <button id="btnClr" aria-label="清除">✕</button>
+  </div>
+  <div class="modes" id="modes">
+    <button data-m="zy" class="on">注音首字</button>
+    <button data-m="txt">打字</button>
+  </div>
+  <div class="hint" id="zyHint">每個字按第一個注音，例如「孤勇者」→ ㄍㄩㄓ；「愛很簡單」→ ㄞㄏㄐㄉ</div>
+  <div class="zy" id="zy"></div>
+  <div class="len" id="len"></div>
+  <div class="singers" id="singers"></div>
+  <div id="results"></div>
+  <div class="more" id="moreWrap"></div>
+</section>
+
+<style>
+.song{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.song .t{flex:1}
+.song .n{font-size:17px;font-weight:600;line-height:1.3}
+.song .s{font-size:13px;color:var(--mute)}
+.tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:6px;background:var(--line);color:var(--mute);margin-left:6px;vertical-align:2px;font-weight:400}
+.song button{min-height:44px;padding:0 14px;font-size:15px}
+.add{background:var(--acc);color:#fff;font-weight:700}
+.sec{background:var(--card);border:1px solid var(--line)}
+.del{background:#4a1a2a;color:#ffb3c7}
+.empty{color:var(--mute);text-align:center;padding:30px 0}
+.more button,.morebtn{display:block;width:100%;background:var(--card);padding:12px;margin-top:10px;min-height:48px}
+.lists{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.lists button{background:var(--card);padding:8px 14px;min-height:40px}
+.lists button.on{background:var(--acc2);color:#000;font-weight:700}
+h2{font-size:16px;margin:14px 0 4px;color:var(--acc2)}
+.playing{background:linear-gradient(90deg,#3a1450,transparent);border-radius:10px;padding-left:8px}
+</style>
+<section id="v-lists" class="hide">
+  <div class="lists" id="listTabs"></div>
+  <div id="listSongs"></div>
+  <div id="listMore"></div>
+</section>
+
+<section id="v-queue" class="hide">
+  <div class="hint">「置頂」把歌移到下一首；「刪除」從已點清單移除。</div>
+  <div id="queue"></div>
+  <h2>已唱</h2>
+  <div id="sung"></div>
+</section>
+
+<style>
+.rgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}
+.rgrid button{background:var(--card);border:1px solid var(--line);padding:16px 4px;min-height:72px;font-size:17px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.rgrid button small{font-size:12px;color:var(--mute)}
+.rgrid .big{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.rgrid .y{background:var(--acc2);border-color:var(--acc2);color:#000;font-weight:700}
+.rgrid button:active{transform:scale(.97)}
+.rtitle{font-size:14px;color:var(--mute);margin:18px 0 0}
+</style>
+<section id="v-remote" class="hide">
+  <div class="rgrid" id="r1"></div>
+  <div class="rtitle">音量</div>
+  <div class="rgrid" id="r2"></div>
+  <div class="rtitle">升降調</div>
+  <div class="rgrid" id="r3"></div>
+</section>
+</main>
+
+<style>
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000c;color:#fff;padding:10px 18px;border-radius:24px;font-size:15px;z-index:20;max-width:90vw;text-align:center;transition:opacity .2s;pointer-events:none}
+.dlg{position:fixed;inset:0;background:#000a;z-index:30;display:flex;align-items:flex-end;justify-content:center}
+.dlg .box{background:var(--card);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.dlg h3{margin:0 0 8px}
+.dlg p{font-size:14px;color:var(--mute);margin:6px 0}
+.dlg textarea{width:100%;min-height:110px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px;font-size:15px}
+.dlg .row{display:flex;gap:8px;margin-top:12px}
+.dlg .row button{flex:1;min-height:48px;background:var(--line)}
+.dlg .row .add{background:var(--acc)}
+</style>
+<div class="toast" id="toast" style="opacity:0"></div>
+<div class="dlg hide" id="cfg">
+  <div class="box">
+    <h3>連接點歌機</h3>
+    <p>用手機相機掃電視上的 QR code，把開出來的網址整個複製，貼到下面。</p>
+    <p>網址裡包含點歌機的 MAC 和房間代碼，不要分享給別人。點歌機重開機後如果點不到歌，再重新貼一次新的網址。</p>
+    <textarea id="cfgUrl" placeholder="http://www2.jiashilian.com/index.php?...&id=...&mac=...&model=..."></textarea>
+    <div class="row">
+      <button id="cfgCancel">取消</button>
+      <button class="add" id="cfgSave">儲存</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/cn2t.js"></script>
+<script>
+{
+const API='https://wx-apis.jiashilian.com/api';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tw=s=>s;
+try{if(window.OpenCC)tw=OpenCC.Converter({from:'cn',to:'tw'})}catch(e){}
+const T=s=>tw(String(s??''));
+
+/* ---------- 裝置設定 ---------- */
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let dev=store.get('ktv.dev',null);
+let lib=store.get('ktv.lib','04');
+
+function parseUrl(u){
+  try{
+    u=u.trim();
+    const q=new URL(u.includes('://')?u:'http://x/?'+u).searchParams;
+    const mac=q.get('mac'),id=q.get('id'),model=q.get('model');
+    if(!mac||!id)return null;
+    return {mac:mac.toUpperCase(),id,model:model||'',vername:q.get('vername')||'jlink'};
+  }catch(e){return null}
+}
+/* 也可用網址 #cfg=<QR 網址> 一次帶入設定 */
+if(location.hash.startsWith('#cfg=')){
+  const d=parseUrl(decodeURIComponent(location.hash.slice(5)));
+  if(d){dev=d;store.set('ktv.dev',d)}
+  history.replaceState(null,'',location.pathname+location.search);
+}
+
+const base=()=>({mac:dev.mac,model:dev.model,vername:dev.vername||'jlink',set_lang:1});
+async function get(path,params){
+  const u=new URL(API+path);
+  for(const [k,v] of Object.entries({...base(),...params}))u.searchParams.set(k,v);
+  const r=await fetch(u);return r.json();
+}
+async function post(path,body){
+  const r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({set_lang:1,...body})});
+  return r.json();
+}
+
+let tt;
+function toast(m){const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,1800)}
+
+function needDev(){if(!dev){openCfg();return true}return false}
+function openCfg(){$('cfgUrl').value='';$('cfg').classList.remove('hide')}
+$('btnCfg').onclick=openCfg;
+$('cfgCancel').onclick=()=>$('cfg').classList.add('hide');
+$('cfgSave').onclick=()=>{
+  const d=parseUrl($('cfgUrl').value);
+  if(!d){toast('網址裡找不到 mac 或 id，請重新複製');return}
+  dev=d;store.set('ktv.dev',d);$('cfg').classList.add('hide');toast('已連接點歌機');init();
+};
+
+/* ---------- 分頁 ---------- */
+let view='search';
+$('nav').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  view=b.dataset.v;
+  for(const x of $('nav').children)x.classList.toggle('on',x===b);
+  for(const v of ['search','lists','queue','remote'])$('v-'+v).classList.toggle('hide',v!==view);
+  if(view==='queue')loadQueue();
+  if(view==='lists'&&!listsLoaded)loadLists();
+  window.scrollTo(0,0);
+};
+
+/* ---------- 注音鍵盤 ---------- */
+/* 每個注音對應到拼音首字母；點歌機的伺服器本身支援拼音首字搜尋 */
+const ZY=[
+ ['ㄅ','b'],['ㄆ','p'],['ㄇ','m'],['ㄈ','f'],['ㄉ','d'],['ㄊ','t'],['ㄋ','n'],['ㄌ','l'],
+ ['ㄍ','g'],['ㄎ','k'],['ㄏ','h'],['ㄐ','j'],['ㄑ','q'],['ㄒ','x'],['ㄓ','z'],['ㄔ','c'],
+ ['ㄕ','s'],['ㄖ','r'],['ㄗ','z'],['ㄘ','c'],['ㄙ','s'],['ㄧ','y'],['ㄨ','w'],['ㄩ','y'],
+ ['ㄚ','a'],['ㄛ','o'],['ㄜ','e'],['ㄝ','e'],['ㄞ','a'],['ㄟ','e'],['ㄠ','a'],['ㄡ','o'],
+ ['ㄢ','a'],['ㄣ','e'],['ㄤ','a'],['ㄥ','e'],['ㄦ','e']
+];
+const zyMap=Object.fromEntries(ZY);
+$('zy').innerHTML=ZY.map(([z])=>`<button data-z="${z}">${z}</button>`).join('')+
+  `<button class="fn" data-f="back">⌫</button><button class="fn" data-f="clr">清除</button><button class="fn wide" data-f="go">搜尋</button>`;
+let mode='zy';
+$('modes').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  mode=b.dataset.m;
+  for(const x of $('modes').children)x.classList.toggle('on',x===b);
+  $('zy').classList.toggle('hide',mode!=='zy');$('zyHint').classList.toggle('hide',mode!=='zy');
+  $('q').readOnly=mode==='zy';
+  if(mode==='txt')$('q').focus();
+};
+$('q').readOnly=true;
+$('zy').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const q=$('q');
+  if(b.dataset.z){q.value+=b.dataset.z;schedule()}
+  else if(b.dataset.f==='back'){q.value=[...q.value].slice(0,-1).join('');schedule()}
+  else if(b.dataset.f==='clr'){q.value='';clearResults()}
+  else search(true);
+};
+$('btnClr').onclick=()=>{$('q').value='';clearResults();if(mode==='txt')$('q').focus()};
+$('q').addEventListener('input',()=>schedule());
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search(true);$('q').blur()}});
+
+/* 注音轉成拼音首字母；一般文字原樣送出（伺服器繁簡都認得） */
+function toQuery(s){return [...s.trim()].map(c=>zyMap[c]??c).join('')}
+
+/* ---------- 字數篩選 ---------- */
+let lenF=0;
+const LENS=[[0,'全部'],[1,'1'],[2,'2'],[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7+']];
+$('len').innerHTML='字數 '+LENS.map(([v,l])=>`<button data-l="${v}" class="${v===0?'on':''}">${l}</button>`).join('');
+$('len').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  lenF=+b.dataset.l;
+  for(const x of $('len').querySelectorAll('button'))x.classList.toggle('on',x===b);
+  renderResults();
+};
+/* 去掉 (MTV)、(演唱會) 等括號後計算字數；英文單字算一個字 */
+function nameLen(n){const s=String(n).replace(/[（(][^)）]*[)）]/g,'').trim();return (s.match(/[A-Za-z0-9']+|[^\sA-Za-z0-9']/g)||[]).length}
+const passLen=s=>!lenF||(lenF===7?nameLen(s.song_name)>=7:nameLen(s.song_name)===lenF);
+
+/* ---------- 搜尋 ---------- */
+let timer,page=1,items=[],busy=false,lastQ='',more=false;
+function schedule(){clearTimeout(timer);timer=setTimeout(()=>search(true),400)}
+function clearResults(){items=[];lastQ='';$('results').innerHTML='';$('singers').innerHTML='';$('moreWrap').innerHTML=''}
+async function search(reset){
+  if(needDev())return;
+  const q=toQuery($('q').value);
+  if(!q){clearResults();return}
+  if(reset){page=1;items=[];lastQ=q}
+  if(busy)return;busy=true;
+  try{
+    const lim=lenF?60:30;
+    const j=await get('/wechat_service/search',{page,limit:lim,_query:lastQ,song_lib_id:lib});
+    if(lastQ!==q&&reset)return;
+    const r=j.result||{};
+    if(page===1){
+      const sg=(r.singers||[]).slice(0,12);
+      $('singers').innerHTML=sg.map(s=>`<button data-n="${esc(s.singer_name)}">🎤 ${esc(T(s.singer_name))}</button>`).join('');
+    }
+    const got=r.items||[];items=items.concat(got);more=got.length>=lim;
+    renderResults();
+  }catch(e){toast('連不到點歌伺服器，請檢查網路')}
+  finally{busy=false}
+}
+$('singers').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(mode==='zy')$('modes').children[1].click();
+  $('q').value=T(b.dataset.n);search(true);
+};
+function songRow(s,extra){
+  const tag=s.lang==='2'?'粵':s.lang==='3'?'台':s.lang==='4'?'英':s.lang==='5'?'日':s.lang==='6'?'韓':'';
+  return `<div class="song"><div class="t"><div class="n">${esc(T(s.song_name))}${tag?`<span class="tag">${tag}</span>`:''}</div><div class="s">${esc(T(s.singer_name))}</div></div>${extra}</div>`;
+}
+function renderResults(){
+  const vis=items.map((s,i)=>[s,i]).filter(([s])=>passLen(s));
+  $('results').innerHTML=vis.length?vis.map(([s,i])=>songRow(s,`<button class="sec" data-top="${i}">優先</button><button class="add" data-add="${i}">點歌</button>`)).join(''):(lastQ&&!busy?'<div class="empty">找不到歌曲</div>':'');
+  $('moreWrap').innerHTML=more?'<button id="btnMore">載入更多</button>':'';
+}
+$('moreWrap').onclick=e=>{if(e.target.id==='btnMore'){page++;search(false)}};
+$('results').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const i=b.dataset.add??b.dataset.top;
+  order(items[+i],b.dataset.top!==undefined);
+};
+
+/* ---------- 點歌 ---------- */
+const sid=s=>s.song_no||s.songid||s.song_id||'';
+async function order(s,top){
+  if(needDev()||!s)return;
+  try{
+    const j=await post('/wechat_client/send_song',{mac:dev.mac,roomid:dev.id,songid:sid(s),stop:0,song_lib_id:lib,openid:'',singer_name:s.singer_name||s.singername,song_name:s.song_name||s.songname,model:dev.model,type:0});
+    if(j.status!==200){toast(j.message||'點歌失敗');return}
+    if(top){
+      await new Promise(r=>setTimeout(r,700));
+      const k=await post('/wechat_client/areadysong',{mac:dev.mac,roomid:dev.id,msgtype:'order_insert',songid:sid(s)});
+      toast(k.status===200?'已優先：'+T(s.song_name):'已點歌，但置頂失敗');
+    }else toast('已點：'+T(s.song_name));
+    refreshCount();
+  }catch(e){toast('連不到點歌伺服器')}
+}
+
+/* ---------- 已點 ---------- */
+let queue=[];
+async function fetchQueue(){
+  const j=await get('/wechat_service/areadysong_list',{roomid:dev.id,song_lib_id:lib});
+  const it=(j.result||{}).items||{};
+  return {list:it.song_list||[],sung:it.sung_list||[]};
+}
+function showNow(list){
+  $('qcnt').textContent=Math.max(0,list.length);
+  $('now').innerHTML=list[0]?`正在播放：<b>${esc(T(list[0].song_name||list[0].songname))}</b>${list[1]?'　下一首：'+esc(T(list[1].song_name||list[1].songname)):''}`:'已點清單是空的';
+}
+async function refreshCount(){if(!dev)return;try{const {list}=await fetchQueue();queue=list;showNow(list);if(view==='queue')renderQueue()}catch(e){}}
+async function loadQueue(){
+  if(needDev())return;
+  $('queue').innerHTML='<div class="empty">讀取中…</div>';
+  try{
+    const {list,sung}=await fetchQueue();queue=list;showNow(list);renderQueue();
+    $('sung').innerHTML=sung.length?sung.slice(0,30).map((s,i)=>songRow(s,`<button class="add" data-re="${i}">再點</button>`)).join(''):'<div class="empty">還沒有唱過的歌</div>';
+    sungList=sung;
+  }catch(e){$('queue').innerHTML='<div class="empty">讀取失敗</div>'}
+}
+let sungList=[];
+function renderQueue(){
+  $('queue').innerHTML=queue.length?queue.map((s,i)=>`<div class="${i===0?'playing':''}">`+songRow(s,i===0?'<span class="tag">播放中</span>':`<button class="sec" data-ins="${i}">置頂</button><button class="del" data-del="${i}">刪除</button>`)+'</div>').join(''):'<div class="empty">還沒有點歌</div>';
+}
+$('queue').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const s=queue[+(b.dataset.ins??b.dataset.del)];if(!s)return;
+  const msgtype=b.dataset.ins!==undefined?'order_insert':'order_del';
+  try{
+    const j=await post('/wechat_client/areadysong',{mac:dev.mac,roomid:dev.id,msgtype,songid:sid(s)});
+    toast(j.status===200?(msgtype==='order_insert'?'已置頂':'已刪除'):(j.message||'操作失敗'));
+    setTimeout(loadQueue,600);
+  }catch(e){toast('連不到點歌伺服器')}
+};
+$('sung').onclick=e=>{const b=e.target.closest('button');if(b)order(sungList[+b.dataset.re],false)};
+
+/* ---------- 歌單 ---------- */
+let listsLoaded=false,lists=[],curList=null,lpage=1,lsongs=[],lmore=false;
+async function loadLists(){
+  if(needDev())return;
+  $('listSongs').innerHTML='<div class="empty">讀取中…</div>';
+  try{
+    const res=await Promise.all([1,2,3].map(t=>get('/wechat_service/play_list',{type:t,song_lib_id:lib,page:1,limit:30}).catch(()=>({}))));
+    const seen=new Set();lists=[];
+    for(const j of res)for(const l of ((j.result||{}).items||[]))if(!seen.has(l.id)){seen.add(l.id);lists.push(l)}
+    listsLoaded=true;
+    $('listTabs').innerHTML=lists.map((l,i)=>`<button data-i="${i}">${esc(T(l.list_name))}</button>`).join('');
+    if(lists[0])pickList(0);else $('listSongs').innerHTML='<div class="empty">沒有歌單</div>';
+  }catch(e){$('listSongs').innerHTML='<div class="empty">讀取失敗</div>'}
+}
+async function pickList(i){
+  curList=lists[i];lpage=1;lsongs=[];
+  [...$('listTabs').children].forEach((b,k)=>b.classList.toggle('on',k===i));
+  await loadListSongs();
+}
+async function loadListSongs(){
+  const j=await get('/wechat_service/get_song_data',{page:lpage,limit:30,play_list_id:curList.id,song_lib_id:lib});
+  const got=(j.result||{}).items||[];lsongs=lsongs.concat(got);lmore=got.length>=30;
+  $('listSongs').innerHTML=lsongs.map((s,i)=>songRow(s,`<button class="sec" data-top="${i}">優先</button><button class="add" data-add="${i}">點歌</button>`)).join('')||'<div class="empty">沒有歌曲</div>';
+  $('listMore').innerHTML=lmore?'<button class="morebtn" id="lMore">載入更多</button>':'';
+}
+$('listTabs').onclick=e=>{const b=e.target.closest('button');if(b)pickList(+b.dataset.i)};
+$('listMore').onclick=e=>{if(e.target.id==='lMore'){lpage++;loadListSongs()}};
+$('listSongs').onclick=e=>{const b=e.target.closest('button');if(!b)return;order(lsongs[+(b.dataset.add??b.dataset.top)],b.dataset.top!==undefined)};
+
+/* ---------- 遙控 ---------- */
+/* 指令代碼取自原廠網頁：1 切歌、2 播放/暫停、3 音量+、4 音量-、5 靜音、6 原唱/伴唱、9 錄音、10 重唱、11 降調、12 原調、13 升調 */
+const R1=[['1','⏭','切歌','big'],['6','🎙','原唱／伴唱','y'],['2','⏯','播放／暫停',''],['10','🔁','重唱',''],['5','🔇','靜音',''],['9','⏺','錄音','']];
+const R2=[['4','🔉','音量 −',''],['3','🔊','音量 +','']];
+const R3=[['11','♭','降調',''],['12','原','原調',''],['13','♯','升調','']];
+const rbtn=a=>a.map(([n,i,l,c])=>`<button data-n="${n}" class="${c}">${i}<small>${l}</small></button>`).join('');
+$('r1').innerHTML=rbtn(R1);$('r2').innerHTML=rbtn(R2);$('r2').style.gridTemplateColumns='repeat(2,minmax(0,1fr))';$('r3').innerHTML=rbtn(R3);
+for(const g of ['r1','r2','r3'])$(g).onclick=async e=>{
+  const b=e.target.closest('button');if(!b||needDev())return;
+  try{
+    const j=await post('/wechat_client/send_remote',{mac:dev.mac,roomid:dev.id,number:b.dataset.n,vername:dev.vername||'jlink',model:dev.model});
+    toast(j.status===200?b.querySelector('small').textContent:(j.message||'失敗'));
+    if(b.dataset.n==='1')setTimeout(refreshCount,1200);
+  }catch(e){toast('連不到點歌伺服器')}
+};
+
+/* ---------- 啟動 ---------- */
+async function init(){
+  if(!dev){$('now').textContent='尚未連線，請按右上角「設定」';openCfg();return}
+  try{const j=await get('/wechat_service/song_lib_id',{});const r=j.result||{};const v=(r.items||{}).song_lib_id||r.song_lib_id;if(v){lib=String(v).padStart(2,'0');store.set('ktv.lib',lib)}}catch(e){}
+  refreshCount();
+}
+init();
+setInterval(()=>{if(!document.hidden)refreshCount()},15000);
+}
+</script>
+</body>
+</html>
