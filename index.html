@@ -493,14 +493,25 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .lpm-b button#lpmDel{background:#3a2a4a;color:#ffb3cf;border:2px solid #ff3d8b}
 .lpm-b button.x{background:transparent;color:#cbbfd8;font-weight:400}
 .lpm-b button:disabled{opacity:.35}
+.devid{background:rgba(255,207,51,.12);border:1px solid rgba(255,207,51,.5);border-radius:12px;padding:10px 12px;margin:6px 0 10px;display:flex;flex-direction:column;gap:6px}
+.devid>div{display:flex;align-items:baseline;gap:10px}.devid span{min-width:3em;opacity:.75}
+.devid b{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.35em;letter-spacing:.04em;user-select:all;-webkit-user-select:all}
+.devid p{margin:0;font-size:.9em;opacity:.8}
+#cfg .devid button{align-self:flex-start;height:44px;padding:0 18px;border-radius:12px;border:1px solid #ffcf33;background:#ffcf33;color:#1d1226;font-weight:700;font-size:1rem}
 </style>
 <div class="dlg hide" id="cfg">
   <div class="box" role="dialog" aria-label="設定">
-    <div class="dh"><b>設定</b><button class="x" id="cfgX">✕ 關閉</button></div>
+    <div class="dh"><b>設定</b></div>
     <details class="sec" id="secDev">
       <summary><span>點歌機連線</span><em id="devState"></em></summary>
-      <p>用手機相機掃電視上的 QR code，把開出來的網址整個複製貼上。網址等於點歌機的遙控鑰匙，不要分享給外人。</p>
-      <textarea id="cfgUrl" placeholder="貼上 QR code 網址"></textarea>
+      <div class="devid" id="devId" hidden>
+        <div><span>MAC</span><b id="devMac"></b></div>
+        <div><span>房號</span><b id="devRoom"></b></div>
+        <button id="devCopy">複製給朋友</button>
+        <p>朋友在自己手機開這個網頁，按「設定」，把上面的 MAC 和房號打進下面的框就能連線。</p>
+      </div>
+      <p>第一次連線：用手機相機掃電視上的 QR code，把開出來的網址整個貼上；或直接輸入 MAC 和房號（中間空一格）。這組資料等於點歌機的遙控鑰匙，只給一起唱歌的朋友。</p>
+      <textarea id="cfgUrl" placeholder="貼上 QR code 網址，或輸入：MAC 房號"></textarea>
       <div class="row"><button class="add" id="cfgSave">儲存連線</button></div>
     </details>
     <details class="sec">
@@ -535,7 +546,16 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v)
 let dev=store.get('ktv.dev',null);
 let lib=store.get('ktv.lib','04');
 
+const DEF_MODEL='InAndOn-INT-610E185-13';
 function parseUrl(u){
+  const raw=String(u||'').trim();
+  const mm=raw.match(/(?:[0-9a-f]{2}[:\-]?){5}[0-9a-f]{2}/i);
+  if(mm&&!/mac=/i.test(raw)){
+    const mac=mm[0].replace(/[:\-]/g,'').toUpperCase().match(/../g).join(':');
+    const id=raw.replace(mm[0],'').replace(/MAC|房號|[:：,，、\/|]/gi,' ').trim().split(/\s+/).filter(Boolean)[0];
+    if(!id)return null;
+    return {mac,id,model:(dev&&dev.model)||DEF_MODEL,vername:'jlink'};
+  }
   try{
     u=u.trim();
     const m=u.match(/https?:\/\/\S+/);if(m)u=m[0];
@@ -586,14 +606,17 @@ function needDev(){
   return true;
 }
 function closeCfg(){$('cfg').classList.add('hide')}
-function devStateText(){const e=$('devState');if(!e)return;if(dev){e.textContent='已連接（…'+dev.mac.slice(-5)+'）';e.className='ok'}else{e.textContent='尚未連接';e.className=''}}
-function openCfg(){cfgShown=true;$('cfgUrl').value='';devStateText();$('secDev').open=!dev;$('cfg').classList.remove('hide');if(typeof fillRankBox==='function'){fillRankBox();fillPlayBox()}}
+function devStateText(){const e=$('devState');if(!e)return;if(dev){e.textContent='已連接';e.className='ok'}else{e.textContent='尚未連接';e.className=''}
+  $('devId').hidden=!dev;if(dev){$('devMac').textContent=dev.mac;$('devRoom').textContent=dev.id}}
+$('devCopy').onclick=async()=>{if(!dev)return;const t=`KTV 點歌機\nMAC：${dev.mac}\n房號：${dev.id}\n網頁：${location.origin+location.pathname}`;
+  try{await navigator.clipboard.writeText(t);toast('已複製，貼給朋友就好')}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('已複製，貼給朋友就好')}catch(_){toast('複製失敗，請直接抄')}ta.remove()}};
+function openCfg(){cfgShown=true;$('cfgUrl').value='';devStateText();$('secDev').open=true;$('cfg').classList.remove('hide');if(typeof fillRankBox==='function'){fillRankBox();fillPlayBox()}}
 $('btnCfg').onclick=openCfg;
-$('cfgCancel').onclick=closeCfg;$('cfgX').onclick=closeCfg;$('cfg').addEventListener('click',e=>{if(e.target.id==='cfg')closeCfg()});
+$('cfgCancel').onclick=closeCfg;$('cfg').addEventListener('click',e=>{if(e.target.id==='cfg')closeCfg()});
 $('cfgSave').onclick=()=>{
   const d=parseUrl($('cfgUrl').value);
-  if(!d){toast('網址裡找不到 mac 或 id，請重新複製');return}
-  dev=d;store.set('ktv.dev',d);devStateText();$('secDev').open=false;$('cfgUrl').value='';toast('已連接點歌機');init();
+  if(!d){toast('找不到 MAC 和房號，請重新輸入');return}
+  dev=d;store.set('ktv.dev',d);devStateText();$('cfgUrl').value='';toast('已連接點歌機');init();
 };
 
 /* ---------- 分頁 ---------- */
@@ -1436,7 +1459,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261221022212';
+const BUILD='20261221022649';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
