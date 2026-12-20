@@ -138,13 +138,14 @@ h2{font-size:16px;margin:14px 0 4px;color:var(--acc2)}
 
 <!-- ================= 橫式介面 ================= -->
 <style>
-#land{display:none}
-@media (orientation:landscape){
-  #port{display:none}
-  #land{display:grid}
-  html{font-size:clamp(9px,2.55vh,17px)}
+#port{display:none}
+html{font-size:clamp(9px,min(2.55vh,1.22vw),17px)}
+@supports (height:1dvh){html{font-size:clamp(9px,min(2.55dvh,1.22vw),17px)}}
+@media (orientation:portrait){
+  html{font-size:clamp(9px,min(2.6vw,1.22vh),16px)}
+  @supports (height:1dvh){html{font-size:clamp(9px,min(2.6vw,1.22dvh),16px)}}
 }
-#land{position:fixed;inset:0;--srowv:5.1rem;grid-template-rows:auto minmax(0,1fr) auto;background:var(--bg);color:var(--ink);
+#land{display:grid;position:fixed;inset:0;--srowv:5.1rem;grid-template-rows:auto minmax(0,1fr) auto;background:var(--bg);color:var(--ink);
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   --row:3.25rem;--r:.9rem;--gap:.5rem;font-size:1.15rem;user-select:none;-webkit-user-select:none;overflow:hidden}
 #land button{border-radius:999px;font-size:1.1rem;line-height:1;white-space:nowrap}
@@ -181,7 +182,7 @@ h2{font-size:16px;margin:14px 0 4px;color:var(--acc2)}
 
 .grid2{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:1.6rem;align-content:start;grid-auto-flow:column}
 .grid1{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);align-content:start}
-.srow{height:var(--row);display:flex;align-items:center;gap:.4rem;border-bottom:1px solid var(--line);min-width:0}
+.srow{container-type:inline-size;height:var(--row);display:flex;align-items:center;gap:.4rem;border-bottom:1px solid var(--line);min-width:0}
 .srow .t{flex:1;min-width:0;line-height:1.15}
 .srow .n{font-size:1.25rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .srow .s{font-size:.95rem;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -189,6 +190,11 @@ h2{font-size:16px;margin:14px 0 4px;color:var(--acc2)}
 .srow button{height:2.4rem;padding:0 .85rem;font-size:1rem;background:var(--card);border:1px solid var(--line);flex:none}
 .srow .b-add{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
 .srow .b-fav.on{background:#3b1530;border-color:var(--acc);color:var(--acc)}
+.srow .in{display:flex;align-items:center;gap:.4rem;width:100%;min-width:0;height:100%}
+.srow .sh{display:none}
+@container (max-width:36rem){.srow button{padding:0 .6rem;font-size:.95rem}.srow .in{gap:.3rem}.srow .lo{display:none}.srow .sh{display:inline}}
+@container (max-width:29rem){.srow .b-alb{display:none}.srow .n{font-size:1.15rem}}
+@container (max-width:23rem){.srow .b-fav{display:none}}
 .lempty{color:var(--mute);padding:2rem 0;text-align:center;grid-column:1/-1}
 
 .lens{display:flex;align-items:center;gap:.4rem;flex:none;height:2.7rem}
@@ -233,11 +239,11 @@ h2{font-size:16px;margin:14px 0 4px;color:var(--acc2)}
 
 /* 底部固定工具列 */
 .lb{display:flex;align-items:flex-end;gap:.5rem;padding:.35rem .9rem .55rem;border-top:1px solid var(--line)}
-.lb .grp{display:flex;flex-direction:column;gap:.15rem}
+.lb .grp{display:flex;flex-direction:column;gap:.15rem;flex:var(--n) 1 0;min-width:0;max-width:calc(var(--n)*5.2rem)}
 .lb .grp>small{color:var(--mute);font-size:.85rem;padding-left:.3rem}
-.lb .row{display:flex;gap:.4rem}
-.lb .gap{flex:1}
-.lb button{border-radius:1rem!important;width:4.5rem;height:4.4rem;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25rem;background:var(--card);border:1px solid var(--line);font-size:.85rem!important;color:var(--ink)}
+.lb .row{display:flex;gap:.4rem;min-width:0}
+.lb .gap{flex:.6 1 0;min-width:0}
+.lb button{border-radius:1rem!important;flex:1 1 0;min-width:0;height:4.4rem;overflow:hidden;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25rem;background:var(--card);border:1px solid var(--line);font-size:.85rem!important;color:var(--ink)}
 .lb button em{font-style:normal;font-size:1.7rem;line-height:1.6rem;font-family:"Segoe UI Symbol","Noto Sans Symbols",serif}
 .lb .nv{background:#1d0f2a;color:var(--mute)}
 .lb .nv svg{color:#c7b6ff}
@@ -245,6 +251,27 @@ h2{font-size:16px;margin:14px 0 4px;color:var(--acc2)}
 .lb .c-vocal{background:var(--acc2);border-color:var(--acc2);color:#000;font-weight:700}
 .lb .c-play{background:#1f8a5b;border-color:#1f8a5b;color:#fff}
 .lb .c-mute{background:#4b4458;border-color:#4b4458}
+.lb button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 .15rem}
+.lt .tab{flex:none}.lt{min-width:0}
+
+/* ---- 直式排版 ---- */
+@media (orientation:portrait){
+  .lt{flex-wrap:wrap;row-gap:.35rem;padding:.5rem .7rem}
+  .lt .tab{flex:1 1 0;padding:0 .4rem;font-size:1.2rem}
+  .lnow{order:3;flex-basis:100%;text-align:left;font-size:1.05rem}
+  .lnow i{margin-left:1.2rem}
+  .lmid{padding:.5rem .7rem .2rem}
+  .lhead{grid-template-columns:minmax(0,1fr);gap:var(--gap)}
+  .grid2{grid-template-columns:minmax(0,1fr)}
+  .sp{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:.6rem}
+  .kb{flex:none;grid-auto-rows:3.3rem}
+  .kb.en{grid-auto-rows:3rem}
+  .sgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lb{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.4rem;padding:.4rem .7rem .55rem}
+  .lb .grp,.lb .row{display:contents}
+  .lb .grp>small,.lb .gap{display:none}
+  .lb button{height:4.6rem}
+}
 
 /* 中央半透明提示 */
 .ctoast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);background:rgba(10,4,16,.78);border:1px solid rgba(255,255,255,.12);color:#fff;
@@ -645,6 +672,7 @@ async function pullAll(path,params,cap,onChunk){
   }
   return out;
 }
+const hCols=()=>isLand()?2:1,sCols=()=>isLand()?4:2;
 const lenPass=n=>s=>!n||(n===7?nameLen(s.song_name)>=7:nameLen(s.song_name)===n);
 const langTag=l=>({'2':'粵','3':'台','4':'英','5':'日','6':'韓'})[l]||'';
 
@@ -674,9 +702,9 @@ function cyc(page,d,pages){return pages?((page+d)%pages+pages)%pages:0}
 
 function songRowL(s,i){
   const tag=langTag(s.lang),f=isFav(s);
-  return `<div class="srow"><div class="t"><div class="n">${esc(T(s.song_name||s.songname))}${tag?`<span class="lg">${tag}</span>`:''}</div><div class="s">${esc(T(s.singer_name||s.singername))}</div></div>`+
-    `<button data-a="alb" data-i="${i}">歷年專輯</button><button class="b-fav${f?' on':''}" data-a="fav" data-i="${i}">${f?'已收藏':'收藏'}</button>`+
-    `<button data-a="top" data-i="${i}">優先</button><button class="b-add" data-a="add" data-i="${i}">點歌</button></div>`;
+  return `<div class="srow"><div class="in"><div class="t"><div class="n">${esc(T(s.song_name||s.songname))}${tag?`<span class="lg">${tag}</span>`:''}</div><div class="s">${esc(T(s.singer_name||s.singername))}</div></div>`+
+    `<button class="b-alb" data-a="alb" data-i="${i}"><span class="lo">歷年專輯</span><span class="sh">專輯</span></button><button class="b-fav${f?' on':''}" data-a="fav" data-i="${i}">${f?'♥':'收藏'}</button>`+
+    `<button data-a="top" data-i="${i}">優先</button><button class="b-add" data-a="add" data-i="${i}">點歌</button></div></div>`;
 }
 function lensHTML(cur){
   return '<span>字數</span>'+[[0,'全部'],[1,'1'],[2,'2'],[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7+']]
@@ -713,7 +741,7 @@ async function loadCat(i){
 function renderHome(){
   const box=$('hList');
   const all=(catCache[hCat]||[]).filter(lenPass(hLen));
-  const rows=rowsFit(box),size=rows*2,pages=Math.max(1,Math.ceil(all.length/size));
+  const rows=rowsFit(box),size=rows*hCols(),pages=Math.max(1,Math.ceil(all.length/size));
   hPage=Math.min(hPage,pages-1);
   hView=all.slice(hPage*size,hPage*size+size);
   box.style.gridTemplateRows=`repeat(${rows},var(--row))`;
@@ -721,7 +749,7 @@ function renderHome(){
   $('hPager').innerHTML=pagerHTML(all.length,hPage,pages,false);
   $('hLens').innerHTML=lensHTML(hLen);
 }
-$('hPager').onclick=e=>{const b=e.target.closest('button');if(!b)return;const all=(catCache[hCat]||[]).filter(lenPass(hLen));const size=rowsFit($('hList'))*2;hPage=cyc(hPage,+b.dataset.p,Math.ceil(all.length/size));renderHome()};
+$('hPager').onclick=e=>{const b=e.target.closest('button');if(!b)return;const all=(catCache[hCat]||[]).filter(lenPass(hLen));const size=rowsFit($('hList'))*hCols();hPage=cyc(hPage,+b.dataset.p,Math.ceil(all.length/size));renderHome()};
 $('hLens').onclick=e=>{const b=e.target.closest('button');if(!b)return;hLen=+b.dataset.l;hPage=0;renderHome()};
 $('hList').onclick=e=>{const b=e.target.closest('button');if(b)songAction(b.dataset.a,hView[+b.dataset.i],renderHome)};
 $('lGoSearch').onclick=()=>openSearch('song');
@@ -875,7 +903,7 @@ function renderSearchRight(){
   if(sLoading){box.innerHTML=`<div class="lempty">${esc(sLoading)}</div>`;$('sPager').innerHTML='';return}
   if(sMode==='singers'){
     box.className='sgrid';
-    const rows=rowsFit(box,'--srowv'),size=rows*4,pages=Math.max(1,Math.ceil(sItems.length/size));
+    const rows=rowsFit(box,'--srowv'),size=rows*sCols(),pages=Math.max(1,Math.ceil(sItems.length/size));
     sPage=Math.min(sPage,pages-1);sView=sItems.slice(sPage*size,sPage*size+size);
     box.innerHTML=sView.length?sView.map((s,i)=>`<button data-s="${i}">${s.singer_img||s.album_img?`<img loading="lazy" alt="" src="${esc(s.singer_img||s.album_img)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'av',textContent:'♪'}))">`:'<span class="av">♪</span>'}<span>${esc(T(s.singer_name))}</span></button>`).join(''):'<div class="lempty">找不到歌手</div>';
     $('sPager').innerHTML=pagerHTML(sItems.length,sPage,pages,false,'位');
@@ -892,7 +920,7 @@ function renderSearchRight(){
 }
 $('sPager').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   const box=$('sList');let size,len;
-  if(sMode==='singers'){size=rowsFit(box,'--srowv')*4;len=sItems.length}else{size=rowsFit(box);len=sItems.filter(lenPass(sLen)).length}
+  if(sMode==='singers'){size=rowsFit(box,'--srowv')*sCols();len=sItems.length}else{size=rowsFit(box);len=sItems.filter(lenPass(sLen)).length}
   sPage=cyc(sPage,+b.dataset.p,Math.ceil(len/size));renderSearchRight()};
 $('sLens').onclick=e=>{const b=e.target.closest('button');if(!b)return;sLen=+b.dataset.l;sPage=0;renderSearchRight()};
 $('sTtl').onclick=e=>{if(e.target.closest('#sBack')){sMode=sKind==='song'?'songs':'singers';sPage=0;runSearch()}};
@@ -918,14 +946,13 @@ function setLv(v){
 }
 /* 已點、歌單頁先沿用原本內容：橫式時搬到中間區 */
 function placeOther(){
-  const L=isLand();
   for(const k of ['queue','lists']){
     const sec=homeOf[k];
-    if(L&&lv===k){$('lOther').appendChild(sec);sec.classList.remove('hide')}
-    else if(sec.parentNode!==homeParent){homeParent.appendChild(sec);sec.classList.toggle('hide',view!==k)}
+    if(lv===k){if(sec.parentNode!==$('lOther'))$('lOther').appendChild(sec);sec.classList.remove('hide')}
+    else sec.classList.add('hide');
   }
-  if(L&&lv==='queue')loadQueue();
-  if(L&&lv==='lists'&&!listsLoaded)loadLists();
+  if(lv==='queue')loadQueue();
+  if(lv==='lists'&&!listsLoaded)loadLists();
 }
 $('land').querySelector('.lt').onclick=e=>{
   const b=e.target.closest('.tab');if(!b)return;
@@ -935,20 +962,21 @@ $('land').querySelector('.lt').onclick=e=>{
 $('lCfg').onclick=openCfg;
 
 /* ================= 底部固定工具列 ================= */
-const NAV=[['nav0',IC.rank,'國語排行榜'],['nav1',IC.rank,'台語排行榜'],['m',IC.male,'男歌手'],['f',IC.female,'女歌手'],['g',IC.group,'團體']];
+const NAV=[['nav0',IC.rank,'國語榜'],['nav1',IC.rank,'台語榜'],['m',IC.male,'男歌手'],['f',IC.female,'女歌手'],['g',IC.group,'團體']];
 const RC={
   '4':[IC.vdn,'音量 −'],'3':[IC.vup,'音量 +'],
   '11':['<em>♭</em>','降調'],'12':['<em>原</em>','原調'],'13':['<em>♯</em>','升調'],
   '10':[IC.replay,'重唱'],'5':[IC.mute,'靜音'],'2':[IC.play,'播放／暫停'],'6':[IC.mic,'原唱／伴唱'],'1':[IC.skip,'切歌'],
 };
-const rb=(n,cls='')=>`<button class="${cls}" data-r="${n}">${RC[n][0]}<span>${RC[n][1]}</span></button>`;
+const SHORT={'2':'播放','6':'原／伴唱'};
+const rb=(n,cls='')=>`<button class="${cls}" data-r="${n}" aria-label="${RC[n][1]}">${RC[n][0]}<span>${SHORT[n]||RC[n][1]}</span></button>`;
 $('lBar').innerHTML=
-  `<div class="grp"><small>&nbsp;</small><div class="row">${NAV.map(([k,i,l])=>`<button class="nv" data-n="${k}">${i}<span>${l}</span></button>`).join('')}</div></div>`+
+  `<div class="grp" style="--n:5"><small>&nbsp;</small><div class="row">${NAV.map(([k,i,l])=>`<button class="nv" data-n="${k}">${i}<span>${l}</span></button>`).join('')}</div></div>`+
   '<span class="gap"></span>'+
-  `<div class="grp"><small>音量</small><div class="row">${rb('4')}${rb('3')}</div></div>`+
-  `<div class="grp"><small>升降調</small><div class="row">${rb('11')}${rb('12')}${rb('13')}</div></div>`+
+  `<div class="grp" style="--n:2"><small>音量</small><div class="row">${rb('4')}${rb('3')}</div></div>`+
+  `<div class="grp" style="--n:3"><small>升降調</small><div class="row">${rb('11')}${rb('12')}${rb('13')}</div></div>`+
   '<span class="gap"></span>'+
-  `<div class="grp"><small>&nbsp;</small><div class="row">${rb('10')}${rb('5','c-mute')}${rb('2','c-play')}${rb('6','c-vocal')}${rb('1','c-skip')}</div></div>`;
+  `<div class="grp" style="--n:5"><small>&nbsp;</small><div class="row">${rb('10')}${rb('5','c-mute')}${rb('2','c-play')}${rb('6','c-vocal')}${rb('1','c-skip')}</div></div>`;
 $('lBar').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.n){
@@ -976,7 +1004,7 @@ function landNow(list){
 
 /* 轉向或視窗大小改變時重排 */
 let rT;
-function relayout(){clearTimeout(rT);rT=setTimeout(()=>{placeOther();if(!isLand())return;if(lv==='home')renderHome();else if(lv==='search'||lv==='singer')renderSearchRight()},120)}
+function relayout(){clearTimeout(rT);rT=setTimeout(()=>{if(lv==='home')renderHome();else if(lv==='search'||lv==='singer')renderSearchRight()},120)}
 addEventListener('resize',relayout);
 matchMedia('(orientation:landscape)').addEventListener('change',relayout);
 function landInit(){loadCat(hCat);renderSearchLeft()}
