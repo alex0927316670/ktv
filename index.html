@@ -251,6 +251,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .lb .c-vocal{background:var(--acc2);border-color:var(--acc2);color:#000;font-weight:700}
 .lb .c-play{background:#1f8a5b;border-color:#1f8a5b;color:#fff}
 .lb .c-mute{background:#4b4458;border-color:#4b4458}
+.lb .c-replay{background:#2f6fdb;border-color:#2f6fdb;color:#fff}
 .lb button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 .15rem}
 .lt .tab{flex:none}.lt{min-width:0}
 .lq{display:none;gap:.4rem;min-width:0}
@@ -1376,7 +1377,7 @@ $('lBar').innerHTML=
   `<div class="grp" style="--n:2"><small>音量</small><div class="row">${rb('4')}${rb('3')}</div></div>`+
   `<div class="grp" style="--n:3"><small>升降調</small><div class="row">${rb('11')}${rb('12')}${rb('13')}</div></div>`+
   '<span class="gap"></span>'+
-  `<div class="grp" style="--n:5"><small>&nbsp;</small><div class="row">${rb('10')}${rb('5','c-mute')}${rb('2','c-play')}${rb('6','c-vocal')}${rb('1','c-skip')}</div></div>`;
+  `<div class="grp" style="--n:5"><small>&nbsp;</small><div class="row">${rb('10','c-replay')}${rb('5','c-mute')}${rb('2','c-play')}${rb('6','c-vocal')}${rb('1','c-skip')}</div></div>`;
 function navGo(n){
   if(n==='nav0'||n==='nav1'){setLv('home');loadCat(n==='nav0'?1:2)}
   else openSearch('singer',n);
@@ -1411,7 +1412,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261220234033';
+const BUILD='20261220234511';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
