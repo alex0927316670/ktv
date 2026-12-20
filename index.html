@@ -96,6 +96,7 @@ main{padding:10px 12px calc(90px + env(safe-area-inset-bottom));max-width:760px;
 .add{background:var(--acc);color:#fff;font-weight:700}
 .sec{background:var(--card);border:1px solid var(--line)}
 .del{background:#4a1a2a;color:#ffb3c7}
+.sec.fv{color:var(--acc);border-color:var(--acc)}
 .empty{color:var(--mute);text-align:center;padding:30px 0}
 .more button,.morebtn{display:block;width:100%;background:var(--card);padding:12px;margin-top:10px;min-height:48px}
 .lists{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
@@ -277,7 +278,10 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
   .lt .badge{min-width:1.8rem;height:1.8rem;font-size:1.1rem}
   .lnow{font-size:1.25rem}
   .cats button{height:3.4rem;font-size:1.35rem;padding:0 1.2rem}
-  .fakebox{height:3.8rem;font-size:1.4rem}
+  .fakebox{height:3.8rem;font-size:1.5rem;color:#6f6878!important}
+  #lpSearch #sKind{display:none!important}
+  #lpSearch.bl #sFilt{display:none!important}
+  .song button{padding:0 10px;font-size:14px}
   .pager{height:2.8rem}.pager .cnt{font-size:1.3rem}
   .lens{height:3.3rem}.lens span{font-size:1.25rem}.lens button{width:3.1rem;height:3.1rem;font-size:1.2rem!important}
   .seg button{height:3.3rem;font-size:1.35rem;padding:0 1.3rem}
@@ -496,10 +500,22 @@ if(location.hash.startsWith('#cfg=')){
 }
 
 const base=()=>({mac:dev.mac,model:dev.model,vername:dev.vername||'jlink',set_lang:1});
+/* 讀取快取：同一個查詢 30 分鐘內直接用記憶體；歌手、歌單等存進手機 12 小時，下次打開也不用重抓 */
+const memo=new Map();
+const keep=(path,params)=>/\/(singer|get_song_data|play_list|song_lib_id)$/.test(path)||(/\/search$/.test(path)&&params&&params.singer_name);
+function cacheSet(k,d){try{localStorage.setItem(k,JSON.stringify({t:Date.now(),d}))}catch(e){try{Object.keys(localStorage).filter(x=>x.startsWith('kc:')).forEach(x=>localStorage.removeItem(x));localStorage.setItem(k,JSON.stringify({t:Date.now(),d}))}catch(e2){}}}
 async function get(path,params){
   const u=new URL(API+path);
   for(const [k,v] of Object.entries({...base(),...params}))u.searchParams.set(k,v);
-  const r=await fetch(u);return r.json();
+  if(/areadysong_list/.test(path))return (await fetch(u)).json();
+  const key=u.toString(),hit=memo.get(key);
+  if(hit&&Date.now()-hit.t<30*60e3)return hit.p;
+  const per=keep(path,params);
+  if(per){try{const c=JSON.parse(localStorage.getItem('kc:'+key)||'null');if(c&&Date.now()-c.t<12*3600e3){const p=Promise.resolve(c.d);memo.set(key,{t:c.t,p});return p}}catch(e){}}
+  const p=fetch(u).then(r=>r.json());
+  memo.set(key,{t:Date.now(),p});
+  p.then(d=>{if(per&&d&&d.status===200)cacheSet('kc:'+key,d)}).catch(()=>memo.delete(key));
+  return p;
 }
 async function post(path,body){
   const r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({set_lang:1,...body})});
@@ -667,19 +683,26 @@ function showNow(list){
 async function refreshCount(){if(!dev)return;try{const {list}=await fetchQueue();queue=list;showNow(list);if(view==='queue')renderQueue()}catch(e){}}
 async function loadQueue(){
   if(needDev())return;
-  $('queue').innerHTML='<div class="empty">讀取中…</div>';
+  if(queue.length||sungList.length)renderQueue();else $('queue').innerHTML='<div class="empty">讀取中…</div>';
   try{
     const {list,sung}=await fetchQueue();queue=list;showNow(list);renderQueue();
-    $('sung').innerHTML=sung.length?sung.slice(0,30).map((s,i)=>songRow(s,`<button class="add" data-re="${i}">再點</button>`)).join(''):'<div class="empty">還沒有唱過的歌</div>';
-    sungList=sung;
+    sungList=sung;renderQueue();
   }catch(e){$('queue').innerHTML='<div class="empty">讀取失敗</div>'}
 }
 let sungList=[];
 function renderQueue(){
-  $('queue').innerHTML=queue.length?queue.map((s,i)=>`<div class="${i===0?'playing':''}">`+songRow(s,i===0?'<span class="tag">播放中</span>':`<button class="sec" data-ins="${i}">置頂</button><button class="del" data-del="${i}">刪除</button>`)+'</div>').join(''):'<div class="empty">還沒有點歌</div>';
+  const ex=(i,arr)=>`<button class="sec" data-alb="${i}" data-l="${arr}">專輯</button><button class="sec${isFav(arr==='q'?queue[i]:sungList[i])?' fv':''}" data-fav="${i}" data-l="${arr}">${isFav(arr==='q'?queue[i]:sungList[i])?'♥':'收藏'}</button>`;
+  $('queue').innerHTML=queue.length?queue.map((s,i)=>`<div class="${i===0?'playing':''}">`+songRow(s,ex(i,'q')+(i===0?'<span class="tag">播放中</span>':`<button class="sec" data-ins="${i}">置頂</button><button class="del" data-del="${i}">刪除</button>`))+'</div>').join(''):'<div class="empty">還沒有點歌</div>';
+  $('sung').innerHTML=sungList.length?sungList.slice(0,30).map((s,i)=>songRow(s,ex(i,'s')+`<button class="add" data-re="${i}">再點</button>`)).join(''):'<div class="empty">還沒有唱過的歌</div>';
+}
+function queueExtra(b){
+  const arr=b.dataset.l==='s'?sungList:queue;
+  if(b.dataset.alb!==undefined){const s=arr[+b.dataset.alb];if(s){sKind='singer';fixIme();openSingerSongs((s.singer_name||s.singername||'').split(/[,，]/)[0])}return true}
+  if(b.dataset.fav!==undefined){const s=arr[+b.dataset.fav];if(s){toggleFav(s);renderQueue()}return true}
+  return false;
 }
 $('queue').onclick=async e=>{
-  const b=e.target.closest('button');if(!b)return;
+  const b=e.target.closest('button');if(!b||queueExtra(b))return;
   const s=queue[+(b.dataset.ins??b.dataset.del)];if(!s)return;
   const msgtype=b.dataset.ins!==undefined?'order_insert':'order_del';
   try{
@@ -688,7 +711,7 @@ $('queue').onclick=async e=>{
     setTimeout(loadQueue,600);
   }catch(e){toast('連不到點歌伺服器')}
 };
-$('sung').onclick=e=>{const b=e.target.closest('button');if(b)order(sungList[+b.dataset.re],false)};
+$('sung').onclick=e=>{const b=e.target.closest('button');if(!b||queueExtra(b))return;if(b.dataset.re!==undefined)order(sungList[+b.dataset.re],false)};
 
 /* ---------- 歌單 ---------- */
 let listsLoaded=false,lists=[],curList=null,lpage=1,lsongs=[],lmore=false;
@@ -868,7 +891,7 @@ $('hList').onclick=e=>{const b=e.target.closest('button');if(b)songAction(b.data
 $('lGoSearch').onclick=()=>{openSearch('song');if(!isLand())setTimeout(()=>$('sQ').focus(),50)};
 
 /* ================= 搜尋頁 ================= */
-let sKind='song',sIme='zy',sSex='',sReg='',sLen=0,sPage=0,sItems=[],sCapped=false,sView=[],sMode='songs',sTitle='',sTok=0,sLoading='';
+let sBlank=false,sCat='';let sKind='song',sIme='zy',sSex='',sReg='',sLen=0,sPage=0,sItems=[],sCapped=false,sView=[],sMode='songs',sTitle='',sTok=0,sLoading='';
 const REG={gt:[3,4,5,6],cn:[1,2]};            // 港台、大陸；其餘歸「外國」
 let TYPES=null;                                   // 歌手分類（男／女／組合）
 async function types(){
@@ -879,8 +902,9 @@ async function types(){
 }
 const sexOf=n=>/組合|组合|團體/.test(n)?'g':/女/.test(n)?'f':/男/.test(n)?'m':'';
 
-function openSearch(kind,sex){
-  sKind=kind;sSex=sex||'';sReg='';sMode='songs';sPage=0;
+function openSearch(kind,sex,blank){
+  sKind=kind;sSex=sex||'';sReg='';sMode='songs';sPage=0;sBlank=!!blank;sCat='';
+  $('sQ').value='';
   if(kind==='singer')sMode='singers';
   fixIme();
   setLv(kind==='singer'?'singer':'search');
@@ -900,8 +924,8 @@ function renderSearchLeft(){
   const kb=$('sKb');kb.classList.toggle('en',sIme==='en');kb.classList.toggle('hide',sIme==='txt');
   if(sIme==='zy')kb.innerHTML=ZY.map(([z])=>`<button data-z="${z}">${z}</button>`).join('')+'<button class="fn" data-f="back">⌫</button><button class="fn" data-f="clr" style="grid-column:span 2">清除</button>';
   else if(sIme==='en')kb.innerHTML=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].map(c=>`<button data-z="${c}">${c}</button>`).join('')+'<button class="fn" data-z=" " style="grid-column:span 4">空白</button><button class="fn" data-f="back">⌫</button><button class="fn" data-f="clr" style="grid-column:span 4">清除</button>';
-  const F=sKind==='song'?[['m','男歌手','x'],['f','女歌手','x'],['g','團體','x']]:[['gt','港台','r'],['cn','大陸','r'],['fx','外國','r'],['m','男','x'],['f','女','x'],['g','團體','x']];
-  $('sFilt').innerHTML=F.map(([v,l,t])=>`<button data-v="${v}" data-t="${t}" class="${(t==='x'?sSex:sReg)===v?'on':''}">${l}</button>`).join('');
+  const F=sKind==='song'?[['m','男歌手','x'],['f','女歌手','x'],['g','團體','x']]:swipe()?[['all','全部','c'],['m','男歌手','c'],['f','女歌手','c'],['g','團體歌手','c'],['fx','國外歌手','c']]:[['gt','港台','r'],['cn','大陸','r'],['fx','外國','r'],['m','男','x'],['f','女','x'],['g','團體','x']];
+  $('sFilt').innerHTML=F.map(([v,l,t])=>`<button data-v="${v}" data-t="${t}" class="${(t==='c'?sCat:t==='x'?sSex:sReg)===v?'on':''}">${l}</button>`).join('');
 }
 $('sKind').onclick=e=>{const b=e.target.closest('button');if(!b)return;sKind=b.dataset.k;sReg='';sMode=sKind==='song'?'songs':'singers';sPage=0;fixIme();
   lv=sKind==='singer'?'singer':'search';renderTabs();
@@ -917,7 +941,8 @@ $('sKb').onclick=e=>{
 $('sQ').addEventListener('input',queueSearch);
 $('sClr').onclick=()=>{$('sQ').value='';queueSearch(0)};
 $('sFilt').onclick=e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.t==='x')sSex=sSex===b.dataset.v?'':b.dataset.v;else sReg=sReg===b.dataset.v?'':b.dataset.v;
+  if(b.dataset.t==='c')sCat=sCat===b.dataset.v?'':b.dataset.v;
+  else if(b.dataset.t==='x')sSex=sSex===b.dataset.v?'':b.dataset.v;else sReg=sReg===b.dataset.v?'':b.dataset.v;
   renderSearchLeft();sPage=0;
   if(sMode==='singerSongs')sMode=sKind==='song'?'songs':'singers';
   runSearch();
@@ -964,8 +989,10 @@ async function ensureSexMap(progress){
   return sexBuilding;
 }
 
+const blankNow=()=>swipe()&&sBlank&&sMode!=='singerSongs'&&!$('sQ').value.trim();
 async function runSearch(){
   if(!dev){renderSearchRight();return}
+  if(blankNow()){sTok++;sLoading='';sItems=[];renderSearchLeft();renderSearchRight();return}
   const tok=++sTok,raw=$('sQ').value,q=toQuery(raw);
   sLoading='讀取中…';renderSearchRight();
   try{
@@ -980,6 +1007,20 @@ async function runSearch(){
         items=items.filter(s=>m[(s.singer_name||'').split(/[,，]/)[0]]===sSex);
       }
       sItems=items;
+    }else if(sMode==='singers'&&swipe()){
+      const ty=await types();
+      const CN=[1,2,3,4,5,6,9,10,11];
+      let ids=null;
+      if(['m','f','g','fx'].includes(sCat))ids=ty.filter(t=>{const sx=sexOf(t.name),f=!CN.includes(t.id);return sCat==='fx'?f:sCat==='g'?sx==='g':(!f&&sx===sCat)}).map(t=>t.id);
+      let res=[];
+      if(!q&&!sCat)res=[];                                   // 預設只顯示熱門歌手
+      else if(!ids)res=[await pullAll('/wechat_service/singer',{_query:q},q?200:1000)];
+      else res=await Promise.all(ids.map(id=>pullAll('/wechat_service/singer',{_query:q,region:id},q?100:300).catch(()=>[])));
+      if(tok!==sTok)return;
+      const seen=new Set();sItems=[];
+      for(const r of res)for(const s of r)if(!seen.has(s.singer_name)){seen.add(s.singer_name);sItems.push(s)}
+      sCapped=false;
+      if(!phSingers){try{phSingers=await rankedSingers()}catch(e){}}
     }else if(sMode==='singers'){
       const ty=await types();
       let ids=null;
@@ -1036,12 +1077,14 @@ function renderSearchRight(){
   if(sMode==='singerSongs')ttl.innerHTML=`<button id="sBack">${IC.back}返回</button>${sImg?`<img alt="" src="${esc(sImg)}" onerror="this.remove()">`:''}<span>${esc(T(sTitle))} 的歌</span>`;
   $('sLens').classList.toggle('hide',sMode==='singers');
   if(!dev){box.innerHTML='<div class="lempty">請先按右上角設定，連接點歌機</div>';$('sPager').innerHTML='';return}
+  $('lpSearch').classList.toggle('bl',blankNow());
+  if(blankNow()){box.innerHTML='';$('sPager').innerHTML='';$('sLens').classList.add('hide');return}
   if(sLoading){box.innerHTML=`<div class="lempty">${esc(sLoading)}</div>`;$('sPager').innerHTML='';return}
   if(sMode==='singers'){
     box.className='sgrid'+(swipe()?' scroll':'');
     let split=-1;
     if(swipe()){
-      const hotAll=(phSingers||[]).filter(x=>x._rk),filtered=!!($('sQ').value.trim()||sReg||sSex);
+      const hotAll=(phSingers||[]).filter(x=>x._rk),filtered=!!($('sQ').value.trim()||(sCat&&sCat!=='all'));
       const names=new Set(sItems.map(x=>x.singer_name));
       const hot=filtered?hotAll.filter(h=>names.has(h.singer_name)):hotAll;
       const hn=new Set(hot.map(h=>h.singer_name));
@@ -1083,7 +1126,7 @@ $('sList').onclick=e=>{
 let lv=isLand()?'home':'phome',qCount=0;
 const TABS_L=[['home','首頁'],['singer','歌星點歌'],['queue','已點'],['lists','歌單']];
 const TABS_P=[['phome','首頁'],['rank','排行榜'],['singer','歌手點歌'],['queue','已點'],['fav','我的歌單']];
-function tabOf(v){return v==='search'?(isLand()?'home':'rank'):v}
+function tabOf(v){return v==='search'?(isLand()?'home':(sBlank?'phome':'rank')):v}
 function renderTabs(){
   $('lTabs').innerHTML=(isLand()?TABS_L:TABS_P).map(([k,l])=>`<button class="tab${tabOf(lv)===k?' on':''}" data-lv="${k}">${l}${k==='queue'?`<span class="badge" id="lBadge" data-n="${qCount}">${qCount||''}</span>`:''}</button>`).join('');
 }
@@ -1170,7 +1213,7 @@ async function renderPHome(){
 
 $('lpPHome').onclick=e=>{
   const q=e.target.closest('[data-q]');
-  if(q){openSearch(q.dataset.q);setTimeout(()=>$('sQ').focus(),60);return}
+  if(q){openSearch(q.dataset.q,'',true);setTimeout(()=>$('sQ').focus(),60);return}
   const g=e.target.closest('[data-go]');
   if(g){if(g.dataset.go==='rank'){setLv('rank');loadCat(phCat)}else openSearch('singer');return}
 };
