@@ -1268,7 +1268,7 @@ async function findSinger(name){
   }
   return null;
 }
-/* 熱門歌手：預設用 singers.json（華語 90、台語 10、英語 10，固定 110 位），再加上這支手機的真實點播（每點一次 +2 分） */
+/* 熱門歌手：預設用 singers.json（華語 100、台語 40、英語 10，按年代分組，固定 150 位），再加上這支手機的真實點播（每點一次 +2 分） */
 let singerData=null;
 async function rankedSingers(){
   const u=store.get('ktv.rank',null);
@@ -1313,9 +1313,9 @@ async function fillRankBox(){
   $('rkText').value=r.names.join('\n');
   if(r.def){try{if(!singerData)singerData=await (await fetch('singers.json',{cache:'no-cache'})).json()}catch(e){}}
   const sd=r.def&&singerData;
-  $('rkState').textContent=sd?`熱門歌手・110 位（華語90・台語10・英語10）`:(r.def?'Spotify 熱門藝人':'自訂')+'・'+r.names.length+' 位';
+  $('rkState').textContent=sd?`熱門歌手・150 位（華語100・台語40・英語10）`:(r.def?'Spotify 熱門藝人':'自訂')+'・'+r.names.length+' 位';
   if(sd)$('rkText').value='';
-  $('rkInfo').textContent=sd?`目前使用預設熱門歌手（${singerData.updated}）：華語 90 位依台灣 KTV 點播榜＋點歌機人氣排序，另加台語 10 位、英語 10 位，並依你的點播次數加分。在下面貼上名單可改用自訂排行。`:r.def?`目前使用預設排行：${r.updated||''} 抄自 ${r.source||'Spotify 熱門藝人'}，共 ${r.names.length} 位`:`目前使用你自己更新的排行（${r.updated}），共 ${r.names.length} 位`;
+  $('rkInfo').textContent=sd?`目前使用預設熱門歌手（${singerData.updated}）：華語 100 位、台語 40 位按年代挑選，英語 10 位固定，並依你的點播次數加分。在下面貼上名單可改用自訂排行。`:r.def?`目前使用預設排行：${r.updated||''} 抄自 ${r.source||'Spotify 熱門藝人'}，共 ${r.names.length} 位`:`目前使用你自己更新的排行（${r.updated}），共 ${r.names.length} 位`;
 }
 $('rkSave').onclick=()=>{
   const names=parseRank($('rkText').value);
