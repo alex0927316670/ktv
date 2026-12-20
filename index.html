@@ -185,6 +185,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .srow .lg{display:inline-block;font-size:.8rem;padding:.1rem .4rem;border-radius:.4rem;background:var(--line);color:var(--mute);margin-left:.4rem;vertical-align:.15rem;font-weight:400}
 .srow button{height:2.4rem;padding:0 .85rem;font-size:1rem;background:var(--card);border:1px solid var(--line);flex:none}
 .srow .b-add{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.srow .lg.rl{background:#3b1530;color:var(--acc)}
 .srow .b-fav.on{background:#3b1530;border-color:var(--acc);color:var(--acc)}
 .srow .in{display:flex;align-items:center;gap:.4rem;width:100%;min-width:0;height:100%}
 .srow .sh{display:none}
@@ -290,6 +291,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
   .phh b{font-size:1.6rem;color:var(--acc2)}
   .phc{flex:1;display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:none;min-width:0}
   .phc button{flex:none;height:2.9rem;padding:0 1rem;font-size:1.2rem!important;background:var(--card);border:1px solid var(--line)}
+  .phd{color:var(--mute);font-size:1.1rem;align-self:center}
   .phc button.on{background:var(--acc2);border-color:var(--acc2);color:#000;font-weight:700}
   .phh>button{flex:none;height:2.9rem;padding:0 1rem;font-size:1.2rem!important;background:transparent;color:var(--mute)}
   #phRank,#fList{flex:1;min-height:0}
@@ -431,6 +433,18 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
       <button id="rkReset">恢復預設</button>
       <button class="add" id="rkSave">儲存排行</button>
     </div>
+    <h3 style="margin-top:22px">真實點播</h3>
+    <p>用這個網頁點的每一首歌都會記錄下來（存在這支手機）。點播次數達到下面的次數，就會加進首頁排行榜第 20 名之後。</p>
+    <p id="pxInfo"></p>
+    <div class="row" style="align-items:center">
+      <span style="flex:none;color:var(--mute)">點播達</span>
+      <input id="pxN" type="number" min="1" max="99" inputmode="numeric" style="flex:1;min-height:48px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:17px">
+      <span style="flex:none;color:var(--mute)">次就上榜</span>
+    </div>
+    <div class="row">
+      <button id="pxClear">清除點歌記錄</button>
+      <button class="add" id="pxSave">儲存</button>
+    </div>
   </div>
 </div>
 
@@ -487,7 +501,7 @@ function needDev(){
   if(!cfgShown)openCfg();else toast('尚未連接點歌機，請按右上角「設定」');
   return true;
 }
-function openCfg(){cfgShown=true;$('cfgUrl').value='';$('cfg').classList.remove('hide');if(typeof fillRankBox==='function')fillRankBox()}
+function openCfg(){cfgShown=true;$('cfgUrl').value='';$('cfg').classList.remove('hide');if(typeof fillRankBox==='function'){fillRankBox();fillPlayBox()}}
 $('btnCfg').onclick=openCfg;
 $('cfgCancel').onclick=()=>$('cfg').classList.add('hide');
 $('cfgSave').onclick=()=>{
@@ -611,6 +625,7 @@ async function order(s,top){
   try{
     const j=await post('/wechat_client/send_song',{mac:dev.mac,roomid:dev.id,songid:sid(s),stop:0,song_lib_id:lib,openid:'',singer_name:s.singer_name||s.singername,song_name:s.song_name||s.songname,model:dev.model,type:0});
     if(j.status!==200){toast(j.message||'點歌失敗');return}
+    try{logPlay(s)}catch(e){}
     if(top){
       await new Promise(r=>setTimeout(r,700));
       const k=await post('/wechat_client/areadysong',{mac:dev.mac,roomid:dev.id,msgtype:'order_insert',songid:sid(s)});
@@ -774,7 +789,7 @@ function cyc(page,d,pages){return pages?((page+d)%pages+pages)%pages:0}
 
 function songRowL(s,i){
   const tag=langTag(s.lang),f=isFav(s);
-  return `<div class="srow"><div class="in"><div class="t"><div class="n">${esc(T(s.song_name||s.songname))}${tag?`<span class="lg">${tag}</span>`:''}</div><div class="s">${esc(T(s.singer_name||s.singername))}</div></div>`+
+  return `<div class="srow"><div class="in"><div class="t"><div class="n">${esc(T(s.song_name||s.songname))}${tag?`<span class="lg">${tag}</span>`:''}${s._real?`<span class="lg rl">點過 ${s._real} 次</span>`:''}</div><div class="s">${esc(T(s.singer_name||s.singername))}</div></div>`+
     `<button class="b-alb" data-a="alb" data-i="${i}"><span class="lo">歷年專輯</span><span class="sh">專輯</span></button><button class="b-fav${f?' on':''}" data-a="fav" data-i="${i}">${f?'♥':'收藏'}</button>`+
     `<button data-a="top" data-i="${i}">優先</button><button class="b-add" data-a="add" data-i="${i}">點歌</button></div></div>`;
 }
@@ -791,7 +806,7 @@ function songAction(a,s,rerender){
 }
 
 /* ================= 首頁 ================= */
-const CATS=[['國語排行',116],['台語排行',121],['國語合唱',128],['台語合唱',121,'duet'],['新歌推薦',114],['抖音神曲',112],['金曲必點',113],['公播歌單',111],['粵語排行',118],['英語排行',124]];
+const CATS=[['熱門總榜','HOT'],['國語排行',116],['台語排行',121],['國語合唱',128],['台語合唱',121,'duet'],['新歌推薦',114],['抖音神曲',112],['金曲必點',113],['公播歌單',111],['粵語排行',118],['英語排行',124]];
 const catCache={};
 let hCat=0,hPage=0,hLen=0,hView=[];
 $('lCats').innerHTML=CATS.map(([n],i)=>`<button data-c="${i}">${n}</button>`).join('');
@@ -803,9 +818,7 @@ async function loadCat(i){
     if(!dev){renderHome();return}
     $('hList').innerHTML='<div class="lempty">讀取中…</div>';
     try{
-      let it=await pullAll('/wechat_service/get_song_data',{play_list_id:CATS[i][1],song_lib_id:lib},300);
-      if(CATS[i][2]==='duet')it=it.filter(s=>/[,，、&]/.test(s.singer_name||''));
-      catCache[i]=it;
+      catCache[i]=await fetchCat(i);
     }catch(e){$('hList').innerHTML='<div class="lempty">讀取失敗，請檢查網路</div>';return}
   }
   if(hCat===i)renderHome();
@@ -1059,24 +1072,48 @@ $('land').querySelector('.lt').onclick=e=>{
   if(v==='singer')openSearch('singer');else setLv(v);
 };
 /* ---- 直式首頁 ---- */
-const PH_CATS=[0,1,4,5];let phCat=0,phSingers=null;
-$('phCats').innerHTML=PH_CATS.map(i=>`<button data-c="${i}">${CATS[i][0].replace('排行','').replace('推薦','')}</button>`).join('');
+let phCat=0,phSingers=null;
 async function catData(i){
-  if(!catCache[i]){
-    let it=await pullAll('/wechat_service/get_song_data',{play_list_id:CATS[i][1],song_lib_id:lib},300);
-    if(CATS[i][2]==='duet')it=it.filter(s=>/[,，、&]/.test(s.singer_name||''));
-    catCache[i]=it;
-  }
+  if(!catCache[i])catCache[i]=await fetchCat(i);
   return catCache[i];
+}
+/* 熱門總榜：錢櫃＋好樂迪（1–50）→ KKBOX → 經典必點；真實點播插在第 20 名之後 */
+let chartData=null;
+async function fetchCat(i){
+  if(CATS[i][1]==='HOT'){
+    if(!chartData)chartData=await (await fetch('charts.json',{cache:'no-cache'})).json();
+    return buildHot();
+  }
+  let it=await pullAll('/wechat_service/get_song_data',{play_list_id:CATS[i][1],song_lib_id:lib},300);
+  if(CATS[i][2]==='duet')it=it.filter(s=>/[,，、&]/.test(s.singer_name||''));
+  return it;
+}
+const playX=()=>Math.max(1,+store.get('ktv.playX',3)||3);
+function buildHot(){
+  const base=((chartData||{}).songs||[]).map(s=>({...s}));
+  const plays=store.get('ktv.plays',{}),X=playX();
+  const real=Object.values(plays).filter(p=>p.n>=X).sort((a,b)=>b.n-a.n||b.last-a.last)
+    .map(p=>({song_no:p.song_no,song_name:p.song_name,singer_name:p.singer_name,lang:p.lang,_real:p.n}));
+  const top=base.slice(0,20),ids=new Set(),ins=[];
+  for(const r of real){const t=top.find(s=>s.song_no===r.song_no);if(t)t._real=r._real;else ins.push(r);ids.add(r.song_no)}
+  return [...top,...ins,...base.slice(20).filter(s=>!ids.has(s.song_no))];
+}
+/* 點歌記錄（存在這支手機） */
+function logPlay(s){
+  const k=sid(s);if(!k)return;
+  const p=store.get('ktv.plays',{});
+  const o=p[k]||{song_no:k,song_name:s.song_name||s.songname,singer_name:s.singer_name||s.singername,lang:s.lang,n:0};
+  o.n++;o.last=Date.now();p[k]=o;store.set('ktv.plays',p);
+  delete catCache[0];
 }
 let phView=[];
 async function renderPHome(){
-  [...$('phCats').children].forEach(b=>b.classList.toggle('on',+b.dataset.c===phCat));
   if(!dev){$('phRank').innerHTML='<div class="lempty">請先按右上角設定，連接點歌機</div>';$('phSing').innerHTML='';return}
   if(!catCache[phCat])$('phRank').innerHTML='<div class="lempty">讀取中…</div>';
   try{
     const c=phCat,it=await catData(c);if(c!==phCat)return;
-    phView=it.slice(0,50);
+    phView=it;
+    $('phCats').innerHTML=chartData?`<small class="phd">${esc(chartData.week||'')}</small>`:'';
     $('phRank').innerHTML=phView.map((s,i)=>songRowL(s,i).replace('<div class="in">',`<div class="in"><span class="rk${i<3?' t3':''}">${i+1}</span>`)).join('')||'<div class="lempty">沒有歌曲</div>';
   }catch(e){$('phRank').innerHTML='<div class="lempty">讀取失敗</div>'}
   try{
@@ -1084,7 +1121,7 @@ async function renderPHome(){
     $('phSing').innerHTML=phSingers.map((s,i)=>`<button data-s="${i}">${s._rk?`<i class="rkb${s._rk<=3?' t3':''}">${s._rk}</i>`:''}${s.singer_img?`<img loading="lazy" alt="" src="${esc(s.singer_img)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'av',textContent:'♪'}))">`:'<span class="av">♪</span>'}<span>${esc(T(s.singer_name))}</span></button>`).join('');
   }catch(e){}
 }
-$('phCats').onclick=e=>{const b=e.target.closest('button');if(!b)return;phCat=+b.dataset.c;$('phRank').scrollTop=0;renderPHome()};
+
 $('lpPHome').onclick=e=>{
   const g=e.target.closest('[data-go]');
   if(g){if(g.dataset.go==='rank'){setLv('rank');loadCat(phCat)}else openSearch('singer');return}
@@ -1147,6 +1184,14 @@ $('rkSave').onclick=()=>{
   phSingers=null;$('rkText').value=names.join('\n');fillRankBox();
   toast(`已更新歌手排行，共 ${names.length} 位`);if(lv==='phome')renderPHome();
 };
+function fillPlayBox(){
+  const p=Object.values(store.get('ktv.plays',{})),X=playX();
+  $('pxN').value=X;
+  const on=p.filter(x=>x.n>=X).length,tot=p.reduce((a,x)=>a+x.n,0);
+  $('pxInfo').textContent=`目前記錄 ${p.length} 首、共點了 ${tot} 次；達門檻上榜 ${on} 首。`;
+}
+$('pxSave').onclick=()=>{const v=Math.max(1,Math.min(99,parseInt($('pxN').value,10)||3));store.set('ktv.playX',v);delete catCache[0];fillPlayBox();toast(`已設定：點播達 ${v} 次就上榜`);if(lv==='phome')renderPHome();else if(hCat===0)loadCat(0)};
+$('pxClear').onclick=()=>{if(!confirm('確定要清除這支手機的所有點歌記錄嗎？'))return;try{localStorage.removeItem('ktv.plays')}catch(e){}delete catCache[0];fillPlayBox();toast('已清除點歌記錄');if(lv==='phome')renderPHome()};
 $('rkReset').onclick=()=>{try{localStorage.removeItem('ktv.rank')}catch(e){}phSingers=null;fillRankBox();toast('已恢復預設排行');if(lv==='phome')renderPHome()};
 
 /* ---- 直式：我的歌單（收藏） ---- */
@@ -1176,7 +1221,7 @@ $('lBar').innerHTML=
   '<span class="gap"></span>'+
   `<div class="grp" style="--n:5"><small>&nbsp;</small><div class="row">${rb('10')}${rb('5','c-mute')}${rb('2','c-play')}${rb('6','c-vocal')}${rb('1','c-skip')}</div></div>`;
 function navGo(n){
-  if(n==='nav0'||n==='nav1'){setLv('home');loadCat(n==='nav0'?0:1)}
+  if(n==='nav0'||n==='nav1'){setLv('home');loadCat(n==='nav0'?1:2)}
   else openSearch('singer',n);
 }
 $('lQuick').innerHTML=NAV.map(([k,i,l])=>`<button data-n="${k}">${i}<span>${l}</span></button>`).join('');
