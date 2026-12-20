@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
+<meta http-equiv="Cache-Control" content="no-cache">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#16081f">
@@ -145,7 +146,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 #land{display:grid;position:fixed;inset:0;--srowv:5.1rem;grid-template-rows:auto minmax(0,1fr) auto;background:var(--bg);color:var(--ink);
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   --row:3.25rem;--r:.9rem;--gap:.5rem;font-size:1.15rem;user-select:none;-webkit-user-select:none;overflow:hidden}
-#land button{border-radius:999px;font-size:1.1rem;line-height:1;white-space:nowrap}
+:where(#land) button{border-radius:999px;font-size:1.1rem;line-height:1;white-space:nowrap}
 #land button:active{transform:scale(.96)}
 #land svg{width:1.6rem;height:1.6rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
@@ -363,6 +364,17 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
   .lb button{height:6.4rem;gap:.4rem;font-size:1.25rem!important;border-radius:1.2rem!important}
   .lb button svg{width:2.4rem;height:2.4rem}
   .lb button em{font-size:2.4rem;line-height:2.3rem}
+  /* 2026-12-20 再放大：上方選單、下方工具列 */
+  .lt{column-gap:.3rem}
+  .lt .tab{flex:1 1 auto;font-size:1.7rem;height:4.5rem;padding:0 .25rem;font-weight:600}
+  .lt .cfg{width:3.6rem;height:3.6rem;flex:none;order:4;margin-left:auto}
+  .lnow{order:3;flex:1 1 60%;min-width:0;align-self:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lb .c-vocal span{letter-spacing:-.06em;padding:0}
+  .lb button{font-size:1.55rem!important;font-weight:600}
+}
+@media (orientation:landscape){
+  .lt .tab{font-size:1.55rem;height:3.4rem}
+  .lb button{font-size:1.15rem!important}
 }
 
 /* 中央半透明提示 */
@@ -1354,7 +1366,7 @@ const RC={
   '11':['<em>♭</em>','降調'],'12':['<em>原</em>','原調'],'13':['<em>♯</em>','升調'],
   '10':[IC.replay,'重唱'],'5':[IC.mute,'靜音'],'2':[IC.play,'播放／暫停'],'6':[IC.mic,'原唱／伴唱'],'1':[IC.skip,'切歌'],
 };
-const SHORT={'2':'播放','6':'原／伴唱'};
+const SHORT={'2':'播放','6':'原/伴唱'};
 const rb=(n,cls='')=>`<button class="${cls}" data-r="${n}" aria-label="${RC[n][1]}">${RC[n][0]}<span>${SHORT[n]||RC[n][1]}</span></button>`;
 $('lBar').innerHTML=
   `<div class="grp nvg" style="--n:5"><small>&nbsp;</small><div class="row">${NAV.map(([k,i,l])=>`<button class="nv" data-n="${k}">${i}<span>${l}</span></button>`).join('')}</div></div>`+
@@ -1397,6 +1409,12 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
+const BUILD='20261220233425';
+async function checkUpdate(){
+  try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
+    if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
+}
+checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>{sizeRoot();relayout()});
 /* 轉向或視窗大小改變時重排 */
 let rT;
