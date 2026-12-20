@@ -784,7 +784,8 @@ async function getShortList(){
   const L=[...'abcdefghjklmnopqrstwxyz'],seen=new Set(),all=[];
   const res=await Promise.all(L.map(c=>get('/wechat_service/search',{page:1,limit:100,_query:c,song_lib_id:lib}).catch(()=>({}))));
   for(const j of res)for(const s of ((j.result||{}).items||[])){const k=sid(s);if(k&&!seen.has(k)){seen.add(k);all.push(s)}}
-  all.sort((a,b)=>nameLen(a.song_name)-nameLen(b.song_name)||T(a.song_name).localeCompare(T(b.song_name),'zh-Hant'));
+  const rk=s=>nameLen(s.song_name)+(/^[\sA-Za-z0-9]/.test(s.song_name||'')?50:0);
+  all.sort((a,b)=>rk(a)-rk(b)||T(a.song_name).localeCompare(T(b.song_name),'zh-Hant'));
   return shortList=all;
 }
 
