@@ -10,7 +10,7 @@
 <style>
 :root{--bg:#16081f;--card:#241133;--line:#3a2150;--ink:#f6eefc;--mute:#b9a6c9;--acc:#ff3d8b;--acc2:#ffd23f;--ok:#3ddc97}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+html,body{overscroll-behavior:none;margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
 button{font:inherit;color:inherit;border:0;cursor:pointer;border-radius:12px}
 button:focus-visible,input:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
 input{font:inherit;font-size:17px}
@@ -222,6 +222,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .filt button.on{background:#2c1d63;border-color:#7d6cff;color:#d9d3ff;font-weight:700}
 .sttl{display:flex;align-items:center;gap:.5rem;color:var(--acc2);font-weight:700;flex:none;min-height:2.2rem}
 .sttl button{background:var(--card);border:1px solid var(--line);height:2.2rem;padding:0 .9rem;color:var(--ink);font-weight:400}
+.scroll{overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;align-content:start}
 .sgrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:4.6rem;gap:.5rem;align-content:start}
 .sgrid button{border-radius:1rem;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;gap:.6rem;padding:0 .6rem;text-align:left;min-width:0}
 .sgrid img,.sgrid .av{width:3.2rem;height:3.2rem;border-radius:50%;object-fit:cover;background:var(--line);flex:none;display:grid;place-items:center;color:var(--mute);font-size:1.2rem}
@@ -271,7 +272,21 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
   .lq{display:flex;order:4;flex-basis:100%}
   .lb .grp,.lb .row{display:contents}
   .lb .grp>small,.lb .gap{display:none}
-  .lb button{height:4.6rem}
+  #land{--row:4.9rem;--srowv:6.2rem}
+  .srow .n{font-size:1.55rem}
+  .srow .s{font-size:1.15rem}
+  .srow button{height:3.3rem;font-size:1.2rem;padding:0 .8rem}
+  .srow .lo{display:none}.srow .sh{display:inline}
+  .srow .in{gap:.35rem}
+  .srow .lg{font-size:.95rem}
+  .sgrid{grid-auto-rows:5.7rem}
+  .sgrid span{font-size:1.4rem}
+  .sgrid img,.sgrid .av{width:4.2rem;height:4.2rem}
+  .sbox2 input{height:3.8rem;font-size:1.5rem}
+  .sbox2 button{width:3.8rem;height:3.8rem}
+  .lb button{height:6.4rem;gap:.4rem;font-size:1.25rem!important;border-radius:1.2rem!important}
+  .lb button svg{width:2.4rem;height:2.4rem}
+  .lb button em{font-size:2.4rem;line-height:2.3rem}
 }
 
 /* 中央半透明提示 */
@@ -674,6 +689,7 @@ async function pullAll(path,params,cap,onChunk){
   }
   return out;
 }
+const swipe=()=>!isLand()&&sKind==='singer';
 const hCols=()=>isLand()?2:1,sCols=()=>isLand()?4:2;
 const lenPass=n=>s=>!n||(n===7?nameLen(s.song_name)>=7:nameLen(s.song_name)===n);
 const langTag=l=>({'2':'粵','3':'台','4':'英','5':'日','6':'韓'})[l]||'';
@@ -771,21 +787,25 @@ const sexOf=n=>/組合|组合|團體/.test(n)?'g':/女/.test(n)?'f':/男/.test(n
 function openSearch(kind,sex){
   sKind=kind;sSex=sex||'';sReg='';sMode='songs';sPage=0;
   if(kind==='singer')sMode='singers';
+  fixIme();
   setLv(kind==='singer'?'singer':'search');
   renderSearchLeft();runSearch();
 }
+function fixIme(){if(swipe())sIme='txt';else if(!isLand()&&sKind==='song'&&sIme==='txt')sIme='zy'}
 function renderSearchLeft(){
+  $('sIme').classList.toggle('hide',swipe());
   [...$('sKind').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',b.dataset.k===sKind));
   [...$('sIme').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',b.dataset.i===sIme));
   const q=$('sQ');q.placeholder=sKind==='song'?'輸入歌名':'輸入歌手';q.readOnly=sIme!=='txt';
   $('sHint').textContent=sIme==='zy'?'每字按第一個注音，如 孤勇者→ㄍㄩㄓ':sIme==='en'?'英文歌名或數字':'用手機鍵盤輸入中文';
+  if(swipe())q.placeholder='輸入歌手名字（可打中文）';
   const kb=$('sKb');kb.classList.toggle('en',sIme==='en');kb.classList.toggle('hide',sIme==='txt');
   if(sIme==='zy')kb.innerHTML=ZY.map(([z])=>`<button data-z="${z}">${z}</button>`).join('')+'<button class="fn" data-f="back">⌫</button><button class="fn" data-f="clr" style="grid-column:span 2">清除</button>';
   else if(sIme==='en')kb.innerHTML=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].map(c=>`<button data-z="${c}">${c}</button>`).join('')+'<button class="fn" data-z=" " style="grid-column:span 4">空白</button><button class="fn" data-f="back">⌫</button><button class="fn" data-f="clr" style="grid-column:span 4">清除</button>';
   const F=sKind==='song'?[['m','男歌手','x'],['f','女歌手','x'],['g','團體','x']]:[['gt','港台','r'],['cn','大陸','r'],['fx','外國','r'],['m','男','x'],['f','女','x'],['g','團體','x']];
   $('sFilt').innerHTML=F.map(([v,l,t])=>`<button data-v="${v}" data-t="${t}" class="${(t==='x'?sSex:sReg)===v?'on':''}">${l}</button>`).join('');
 }
-$('sKind').onclick=e=>{const b=e.target.closest('button');if(!b)return;sKind=b.dataset.k;sReg='';sMode=sKind==='song'?'songs':'singers';sPage=0;
+$('sKind').onclick=e=>{const b=e.target.closest('button');if(!b)return;sKind=b.dataset.k;sReg='';sMode=sKind==='song'?'songs':'singers';sPage=0;fixIme();
   [...$('land').querySelectorAll('.lt .tab')].forEach(t=>t.classList.toggle('on',t.dataset.lv===(sKind==='singer'?'singer':'home')));
   renderSearchLeft();runSearch()};
 $('sIme').onclick=e=>{const b=e.target.closest('button');if(!b)return;sIme=b.dataset.i;renderSearchLeft();if(sIme==='txt')$('sQ').focus()};
@@ -882,7 +902,7 @@ async function runSearch(){
     }
   }catch(e){if(tok===sTok){sLoading='讀取失敗，請檢查網路';renderSearchRight()}return}
   if(tok!==sTok)return;
-  sLoading='';renderSearchRight();
+  sLoading='';$('sList').scrollTop=0;renderSearchRight();
 }
 async function openSingerSongs(name){
   if(!name||needDev())return;
@@ -904,20 +924,20 @@ function renderSearchRight(){
   if(!dev){box.innerHTML='<div class="lempty">請先按右上角設定，連接點歌機</div>';$('sPager').innerHTML='';return}
   if(sLoading){box.innerHTML=`<div class="lempty">${esc(sLoading)}</div>`;$('sPager').innerHTML='';return}
   if(sMode==='singers'){
-    box.className='sgrid';
-    const rows=rowsFit(box,'--srowv'),size=rows*sCols(),pages=Math.max(1,Math.ceil(sItems.length/size));
-    sPage=Math.min(sPage,pages-1);sView=sItems.slice(sPage*size,sPage*size+size);
+    box.className='sgrid'+(swipe()?' scroll':'');
+    const rows=rowsFit(box,'--srowv'),size=swipe()?Infinity:rows*sCols(),pages=swipe()?1:Math.max(1,Math.ceil(sItems.length/size));
+    sPage=swipe()?0:Math.min(sPage,pages-1);sView=swipe()?sItems:sItems.slice(sPage*size,sPage*size+size);
     box.innerHTML=sView.length?sView.map((s,i)=>`<button data-s="${i}">${s.singer_img||s.album_img?`<img loading="lazy" alt="" src="${esc(s.singer_img||s.album_img)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'av',textContent:'♪'}))">`:'<span class="av">♪</span>'}<span>${esc(T(s.singer_name))}</span></button>`).join(''):'<div class="lempty">找不到歌手</div>';
-    $('sPager').innerHTML=pagerHTML(sItems.length,sPage,pages,false,'位');
+    $('sPager').innerHTML=swipe()?`<span class="cnt">共 <b>${sItems.length}</b> 位　往上滑看更多</span>`:pagerHTML(sItems.length,sPage,pages,false,'位');
     return;
   }
-  box.className='grid1';
+  box.className='grid1'+(swipe()?' scroll':'');
   const list=sItems.filter(lenPass(sLen));
-  const rows=rowsFit(box),pages=Math.max(1,Math.ceil(list.length/rows));
-  sPage=Math.min(sPage,pages-1);sView=list.slice(sPage*rows,sPage*rows+rows);
+  const rows=rowsFit(box),pages=swipe()?1:Math.max(1,Math.ceil(list.length/rows));
+  sPage=swipe()?0:Math.min(sPage,pages-1);sView=swipe()?list:list.slice(sPage*rows,sPage*rows+rows);
   box.style.gridTemplateRows='';
   box.innerHTML=sView.length?sView.map(songRowL).join(''):'<div class="lempty">找不到歌曲</div>';
-  $('sPager').innerHTML=pagerHTML(list.length,sPage,pages,sCapped);
+  $('sPager').innerHTML=swipe()?`<span class="cnt">共 <b>${list.length}${sCapped?'+':''}</b> 首　往上滑看更多</span>`:pagerHTML(list.length,sPage,pages,sCapped);
   $('sLens').innerHTML=lensHTML(sLen);
 }
 $('sPager').onclick=e=>{const b=e.target.closest('button');if(!b)return;
@@ -1016,7 +1036,7 @@ sizeRoot();
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>{sizeRoot();relayout()});
 /* 轉向或視窗大小改變時重排 */
 let rT;
-function relayout(){sizeRoot();clearTimeout(rT);rT=setTimeout(()=>{if(lv==='home')renderHome();else if(lv==='search'||lv==='singer')renderSearchRight()},120)}
+function relayout(){sizeRoot();clearTimeout(rT);rT=setTimeout(()=>{if(lv==='search'||lv==='singer'){fixIme();renderSearchLeft()}if(lv==='home')renderHome();else if(lv==='search'||lv==='singer')renderSearchRight()},120)}
 addEventListener('resize',relayout);
 matchMedia('(orientation:landscape)').addEventListener('change',relayout);
 function landInit(){loadCat(hCat);renderSearchLeft()}
