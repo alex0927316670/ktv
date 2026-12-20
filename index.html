@@ -405,46 +405,52 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 
 <style>
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000c;color:#fff;padding:10px 18px;border-radius:24px;font-size:15px;z-index:20;max-width:90vw;text-align:center;transition:opacity .2s;pointer-events:none}
-.dlg{position:fixed;inset:0;background:#000a;z-index:30;display:flex;align-items:flex-end;justify-content:center}
-.dlg .box{max-height:92vh;overflow-y:auto;overscroll-behavior:contain;background:var(--card);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
-.dlg h3{margin:0 0 8px}
-.dlg p{font-size:14px;color:var(--mute);margin:6px 0}
-.dlg textarea{width:100%;min-height:110px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px;font-size:15px}
-.dlg .row{display:flex;gap:8px;margin-top:12px}
-.dlg .row button{flex:1;min-height:48px;background:var(--line)}
-.dlg .row .add{background:var(--acc)}
+.dlg{position:fixed;inset:0;background:#000b;z-index:30;display:flex;align-items:center;justify-content:center;padding:12px}
+.dlg .box{width:100%;max-width:420px;max-height:88vh;overflow-y:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 14px 14px;font-size:14px;line-height:1.5}
+.dlg .dh{display:flex;align-items:center;justify-content:space-between;position:sticky;top:-6px;background:var(--card);padding:8px 0;z-index:1}
+.dlg .dh b{font-size:17px}
+.dlg .x{width:40px;height:40px;border-radius:50%;background:var(--line);font-size:16px}
+.dlg .sec{border-top:1px solid var(--line)}
+.dlg summary{display:flex;align-items:center;gap:8px;min-height:46px;cursor:pointer;list-style:none;font-size:15px;font-weight:600}
+.dlg summary::-webkit-details-marker{display:none}
+.dlg summary::after{content:"›";margin-left:auto;color:var(--mute);font-size:20px;transition:transform .2s}
+.dlg details[open] summary::after{transform:rotate(90deg)}
+.dlg summary em{font-style:normal;font-weight:400;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dlg summary em.ok{color:var(--ok)}
+.dlg p{font-size:13px;color:var(--mute);margin:2px 0 8px}
+.dlg textarea{width:100%;min-height:80px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px;font-size:14px}
+.dlg .row{display:flex;gap:8px;margin:8px 0 12px}
+.dlg .row button{flex:1;min-height:42px;background:var(--line);font-size:14px}
+.dlg .row .add{background:var(--acc);color:#fff;font-weight:700}
+.dlg .ix{align-items:center;color:var(--mute)}
+.dlg .ix input{flex:1;min-width:0;min-height:42px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px;text-align:center}
+.dlg .close{display:block;width:100%;min-height:46px;margin-top:6px;background:var(--line);font-size:15px;font-weight:600}
 </style>
 <div class="toast" id="toast" style="opacity:0"></div>
 <div class="dlg hide" id="cfg">
-  <div class="box">
-    <h3>連接點歌機</h3>
-    <p>用手機相機掃電視上的 QR code，把開出來的網址整個複製，貼到下面。</p>
-    <p>網址裡包含點歌機的 MAC 和房間代碼，不要分享給別人。點歌機重開機後如果點不到歌，再重新貼一次新的網址。</p>
-    <textarea id="cfgUrl" placeholder="http://www2.jiashilian.com/index.php?...&id=...&mac=...&model=..."></textarea>
-    <div class="row">
-      <button id="cfgCancel">取消</button>
-      <button class="add" id="cfgSave">儲存</button>
-    </div>
-    <h3 style="margin-top:22px">歌手排行（首頁「歌手」的順序）</h3>
-    <p>打開 Spotify「熱門藝人」頁，全選、複製，整個貼到下面就好，系統會自動挑出歌手名字。也可以自己一行打一位歌手。</p>
-    <p id="rkInfo"></p>
-    <textarea id="rkText" placeholder="周杰倫&#10;孫燕姿&#10;五月天&#10;…"></textarea>
-    <div class="row">
-      <button id="rkReset">恢復預設</button>
-      <button class="add" id="rkSave">儲存排行</button>
-    </div>
-    <h3 style="margin-top:22px">真實點播</h3>
-    <p>用這個網頁點的每一首歌都會記錄下來（存在這支手機）。點播次數達到下面的次數，就會加進首頁排行榜第 20 名之後。</p>
-    <p id="pxInfo"></p>
-    <div class="row" style="align-items:center">
-      <span style="flex:none;color:var(--mute)">點播達</span>
-      <input id="pxN" type="number" min="1" max="99" inputmode="numeric" style="flex:1;min-height:48px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:17px">
-      <span style="flex:none;color:var(--mute)">次就上榜</span>
-    </div>
-    <div class="row">
-      <button id="pxClear">清除點歌記錄</button>
-      <button class="add" id="pxSave">儲存</button>
-    </div>
+  <div class="box" role="dialog" aria-label="設定">
+    <div class="dh"><b>設定</b><button class="x" id="cfgX" aria-label="關閉">✕</button></div>
+    <details class="sec" id="secDev">
+      <summary><span>點歌機連線</span><em id="devState"></em></summary>
+      <p>用手機相機掃電視上的 QR code，把開出來的網址整個複製貼上。網址等於點歌機的遙控鑰匙，不要分享給外人。</p>
+      <textarea id="cfgUrl" placeholder="貼上 QR code 網址"></textarea>
+      <div class="row"><button class="add" id="cfgSave">儲存連線</button></div>
+    </details>
+    <details class="sec">
+      <summary><span>歌手排行</span><em id="rkState"></em></summary>
+      <p>打開 Spotify「熱門藝人」頁，全選複製後整個貼上；也可以一行打一位歌手。</p>
+      <p id="rkInfo"></p>
+      <textarea id="rkText" placeholder="周杰倫&#10;孫燕姿&#10;五月天"></textarea>
+      <div class="row"><button id="rkReset">恢復預設</button><button class="add" id="rkSave">儲存排行</button></div>
+    </details>
+    <details class="sec">
+      <summary><span>真實點播</span><em id="pxState"></em></summary>
+      <p>用這個網頁點過的歌都會記錄（存在這支手機）。點播達設定次數，就排進首頁排行榜第 20 名之後。</p>
+      <p id="pxInfo"></p>
+      <div class="row ix"><span>點播達</span><input id="pxN" type="number" min="1" max="99" inputmode="numeric"><span>次就上榜</span></div>
+      <div class="row"><button id="pxClear">清除記錄</button><button class="add" id="pxSave">儲存</button></div>
+    </details>
+    <button class="close" id="cfgCancel">關閉</button>
   </div>
 </div>
 
@@ -501,13 +507,15 @@ function needDev(){
   if(!cfgShown)openCfg();else toast('尚未連接點歌機，請按右上角「設定」');
   return true;
 }
-function openCfg(){cfgShown=true;$('cfgUrl').value='';$('cfg').classList.remove('hide');if(typeof fillRankBox==='function'){fillRankBox();fillPlayBox()}}
+function closeCfg(){$('cfg').classList.add('hide')}
+function devStateText(){const e=$('devState');if(!e)return;if(dev){e.textContent='已連接（…'+dev.mac.slice(-5)+'）';e.className='ok'}else{e.textContent='尚未連接';e.className=''}}
+function openCfg(){cfgShown=true;$('cfgUrl').value='';devStateText();$('secDev').open=!dev;$('cfg').classList.remove('hide');if(typeof fillRankBox==='function'){fillRankBox();fillPlayBox()}}
 $('btnCfg').onclick=openCfg;
-$('cfgCancel').onclick=()=>$('cfg').classList.add('hide');
+$('cfgCancel').onclick=closeCfg;$('cfgX').onclick=closeCfg;$('cfg').addEventListener('click',e=>{if(e.target.id==='cfg')closeCfg()});
 $('cfgSave').onclick=()=>{
   const d=parseUrl($('cfgUrl').value);
   if(!d){toast('網址裡找不到 mac 或 id，請重新複製');return}
-  dev=d;store.set('ktv.dev',d);$('cfg').classList.add('hide');toast('已連接點歌機');init();
+  dev=d;store.set('ktv.dev',d);devStateText();$('secDev').open=false;$('cfgUrl').value='';toast('已連接點歌機');init();
 };
 
 /* ---------- 分頁 ---------- */
@@ -1174,6 +1182,7 @@ function parseRank(txt){
 async function fillRankBox(){
   const r=await rankNames();
   $('rkText').value=r.names.join('\n');
+  $('rkState').textContent=(r.def?'Spotify 熱門藝人':'自訂')+'・'+r.names.length+' 位';
   $('rkInfo').textContent=r.def?`目前使用預設排行：${r.updated||''} 抄自 ${r.source||'Spotify 熱門藝人'}，共 ${r.names.length} 位`:`目前使用你自己更新的排行（${r.updated}），共 ${r.names.length} 位`;
 }
 $('rkSave').onclick=()=>{
@@ -1188,6 +1197,7 @@ function fillPlayBox(){
   const p=Object.values(store.get('ktv.plays',{})),X=playX();
   $('pxN').value=X;
   const on=p.filter(x=>x.n>=X).length,tot=p.reduce((a,x)=>a+x.n,0);
+  $('pxState').textContent=`達 ${X} 次上榜・已上榜 ${on} 首`;
   $('pxInfo').textContent=`目前記錄 ${p.length} 首、共點了 ${tot} 次；達門檻上榜 ${on} 首。`;
 }
 $('pxSave').onclick=()=>{const v=Math.max(1,Math.min(99,parseInt($('pxN').value,10)||3));store.set('ktv.playX',v);delete catCache[0];fillPlayBox();toast(`已設定：點播達 ${v} 次就上榜`);if(lv==='phome')renderPHome();else if(hCat===0)loadCat(0)};
