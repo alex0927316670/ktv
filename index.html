@@ -34,6 +34,7 @@ nav button.on{background:var(--acc);color:#fff;font-weight:700}
 nav .cnt{display:inline-block;min-width:20px;padding:0 5px;margin-left:4px;border-radius:10px;background:var(--acc2);color:#000;font-size:12px;font-weight:700}
 main{padding:10px 12px calc(90px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
 </style>
+<div id="port">
 <header>
   <div class="top">
     <h1>家庭 <b>KTV</b> 點歌</h1>
@@ -133,6 +134,182 @@ h2{font-size:16px;margin:14px 0 4px;color:var(--acc2)}
   <div class="rgrid" id="r3"></div>
 </section>
 </main>
+</div>
+
+<!-- ================= 橫式介面 ================= -->
+<style>
+#land{display:none}
+@media (orientation:landscape){
+  #port{display:none}
+  #land{display:grid}
+  html{font-size:clamp(9px,2.55vh,17px)}
+}
+#land{position:fixed;inset:0;--srowv:5.1rem;grid-template-rows:auto minmax(0,1fr) auto;background:var(--bg);color:var(--ink);
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  --row:3.25rem;--r:.9rem;--gap:.5rem;font-size:1.15rem;user-select:none;-webkit-user-select:none;overflow:hidden}
+#land button{border-radius:999px;font-size:1.1rem;line-height:1;white-space:nowrap}
+#land button:active{transform:scale(.96)}
+#land svg{width:1.6rem;height:1.6rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* 頂部固定列 */
+.lt{display:flex;align-items:center;gap:var(--gap);padding:.55rem .9rem;border-bottom:1px solid var(--line)}
+.lt .tab{background:var(--card);height:3.1rem;padding:0 1.3rem;font-size:1.3rem;position:relative}
+.lt .tab.on{background:var(--acc);color:#fff;font-weight:700}
+.lt .badge{position:absolute;top:-.35rem;right:-.35rem;min-width:1.6rem;height:1.6rem;padding:0 .35rem;border-radius:999px;background:#ff2d2d;color:#fff;font-size:1rem;font-weight:700;display:grid;place-items:center}
+.lt .badge:empty,.lt .badge[data-n="0"]{display:none}
+.lnow{flex:1;text-align:center;font-size:1.15rem;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lnow b{color:var(--acc2)}
+.lnow i{font-style:normal;margin-left:2.2rem}
+.lt .cfg{background:var(--card);width:3.4rem;height:3.4rem;border-radius:50%;padding:0;display:grid;place-items:center}
+
+/* 中間區 */
+.lmid{min-height:0;padding:.6rem .9rem .3rem;display:flex;flex-direction:column;gap:var(--gap);overflow:hidden;position:relative}
+.lpage{display:none;min-height:0;flex:1;flex-direction:column;gap:var(--gap)}
+.lpage.on{display:flex}
+.cats{display:flex;gap:.45rem;overflow-x:auto;scrollbar-width:none;flex:none}
+.cats::-webkit-scrollbar{display:none}
+.cats button{background:var(--card);border:1px solid var(--line);height:2.7rem;padding:0 1rem;font-size:1.1rem;flex:none}
+.cats button.on{background:var(--acc2);border-color:var(--acc2);color:#000;font-weight:700}
+
+.lhead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.6rem;align-items:center;flex:none}
+.fakebox{display:flex;align-items:center;gap:.6rem;height:3rem;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 1.1rem;color:var(--mute);font-size:1.25rem;text-align:left;cursor:pointer}
+.pager{display:flex;align-items:center;gap:.5rem;justify-content:flex-end;height:3rem;flex:none}
+.pager .cnt{flex:1;color:var(--ink);font-size:1.15rem;white-space:nowrap}
+.pager .cnt b{color:var(--acc2);font-weight:600}
+.pager button{background:var(--card);border:1px solid var(--line);height:2.8rem;padding:0 1rem;display:flex;align-items:center;gap:.3rem}
+.pager svg{width:1.2rem;height:1.2rem}
+
+.grid2{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:1.6rem;align-content:start;grid-auto-flow:column}
+.grid1{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);align-content:start}
+.srow{height:var(--row);display:flex;align-items:center;gap:.4rem;border-bottom:1px solid var(--line);min-width:0}
+.srow .t{flex:1;min-width:0;line-height:1.15}
+.srow .n{font-size:1.25rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srow .s{font-size:.95rem;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srow .lg{display:inline-block;font-size:.8rem;padding:.1rem .4rem;border-radius:.4rem;background:var(--line);color:var(--mute);margin-left:.4rem;vertical-align:.15rem;font-weight:400}
+.srow button{height:2.4rem;padding:0 .85rem;font-size:1rem;background:var(--card);border:1px solid var(--line);flex:none}
+.srow .b-add{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.srow .b-fav.on{background:#3b1530;border-color:var(--acc);color:var(--acc)}
+.lempty{color:var(--mute);padding:2rem 0;text-align:center;grid-column:1/-1}
+
+.lens{display:flex;align-items:center;gap:.4rem;flex:none;height:2.7rem}
+.lens span{color:var(--mute);margin-right:.3rem}
+.lens button{background:var(--card);border:1px solid var(--line);width:2.6rem;height:2.6rem;padding:0}
+.lens button.wide{width:auto;padding:0 .9rem}
+.lens button.on{background:var(--ok);border-color:var(--ok);color:#000;font-weight:700}
+
+/* 搜尋頁 */
+.sp{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);gap:1.6rem}
+.sl,.sr{min-height:0;display:flex;flex-direction:column;gap:var(--gap)}
+.sbox2{display:flex;gap:.5rem}
+.sbox2 input{flex:1;min-width:0;height:3rem;background:var(--card);border:1px solid var(--line);border-radius:999px;color:var(--ink);padding:0 1.1rem;font-size:1.35rem}
+.sbox2 input::placeholder{color:var(--mute)}
+.sbox2 button{width:3rem;height:3rem;padding:0;background:var(--line);display:grid;place-items:center}
+.seg{display:flex;gap:.4rem;align-items:center;flex-wrap:nowrap}
+.seg button{height:2.5rem;padding:0 1.1rem;background:var(--card);border:1px solid var(--line);font-size:1.1rem}
+.seg button.on{background:var(--ok);border-color:var(--ok);color:#000;font-weight:700}
+.seg.y button.on{background:var(--acc2);border-color:var(--acc2)}
+.seg .sep{width:1px;height:1.6rem;background:var(--line);margin:0 .3rem}
+.seg small{color:var(--mute);font-size:.95rem;margin-left:.3rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.kb{flex:1;min-height:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:.4rem}
+.kb.en{grid-template-columns:repeat(9,minmax(0,1fr))}
+.kb button{background:var(--card);border:1px solid var(--line);border-radius:.8rem;font-size:1.55rem;padding:0;min-height:0}
+.kb button.fn{background:var(--line);font-size:1.1rem}
+.kb button:active{background:var(--acc)}
+.filt{display:flex;gap:.45rem}
+.filt button{flex:1;height:2.7rem;background:var(--card);border:1px solid var(--line);font-size:1.1rem}
+.filt button.on{background:#2c1d63;border-color:#7d6cff;color:#d9d3ff;font-weight:700}
+.sttl{display:flex;align-items:center;gap:.5rem;color:var(--acc2);font-weight:700;flex:none;min-height:2.2rem}
+.sttl button{background:var(--card);border:1px solid var(--line);height:2.2rem;padding:0 .9rem;color:var(--ink);font-weight:400}
+.sgrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:4.6rem;gap:.5rem;align-content:start}
+.sgrid button{border-radius:1rem;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;gap:.6rem;padding:0 .6rem;text-align:left;min-width:0}
+.sgrid img,.sgrid .av{width:3.2rem;height:3.2rem;border-radius:50%;object-fit:cover;background:var(--line);flex:none;display:grid;place-items:center;color:var(--mute);font-size:1.2rem}
+.sgrid span{font-size:1.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sgrid small{display:block;color:var(--mute);font-size:.85rem}
+.lload{color:var(--mute);font-size:1rem}
+
+/* 其他頁沿用直式內容 */
+#lOther{flex:1;min-height:0;overflow:auto}
+#lOther .song{padding:.5rem 0}
+
+/* 底部固定工具列 */
+.lb{display:flex;align-items:flex-end;gap:.5rem;padding:.35rem .9rem .55rem;border-top:1px solid var(--line)}
+.lb .grp{display:flex;flex-direction:column;gap:.15rem}
+.lb .grp>small{color:var(--mute);font-size:.85rem;padding-left:.3rem}
+.lb .row{display:flex;gap:.4rem}
+.lb .gap{flex:1}
+.lb button{border-radius:1rem!important;width:4.5rem;height:4.4rem;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25rem;background:var(--card);border:1px solid var(--line);font-size:.85rem!important;color:var(--ink)}
+.lb button em{font-style:normal;font-size:1.7rem;line-height:1.6rem;font-family:"Segoe UI Symbol","Noto Sans Symbols",serif}
+.lb .nv{background:#1d0f2a;color:var(--mute)}
+.lb .nv svg{color:#c7b6ff}
+.lb .c-skip{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.lb .c-vocal{background:var(--acc2);border-color:var(--acc2);color:#000;font-weight:700}
+.lb .c-play{background:#1f8a5b;border-color:#1f8a5b;color:#fff}
+.lb .c-mute{background:#4b4458;border-color:#4b4458}
+
+/* 中央半透明提示 */
+.ctoast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);background:rgba(10,4,16,.78);border:1px solid rgba(255,255,255,.12);color:#fff;
+  padding:1.4rem 2.6rem;border-radius:1.4rem;font-size:2rem;font-weight:700;z-index:40;pointer-events:none;opacity:0;transition:opacity .35s,transform .35s;display:flex;align-items:center;gap:1rem;backdrop-filter:blur(4px)}
+.ctoast.on{opacity:1;transform:translate(-50%,-50%) scale(1);transition:opacity .12s,transform .12s}
+.ctoast svg{width:2.6rem!important;height:2.6rem!important}
+</style>
+
+<div id="land">
+  <div class="lt">
+    <button class="tab on" data-lv="home">首頁</button>
+    <button class="tab" data-lv="singer">歌星點歌</button>
+    <button class="tab" data-lv="queue">已點<span class="badge" id="lBadge"></span></button>
+    <button class="tab" data-lv="lists">歌單</button>
+    <div class="lnow" id="lNow">尚未連線</div>
+    <button class="cfg" id="lCfg" aria-label="設定"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+
+  <div class="lmid">
+    <!-- 首頁 -->
+    <div class="lpage on" id="lpHome">
+      <div class="cats" id="lCats"></div>
+      <div class="lhead">
+        <button class="fakebox" id="lGoSearch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>輸入歌名 或 歌手 搜尋</button>
+        <div class="pager" id="hPager"></div>
+      </div>
+      <div class="grid2" id="hList"></div>
+      <div class="lens" id="hLens"></div>
+    </div>
+
+    <!-- 搜尋頁（page 2） -->
+    <div class="lpage" id="lpSearch">
+      <div class="sp">
+        <div class="sl">
+          <div class="sbox2">
+            <input id="sQ" type="text" autocomplete="off" readonly placeholder="輸入歌名">
+            <button id="sClr" aria-label="清除"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          </div>
+          <div class="seg" id="sKind">
+            <button data-k="song" class="on">歌名</button><button data-k="singer">歌手</button>
+            <span class="sep"></span>
+          </div>
+          <div class="seg y" id="sIme">
+            <button data-i="zy" class="on">注音首字</button><button data-i="en">英數</button><button data-i="txt">打字</button>
+            <small id="sHint">每字按第一個注音，如 孤勇者→ㄍㄩㄓ</small>
+          </div>
+          <div class="kb" id="sKb"></div>
+          <div class="filt" id="sFilt"></div>
+        </div>
+        <div class="sr">
+          <div class="pager" id="sPager"></div>
+          <div class="sttl hide" id="sTtl"></div>
+          <div class="grid1" id="sList"></div>
+          <div class="lens" id="sLens"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 已點、歌單：暫時沿用原本內容 -->
+    <div class="lpage" id="lpOther"><div id="lOther"></div></div>
+  </div>
+
+  <div class="lb" id="lBar"></div>
+</div>
+<div class="ctoast" id="cToast"></div>
 
 <style>
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000c;color:#fff;padding:10px 18px;border-radius:24px;font-size:15px;z-index:20;max-width:90vw;text-align:center;transition:opacity .2s;pointer-events:none}
@@ -354,6 +531,7 @@ async function fetchQueue(){
 }
 function showNow(list){
   $('qcnt').textContent=Math.max(0,list.length);
+  landNow(list);
   $('now').innerHTML=list[0]?`正在播放：<b>${esc(T(list[0].song_name||list[0].songname))}</b>${list[1]?'　下一首：'+esc(T(list[1].song_name||list[1].songname)):''}`:'已點清單是空的';
 }
 async function refreshCount(){if(!dev)return;try{const {list}=await fetchQueue();queue=list;showNow(list);if(view==='queue')renderQueue()}catch(e){}}
@@ -427,11 +605,387 @@ for(const g of ['r1','r2','r3'])$(g).onclick=async e=>{
   }catch(e){toast('連不到點歌伺服器')}
 };
 
+/* ================= 橫式介面 ================= */
+const isLand=()=>matchMedia('(orientation:landscape)').matches;
+const sv=p=>`<svg viewBox="0 0 24 24">${p}</svg>`;
+const SPK='<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4z"/>';
+const IC={
+  rank:sv('<path d="M5 20v-7M12 20V5M19 20v-10"/>'),
+  male:sv('<circle cx="10" cy="14" r="5"/><path d="M14 10l6-6M15 4h5v5"/>'),
+  female:sv('<circle cx="12" cy="9" r="5"/><path d="M12 14v7M9 18h6"/>'),
+  group:sv('<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M15.5 14.2c3 .1 5.5 2.2 5.5 5.8"/>'),
+  vdn:sv(SPK+'<path d="M15.5 12h5"/>'),
+  vup:sv(SPK+'<path d="M15.5 12h5M18 9.5v5"/>'),
+  mute:sv(SPK+'<path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
+  replay:sv('<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/>'),
+  play:sv('<path d="M5 5v14l8-7z" fill="currentColor"/><path d="M16.5 5v14M20.5 5v14"/>'),
+  mic:sv('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>'),
+  skip:sv('<path d="M3 5l8 7-8 7zM11 5l8 7-8 7z" fill="currentColor"/><path d="M21 5v14"/>'),
+  prev:sv('<path d="M15 5l-7 7 7 7"/>'),next:sv('<path d="M9 5l7 7-7 7"/>'),
+  back:sv('<path d="M15 5l-7 7 7 7"/>'),
+};
+const GLY={flat:'♭',nat:'原',sharp:'♯'};
+
+/* 中央半透明提示：1 秒後淡出 */
+let ctT;
+function ctoast(icon,text){
+  const c=$('cToast');c.innerHTML=(icon||'')+`<span>${esc(text)}</span>`;
+  c.classList.add('on');clearTimeout(ctT);ctT=setTimeout(()=>c.classList.remove('on'),1000);
+}
+
+/* ---- 共用：一次抓多頁（最多 cap 首） ---- */
+async function pullAll(path,params,cap,onChunk){
+  let out=[];
+  for(let p=1;p<=Math.ceil(cap/100);p++){
+    const j=await get(path,{...params,page:p,limit:100});
+    const it=(j.result||{}).items||[];
+    out=out.concat(it);
+    if(onChunk&&onChunk(out,it.length<100||p*100>=cap)===false)return out;
+    if(it.length<100)break;
+  }
+  return out;
+}
+const lenPass=n=>s=>!n||(n===7?nameLen(s.song_name)>=7:nameLen(s.song_name)===n);
+const langTag=l=>({'2':'粵','3':'台','4':'英','5':'日','6':'韓'})[l]||'';
+
+/* ---- 收藏（存在這支手機） ---- */
+let favs=store.get('ktv.fav',{});
+const isFav=s=>!!favs[sid(s)];
+function toggleFav(s){
+  const k=sid(s);if(!k)return;
+  if(favs[k]){delete favs[k];toast('已取消收藏')}
+  else{favs[k]={song_no:k,song_name:s.song_name||s.songname,singer_name:s.singer_name||s.singername,lang:s.lang};toast('已收藏：'+T(s.song_name||s.songname))}
+  store.set('ktv.fav',favs);
+}
+
+/* ---- 依畫面高度算一頁幾首 ---- */
+function rowsFit(el,rowVar='--row'){
+  const rem=parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const rh=parseFloat(getComputedStyle($('land')).getPropertyValue(rowVar))*rem;
+  return Math.max(1,Math.floor((el.clientHeight+1)/rh));
+}
+
+/* ---- 分頁器：第一頁按上一頁會跳到最後一頁，永遠循環 ---- */
+function pagerHTML(total,page,pages,capped,unit='首'){
+  return `<span class="cnt">共 <b>${total}${capped?'+':''}</b> ${unit}　${total?page+1:0}/${pages}</span>`+
+    `<button data-p="-1">${IC.prev}上一頁</button><button data-p="1">下一頁${IC.next}</button>`;
+}
+function cyc(page,d,pages){return pages?((page+d)%pages+pages)%pages:0}
+
+function songRowL(s,i){
+  const tag=langTag(s.lang),f=isFav(s);
+  return `<div class="srow"><div class="t"><div class="n">${esc(T(s.song_name||s.songname))}${tag?`<span class="lg">${tag}</span>`:''}</div><div class="s">${esc(T(s.singer_name||s.singername))}</div></div>`+
+    `<button data-a="alb" data-i="${i}">歷年專輯</button><button class="b-fav${f?' on':''}" data-a="fav" data-i="${i}">${f?'已收藏':'收藏'}</button>`+
+    `<button data-a="top" data-i="${i}">優先</button><button class="b-add" data-a="add" data-i="${i}">點歌</button></div>`;
+}
+function lensHTML(cur){
+  return '<span>字數</span>'+[[0,'全部'],[1,'1'],[2,'2'],[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7+']]
+    .map(([v,l])=>`<button data-l="${v}" class="${v===0?'wide':''}${v===cur?' on':''}">${l}</button>`).join('');
+}
+function songAction(a,s,rerender){
+  if(!s)return;
+  if(a==='add')order(s,false);
+  else if(a==='top')order(s,true);
+  else if(a==='fav'){toggleFav(s);rerender()}
+  else if(a==='alb')openSingerSongs((s.singer_name||s.singername||'').split(/[,，]/)[0]);
+}
+
+/* ================= 首頁 ================= */
+const CATS=[['國語排行',116],['台語排行',121],['國語合唱',128],['台語合唱',121,'duet'],['新歌推薦',114],['抖音神曲',112],['金曲必點',113],['公播歌單',111],['粵語排行',118],['英語排行',124]];
+const catCache={};
+let hCat=0,hPage=0,hLen=0,hView=[];
+$('lCats').innerHTML=CATS.map(([n],i)=>`<button data-c="${i}">${n}</button>`).join('');
+$('lCats').onclick=e=>{const b=e.target.closest('button');if(b)loadCat(+b.dataset.c)};
+async function loadCat(i){
+  hCat=i;hPage=0;
+  [...$('lCats').children].forEach((b,k)=>b.classList.toggle('on',k===i));
+  if(!catCache[i]){
+    if(!dev){renderHome();return}
+    $('hList').innerHTML='<div class="lempty">讀取中…</div>';
+    try{
+      let it=await pullAll('/wechat_service/get_song_data',{play_list_id:CATS[i][1],song_lib_id:lib},300);
+      if(CATS[i][2]==='duet')it=it.filter(s=>/[,，、&]/.test(s.singer_name||''));
+      catCache[i]=it;
+    }catch(e){$('hList').innerHTML='<div class="lempty">讀取失敗，請檢查網路</div>';return}
+  }
+  if(hCat===i)renderHome();
+}
+function renderHome(){
+  const box=$('hList');
+  const all=(catCache[hCat]||[]).filter(lenPass(hLen));
+  const rows=rowsFit(box),size=rows*2,pages=Math.max(1,Math.ceil(all.length/size));
+  hPage=Math.min(hPage,pages-1);
+  hView=all.slice(hPage*size,hPage*size+size);
+  box.style.gridTemplateRows=`repeat(${rows},var(--row))`;
+  box.innerHTML=hView.length?hView.map(songRowL).join(''):`<div class="lempty">${dev?'沒有歌曲':'請先按右上角設定，連接點歌機'}</div>`;
+  $('hPager').innerHTML=pagerHTML(all.length,hPage,pages,false);
+  $('hLens').innerHTML=lensHTML(hLen);
+}
+$('hPager').onclick=e=>{const b=e.target.closest('button');if(!b)return;const all=(catCache[hCat]||[]).filter(lenPass(hLen));const size=rowsFit($('hList'))*2;hPage=cyc(hPage,+b.dataset.p,Math.ceil(all.length/size));renderHome()};
+$('hLens').onclick=e=>{const b=e.target.closest('button');if(!b)return;hLen=+b.dataset.l;hPage=0;renderHome()};
+$('hList').onclick=e=>{const b=e.target.closest('button');if(b)songAction(b.dataset.a,hView[+b.dataset.i],renderHome)};
+$('lGoSearch').onclick=()=>openSearch('song');
+
+/* ================= 搜尋頁 ================= */
+let sKind='song',sIme='zy',sSex='',sReg='',sLen=0,sPage=0,sItems=[],sCapped=false,sView=[],sMode='songs',sTitle='',sTok=0,sLoading='';
+const REG={gt:[3,4,5,6],cn:[1,2]};            // 港台、大陸；其餘歸「外國」
+let TYPES=null;                                   // 歌手分類（男／女／組合）
+async function types(){
+  if(TYPES)return TYPES;
+  const j=await get('/wechat_service/singer',{page:1,limit:1,_query:''});
+  TYPES=((j.result||{}).types||[]).map(t=>({id:+t.id,name:T(t.name)}));
+  return TYPES;
+}
+const sexOf=n=>/組合|组合|團體/.test(n)?'g':/女/.test(n)?'f':/男/.test(n)?'m':'';
+
+function openSearch(kind,sex){
+  sKind=kind;sSex=sex||'';sReg='';sMode='songs';sPage=0;
+  if(kind==='singer')sMode='singers';
+  setLv(kind==='singer'?'singer':'search');
+  renderSearchLeft();runSearch();
+}
+function renderSearchLeft(){
+  [...$('sKind').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',b.dataset.k===sKind));
+  [...$('sIme').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',b.dataset.i===sIme));
+  const q=$('sQ');q.placeholder=sKind==='song'?'輸入歌名':'輸入歌手';q.readOnly=sIme!=='txt';
+  $('sHint').textContent=sIme==='zy'?'每字按第一個注音，如 孤勇者→ㄍㄩㄓ':sIme==='en'?'英文歌名或數字':'用手機鍵盤輸入中文';
+  const kb=$('sKb');kb.classList.toggle('en',sIme==='en');kb.classList.toggle('hide',sIme==='txt');
+  if(sIme==='zy')kb.innerHTML=ZY.map(([z])=>`<button data-z="${z}">${z}</button>`).join('')+'<button class="fn" data-f="back">⌫</button><button class="fn" data-f="clr" style="grid-column:span 2">清除</button>';
+  else if(sIme==='en')kb.innerHTML=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].map(c=>`<button data-z="${c}">${c}</button>`).join('')+'<button class="fn" data-z=" " style="grid-column:span 4">空白</button><button class="fn" data-f="back">⌫</button><button class="fn" data-f="clr" style="grid-column:span 4">清除</button>';
+  const F=sKind==='song'?[['m','男歌手','x'],['f','女歌手','x'],['g','團體','x']]:[['gt','港台','r'],['cn','大陸','r'],['fx','外國','r'],['m','男','x'],['f','女','x'],['g','團體','x']];
+  $('sFilt').innerHTML=F.map(([v,l,t])=>`<button data-v="${v}" data-t="${t}" class="${(t==='x'?sSex:sReg)===v?'on':''}">${l}</button>`).join('');
+}
+$('sKind').onclick=e=>{const b=e.target.closest('button');if(!b)return;sKind=b.dataset.k;sReg='';sMode=sKind==='song'?'songs':'singers';sPage=0;
+  [...$('land').querySelectorAll('.lt .tab')].forEach(t=>t.classList.toggle('on',t.dataset.lv===(sKind==='singer'?'singer':'home')));
+  renderSearchLeft();runSearch()};
+$('sIme').onclick=e=>{const b=e.target.closest('button');if(!b)return;sIme=b.dataset.i;renderSearchLeft();if(sIme==='txt')$('sQ').focus()};
+$('sKb').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;const q=$('sQ');
+  if(b.dataset.z!==undefined)q.value+=b.dataset.z;
+  else if(b.dataset.f==='back')q.value=[...q.value].slice(0,-1).join('');
+  else if(b.dataset.f==='clr')q.value='';
+  queueSearch();
+};
+$('sQ').addEventListener('input',queueSearch);
+$('sClr').onclick=()=>{$('sQ').value='';queueSearch(0)};
+$('sFilt').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.t==='x')sSex=sSex===b.dataset.v?'':b.dataset.v;else sReg=sReg===b.dataset.v?'':b.dataset.v;
+  renderSearchLeft();sPage=0;
+  if(sMode==='singerSongs')sMode=sKind==='song'?'songs':'singers';
+  runSearch();
+};
+let qT;
+function queueSearch(ms=300){clearTimeout(qT);qT=setTimeout(()=>{sPage=0;if(sMode==='singerSongs')sMode=sKind==='song'?'songs':'singers';runSearch()},ms)}
+
+/* 沒輸入時：預設從 1 字的歌開始排序 */
+let shortList=null;
+async function getShortList(){
+  if(shortList)return shortList;
+  const L=[...'abcdefghjklmnopqrstwxyz'],seen=new Set(),all=[];
+  const res=await Promise.all(L.map(c=>get('/wechat_service/search',{page:1,limit:100,_query:c,song_lib_id:lib}).catch(()=>({}))));
+  for(const j of res)for(const s of ((j.result||{}).items||[])){const k=sid(s);if(k&&!seen.has(k)){seen.add(k);all.push(s)}}
+  all.sort((a,b)=>nameLen(a.song_name)-nameLen(b.song_name)||T(a.song_name).localeCompare(T(b.song_name),'zh-Hant'));
+  return shortList=all;
+}
+
+/* 男／女／團體：第一次使用時建立歌手分類資料，之後存在手機裡 */
+let sexMap=store.get('ktv.sx',null),sexBuilding=null;
+async function ensureSexMap(progress){
+  if(sexMap&&sexMap._t>Date.now()-30*864e5)return sexMap;
+  if(sexBuilding)return sexBuilding;
+  sexBuilding=(async()=>{
+    const ty=(await types()).filter(t=>sexOf(t.name));
+    const jobs=[];for(const t of ty)jobs.push({t,p:1});
+    const map={_t:Date.now()};let done=0,total=ty.length;
+    async function worker(){
+      while(jobs.length){
+        const {t,p}=jobs.shift();
+        try{
+          const j=await get('/wechat_service/singer',{page:p,limit:100,_query:'',region:t.id});
+          const it=(j.result||{}).items||[];const sx=sexOf(t.name);
+          for(const s of it)map[s.singer_name]=sx;
+          if(it.length===100){jobs.push({t,p:p+1});total++}
+        }catch(e){}
+        done++;progress&&progress(Math.min(99,Math.round(done/total*100)));
+      }
+    }
+    await Promise.all(Array.from({length:6},worker));
+    sexMap=map;store.set('ktv.sx',map);sexBuilding=null;return map;
+  })();
+  return sexBuilding;
+}
+
+async function runSearch(){
+  if(!dev){renderSearchRight();return}
+  const tok=++sTok,raw=$('sQ').value,q=toQuery(raw);
+  sLoading='讀取中…';renderSearchRight();
+  try{
+    if(sMode==='songs'){
+      let items;
+      if(!q){items=await getShortList();sCapped=false}
+      else items=await pullAll('/wechat_service/search',{_query:q,song_lib_id:lib},300,(o,last)=>{if(tok!==sTok)return false;sCapped=!last});
+      if(tok!==sTok)return;
+      if(sSex){
+        const m=await ensureSexMap(p=>{if(tok===sTok){sLoading=`第一次使用，建立歌手分類資料 ${p}%…`;renderSearchRight()}});
+        if(tok!==sTok)return;
+        items=items.filter(s=>m[(s.singer_name||'').split(/[,，]/)[0]]===sSex);
+      }
+      sItems=items;
+    }else if(sMode==='singers'){
+      const ty=await types();
+      let ids=null;
+      if(sReg||sSex){
+        ids=ty.filter(t=>{
+          const sx=sexOf(t.name),id=t.id;
+          const inReg=!sReg||(sReg==='fx'?(!REG.gt.includes(id)&&!REG.cn.includes(id)&&sx!=='g'):REG[sReg].includes(id));
+          return inReg&&(!sSex||sx===sSex);
+        }).map(t=>t.id);
+      }
+      let res;
+      if(!ids)res=[await pullAll('/wechat_service/singer',{_query:q},q?200:300)];
+      else res=await Promise.all(ids.map(id=>pullAll('/wechat_service/singer',{_query:q,region:id},q?100:200).catch(()=>[])));
+      if(tok!==sTok)return;
+      const seen=new Set();sItems=[];
+      for(const r of res)for(const s of r)if(!seen.has(s.singer_name)){seen.add(s.singer_name);sItems.push(s)}
+      sCapped=false;
+    }
+  }catch(e){if(tok===sTok){sLoading='讀取失敗，請檢查網路';renderSearchRight()}return}
+  if(tok!==sTok)return;
+  sLoading='';renderSearchRight();
+}
+async function openSingerSongs(name){
+  if(!name||needDev())return;
+  if(lv!=='search'&&lv!=='singer')setLv(sKind==='singer'?'singer':'search');
+  sMode='singerSongs';sTitle=name;sPage=0;const tok=++sTok;
+  sLoading='讀取中…';renderSearchLeft();renderSearchRight();
+  try{
+    const it=await pullAll('/wechat_service/search',{_query:'',singer_name:name,song_lib_id:lib},300);
+    if(tok!==sTok)return;
+    sItems=it.filter(s=>(s.singer_name||'').includes(name));if(!sItems.length)sItems=it;
+    sLoading='';renderSearchRight();
+  }catch(e){sLoading='讀取失敗';renderSearchRight()}
+}
+function renderSearchRight(){
+  const box=$('sList'),ttl=$('sTtl');
+  ttl.classList.toggle('hide',sMode!=='singerSongs');
+  if(sMode==='singerSongs')ttl.innerHTML=`<button id="sBack">${IC.back}</button>${esc(T(sTitle))} 的歌`;
+  $('sLens').classList.toggle('hide',sMode==='singers');
+  if(!dev){box.innerHTML='<div class="lempty">請先按右上角設定，連接點歌機</div>';$('sPager').innerHTML='';return}
+  if(sLoading){box.innerHTML=`<div class="lempty">${esc(sLoading)}</div>`;$('sPager').innerHTML='';return}
+  if(sMode==='singers'){
+    box.className='sgrid';
+    const rows=rowsFit(box,'--srowv'),size=rows*4,pages=Math.max(1,Math.ceil(sItems.length/size));
+    sPage=Math.min(sPage,pages-1);sView=sItems.slice(sPage*size,sPage*size+size);
+    box.innerHTML=sView.length?sView.map((s,i)=>`<button data-s="${i}">${s.singer_img||s.album_img?`<img loading="lazy" alt="" src="${esc(s.singer_img||s.album_img)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'av',textContent:'♪'}))">`:'<span class="av">♪</span>'}<span>${esc(T(s.singer_name))}</span></button>`).join(''):'<div class="lempty">找不到歌手</div>';
+    $('sPager').innerHTML=pagerHTML(sItems.length,sPage,pages,false,'位');
+    return;
+  }
+  box.className='grid1';
+  const list=sItems.filter(lenPass(sLen));
+  const rows=rowsFit(box),pages=Math.max(1,Math.ceil(list.length/rows));
+  sPage=Math.min(sPage,pages-1);sView=list.slice(sPage*rows,sPage*rows+rows);
+  box.style.gridTemplateRows='';
+  box.innerHTML=sView.length?sView.map(songRowL).join(''):'<div class="lempty">找不到歌曲</div>';
+  $('sPager').innerHTML=pagerHTML(list.length,sPage,pages,sCapped);
+  $('sLens').innerHTML=lensHTML(sLen);
+}
+$('sPager').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  const box=$('sList');let size,len;
+  if(sMode==='singers'){size=rowsFit(box,'--srowv')*4;len=sItems.length}else{size=rowsFit(box);len=sItems.filter(lenPass(sLen)).length}
+  sPage=cyc(sPage,+b.dataset.p,Math.ceil(len/size));renderSearchRight()};
+$('sLens').onclick=e=>{const b=e.target.closest('button');if(!b)return;sLen=+b.dataset.l;sPage=0;renderSearchRight()};
+$('sTtl').onclick=e=>{if(e.target.closest('#sBack')){sMode=sKind==='song'?'songs':'singers';sPage=0;runSearch()}};
+$('sList').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.s!==undefined){openSingerSongs(sView[+b.dataset.s].singer_name);return}
+  songAction(b.dataset.a,sView[+b.dataset.i],renderSearchRight);
+};
+
+/* ================= 頁籤切換 ================= */
+let lv='home';
+const homeOf={queue:$('v-queue'),lists:$('v-lists')};
+const homeParent=$('v-queue').parentNode;
+function setLv(v){
+  lv=v;
+  [...$('land').querySelectorAll('.lt .tab')].forEach(t=>t.classList.toggle('on',t.dataset.lv===(v==='search'?'home':v)));
+  $('lpHome').classList.toggle('on',v==='home');
+  $('lpSearch').classList.toggle('on',v==='search'||v==='singer');
+  $('lpOther').classList.toggle('on',v==='queue'||v==='lists');
+  placeOther();
+  if(v==='home')requestAnimationFrame(renderHome);
+  if(v==='search'||v==='singer')requestAnimationFrame(renderSearchRight);
+}
+/* 已點、歌單頁先沿用原本內容：橫式時搬到中間區 */
+function placeOther(){
+  const L=isLand();
+  for(const k of ['queue','lists']){
+    const sec=homeOf[k];
+    if(L&&lv===k){$('lOther').appendChild(sec);sec.classList.remove('hide')}
+    else if(sec.parentNode!==homeParent){homeParent.appendChild(sec);sec.classList.toggle('hide',view!==k)}
+  }
+  if(L&&lv==='queue')loadQueue();
+  if(L&&lv==='lists'&&!listsLoaded)loadLists();
+}
+$('land').querySelector('.lt').onclick=e=>{
+  const b=e.target.closest('.tab');if(!b)return;
+  const v=b.dataset.lv;
+  if(v==='singer')openSearch('singer');else setLv(v);
+};
+$('lCfg').onclick=openCfg;
+
+/* ================= 底部固定工具列 ================= */
+const NAV=[['nav0',IC.rank,'國語排行榜'],['nav1',IC.rank,'台語排行榜'],['m',IC.male,'男歌手'],['f',IC.female,'女歌手'],['g',IC.group,'團體']];
+const RC={
+  '4':[IC.vdn,'音量 −'],'3':[IC.vup,'音量 +'],
+  '11':['<em>♭</em>','降調'],'12':['<em>原</em>','原調'],'13':['<em>♯</em>','升調'],
+  '10':[IC.replay,'重唱'],'5':[IC.mute,'靜音'],'2':[IC.play,'播放／暫停'],'6':[IC.mic,'原唱／伴唱'],'1':[IC.skip,'切歌'],
+};
+const rb=(n,cls='')=>`<button class="${cls}" data-r="${n}">${RC[n][0]}<span>${RC[n][1]}</span></button>`;
+$('lBar').innerHTML=
+  `<div class="grp"><small>&nbsp;</small><div class="row">${NAV.map(([k,i,l])=>`<button class="nv" data-n="${k}">${i}<span>${l}</span></button>`).join('')}</div></div>`+
+  '<span class="gap"></span>'+
+  `<div class="grp"><small>音量</small><div class="row">${rb('4')}${rb('3')}</div></div>`+
+  `<div class="grp"><small>升降調</small><div class="row">${rb('11')}${rb('12')}${rb('13')}</div></div>`+
+  '<span class="gap"></span>'+
+  `<div class="grp"><small>&nbsp;</small><div class="row">${rb('10')}${rb('5','c-mute')}${rb('2','c-play')}${rb('6','c-vocal')}${rb('1','c-skip')}</div></div>`;
+$('lBar').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.n){
+    const n=b.dataset.n;
+    if(n==='nav0'||n==='nav1'){setLv('home');loadCat(n==='nav0'?0:1)}
+    else openSearch('singer',n);
+    return;
+  }
+  const n=b.dataset.r,[icon,label]=RC[n];
+  ctoast(icon,label);
+  if(needDev())return;
+  try{
+    const j=await post('/wechat_client/send_remote',{mac:dev.mac,roomid:dev.id,number:n,vername:dev.vername||'jlink',model:dev.model});
+    if(j.status!==200)toast(j.message||'指令沒有送達');
+    if(n==='1')setTimeout(refreshCount,1200);
+  }catch(e){toast('連不到點歌伺服器')}
+};
+
+/* 正在播放、已點數量同步到橫式頁首 */
+function landNow(list){
+  $('lBadge').textContent=list.length||'';$('lBadge').dataset.n=list.length;
+  const nm=s=>esc(T(s.song_name||s.songname));
+  $('lNow').innerHTML=list[0]?`正在播放：<b>${nm(list[0])}</b>${list[1]?`<i>下一首：${nm(list[1])}</i>`:''}`:'已點清單是空的';
+}
+
+/* 轉向或視窗大小改變時重排 */
+let rT;
+function relayout(){clearTimeout(rT);rT=setTimeout(()=>{placeOther();if(!isLand())return;if(lv==='home')renderHome();else if(lv==='search'||lv==='singer')renderSearchRight()},120)}
+addEventListener('resize',relayout);
+matchMedia('(orientation:landscape)').addEventListener('change',relayout);
+function landInit(){loadCat(hCat);renderSearchLeft()}
+
 /* ---------- 啟動 ---------- */
 async function init(){
-  if(!dev){$('now').textContent='尚未連線，請按右上角「設定」';openCfg();return}
+  if(!dev){$('now').textContent='尚未連線，請按右上角「設定」';landInit();openCfg();return}
   try{const j=await get('/wechat_service/song_lib_id',{});const r=j.result||{};const v=(r.items||{}).song_lib_id||r.song_lib_id;if(v){lib=String(v).padStart(2,'0');store.set('ktv.lib',lib)}}catch(e){}
   refreshCount();
+  landInit();
 }
 init();
 setInterval(()=>{if(!document.hidden)refreshCount()},15000);
