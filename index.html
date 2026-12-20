@@ -299,6 +299,9 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
   .phs span{font-size:1.35rem;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .srow .rk{width:2.4rem;flex:none;text-align:center;font-size:1.4rem;font-weight:700;color:var(--mute)}
   .srow .rk.t3{color:var(--acc2)}
+  .phs button{position:relative}
+  .rkb{position:absolute;top:.4rem;left:.5rem;min-width:2rem;height:2rem;border-radius:1rem;background:var(--line);color:var(--ink);font-style:normal;font-size:1.1rem;font-weight:700;display:grid;place-items:center;padding:0 .4rem}
+  .rkb.t3{background:var(--acc2);color:#000}
   .grid2.scroll{grid-auto-flow:row}
   .lb .grp,.lb .row{display:contents}
   .lb .grp>small,.lb .gap{display:none}
@@ -401,7 +404,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 <style>
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000c;color:#fff;padding:10px 18px;border-radius:24px;font-size:15px;z-index:20;max-width:90vw;text-align:center;transition:opacity .2s;pointer-events:none}
 .dlg{position:fixed;inset:0;background:#000a;z-index:30;display:flex;align-items:flex-end;justify-content:center}
-.dlg .box{background:var(--card);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.dlg .box{max-height:92vh;overflow-y:auto;overscroll-behavior:contain;background:var(--card);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
 .dlg h3{margin:0 0 8px}
 .dlg p{font-size:14px;color:var(--mute);margin:6px 0}
 .dlg textarea{width:100%;min-height:110px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px;font-size:15px}
@@ -419,6 +422,14 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
     <div class="row">
       <button id="cfgCancel">取消</button>
       <button class="add" id="cfgSave">儲存</button>
+    </div>
+    <h3 style="margin-top:22px">歌手排行（首頁「歌手」的順序）</h3>
+    <p>打開 Spotify「熱門藝人」頁，全選、複製，整個貼到下面就好，系統會自動挑出歌手名字。也可以自己一行打一位歌手。</p>
+    <p id="rkInfo"></p>
+    <textarea id="rkText" placeholder="周杰倫&#10;孫燕姿&#10;五月天&#10;…"></textarea>
+    <div class="row">
+      <button id="rkReset">恢復預設</button>
+      <button class="add" id="rkSave">儲存排行</button>
     </div>
   </div>
 </div>
@@ -476,7 +487,7 @@ function needDev(){
   if(!cfgShown)openCfg();else toast('尚未連接點歌機，請按右上角「設定」');
   return true;
 }
-function openCfg(){cfgShown=true;$('cfgUrl').value='';$('cfg').classList.remove('hide')}
+function openCfg(){cfgShown=true;$('cfgUrl').value='';$('cfg').classList.remove('hide');if(typeof fillRankBox==='function')fillRankBox()}
 $('btnCfg').onclick=openCfg;
 $('cfgCancel').onclick=()=>$('cfg').classList.add('hide');
 $('cfgSave').onclick=()=>{
@@ -1069,8 +1080,8 @@ async function renderPHome(){
     $('phRank').innerHTML=phView.map((s,i)=>songRowL(s,i).replace('<div class="in">',`<div class="in"><span class="rk${i<3?' t3':''}">${i+1}</span>`)).join('')||'<div class="lempty">沒有歌曲</div>';
   }catch(e){$('phRank').innerHTML='<div class="lempty">讀取失敗</div>'}
   try{
-    if(!phSingers){const j=await get('/wechat_service/singer',{page:1,limit:60,_query:''});phSingers=(j.result||{}).items||[]}
-    $('phSing').innerHTML=phSingers.map((s,i)=>`<button data-s="${i}">${s.singer_img?`<img loading="lazy" alt="" src="${esc(s.singer_img)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'av',textContent:'♪'}))">`:'<span class="av">♪</span>'}<span>${esc(T(s.singer_name))}</span></button>`).join('');
+    if(!phSingers)phSingers=await rankedSingers();
+    $('phSing').innerHTML=phSingers.map((s,i)=>`<button data-s="${i}">${s._rk?`<i class="rkb${s._rk<=3?' t3':''}">${s._rk}</i>`:''}${s.singer_img?`<img loading="lazy" alt="" src="${esc(s.singer_img)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'av',textContent:'♪'}))">`:'<span class="av">♪</span>'}<span>${esc(T(s.singer_name))}</span></button>`).join('');
   }catch(e){}
 }
 $('phCats').onclick=e=>{const b=e.target.closest('button');if(!b)return;phCat=+b.dataset.c;$('phRank').scrollTop=0;renderPHome()};
@@ -1080,6 +1091,64 @@ $('lpPHome').onclick=e=>{
 };
 $('phRank').onclick=e=>{const b=e.target.closest('button');if(b)songAction(b.dataset.a,phView[+b.dataset.i],renderPHome)};
 $('phSing').onclick=e=>{const b=e.target.closest('button');if(!b)return;sKind='singer';fixIme();openSingerSongs(phSingers[+b.dataset.s].singer_name)};
+/* ---- 歌手排行：預設用 Spotify 熱門藝人（artists.json），可在設定裡手動更新 ---- */
+let rankDef=null;
+async function rankDefault(){
+  if(rankDef)return rankDef;
+  try{rankDef=await (await fetch('artists.json',{cache:'no-cache'})).json()}catch(e){rankDef={names:[],updated:''}}
+  return rankDef;
+}
+async function rankNames(){const u=store.get('ktv.rank',null);if(u&&u.names&&u.names.length)return u;return {...(await rankDefault()),def:true}}
+const norm=x=>T(String(x||'')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,'').toLowerCase();
+async function findSinger(name){
+  const tries=[name];
+  const cjk=name.replace(/[^\u3400-\u9fff]/g,'');if(cjk&&cjk!==name)tries.push(cjk);
+  const lat=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(lat!==name)tries.push(lat);
+  for(const q of tries){
+    const j=await get('/wechat_service/singer',{page:1,limit:10,_query:q});
+    const it=(j.result||{}).items||[];
+    const hit=it.find(s=>norm(s.singer_name)===norm(q))||it.find(s=>norm(s.singer_name).includes(norm(q))&&norm(q).length>=2);
+    if(hit)return hit;
+  }
+  return null;
+}
+async function rankedSingers(){
+  const r=await rankNames(),cache=store.get('ktv.rankmap',{});
+  const found=await Promise.all(r.names.map(async n=>{
+    if(cache[n]!==undefined)return cache[n];
+    try{const s=await findSinger(n);cache[n]=s?{singer_name:s.singer_name,singer_img:s.singer_img||''}:null}catch(e){return null}
+    return cache[n];
+  }));
+  store.set('ktv.rankmap',cache);
+  const out=[],seen=new Set();let k=0;
+  found.forEach(s=>{if(s&&!seen.has(s.singer_name)){seen.add(s.singer_name);out.push({...s,_rk:++k})}});
+  try{const j=await get('/wechat_service/singer',{page:1,limit:60,_query:''});for(const s of ((j.result||{}).items||[]))if(!seen.has(s.singer_name)){seen.add(s.singer_name);out.push(s)}}catch(e){}
+  return out;
+}
+/* 從 Spotify 複製的整頁文字挑出歌手：名字的下一行是「藝人」 */
+function parseRank(txt){
+  const L=txt.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const tag=/^(藝人|艺人|Artist)$/i;
+  let names=[];
+  if(L.some(x=>tag.test(x))){for(let i=0;i<L.length-1;i++)if(tag.test(L[i+1])&&!tag.test(L[i]))names.push(L[i])}
+  else names=L.filter(x=>x.length<=30);
+  return [...new Set(names)].slice(0,100);
+}
+async function fillRankBox(){
+  const r=await rankNames();
+  $('rkText').value=r.names.join('\n');
+  $('rkInfo').textContent=r.def?`目前使用預設排行：${r.updated||''} 抄自 ${r.source||'Spotify 熱門藝人'}，共 ${r.names.length} 位`:`目前使用你自己更新的排行（${r.updated}），共 ${r.names.length} 位`;
+}
+$('rkSave').onclick=()=>{
+  const names=parseRank($('rkText').value);
+  if(!names.length){toast('沒有找到歌手名字');return}
+  const d=new Date(),ds=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  store.set('ktv.rank',{names,updated:ds,source:'手動更新'});
+  phSingers=null;$('rkText').value=names.join('\n');fillRankBox();
+  toast(`已更新歌手排行，共 ${names.length} 位`);if(lv==='phome')renderPHome();
+};
+$('rkReset').onclick=()=>{try{localStorage.removeItem('ktv.rank')}catch(e){}phSingers=null;fillRankBox();toast('已恢復預設排行');if(lv==='phome')renderPHome()};
+
 /* ---- 直式：我的歌單（收藏） ---- */
 let fView=[];
 function renderFav(){
