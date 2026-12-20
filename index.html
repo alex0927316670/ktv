@@ -282,11 +282,16 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
   .lens{height:3.3rem}.lens span{font-size:1.25rem}.lens button{width:3.1rem;height:3.1rem;font-size:1.2rem!important}
   .seg button{height:3.3rem;font-size:1.35rem;padding:0 1.3rem}
   .filt button{height:3.4rem;font-size:1.35rem!important}
-  .sttl{font-size:1.4rem;min-height:3rem}.sttl button{height:3rem}
+  .sttl{font-size:1.5rem;min-height:4.4rem;gap:.7rem}.sttl button{height:3.2rem;display:flex;align-items:center;gap:.2rem;padding:0 1rem}
+  .sttl img{width:4.2rem;height:4.2rem;border-radius:50%;object-fit:cover;background:var(--line)}
+  #lpSearch.sd #sKind,#lpSearch.sd #sIme,#lpSearch.sd #sKb,#lpSearch.sd #sFilt{display:none!important}
+  #lpSearch.sd .sp{display:flex;flex-direction:column;gap:.5rem}
+  #lpSearch.sd .sr{display:contents}
+  #lpSearch.sd #sTtl{order:1}#lpSearch.sd .sl{order:2;flex:none}#lpSearch.sd #sPager{order:3}#lpSearch.sd #sList{order:4;flex:1;min-height:0}#lpSearch.sd #sLens{order:5}
   .sgrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:6.4rem}
   .sgrid span{font-size:1.6rem}
   .sgrid img,.sgrid .av{width:4.8rem;height:4.8rem}
-  .ph{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:.4rem}
+  .ph{flex:65 1 0;min-height:0;display:flex;flex-direction:column;gap:.4rem}
   .phh{display:flex;align-items:center;gap:.6rem;flex:none;height:3.4rem}
   .phh b{font-size:1.6rem;color:var(--acc2)}
   .phc{flex:1;display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:none;min-width:0}
@@ -295,14 +300,15 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
   .phc button.on{background:var(--acc2);border-color:var(--acc2);color:#000;font-weight:700}
   .phh>button{flex:none;height:2.9rem;padding:0 1rem;font-size:1.2rem!important;background:transparent;color:var(--mute)}
   #phRank,#fList{flex:1;min-height:0}
-  .phs{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:9.4rem;gap:.6rem;align-content:start}
-  .phs button{border-radius:1.2rem;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;padding:.4rem;min-width:0}
-  .phs img,.phs .av{width:5.4rem;height:5.4rem;border-radius:50%;object-fit:cover;background:var(--line);display:grid;place-items:center;color:var(--mute);font-size:1.6rem}
-  .phs span{font-size:1.35rem;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ph+.ph{flex:35 1 0}
+  .phs{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:6.4rem;gap:.5rem;align-content:start}
+  .phs button{border-radius:1rem;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;gap:.6rem;padding:0 .6rem;text-align:left;min-width:0}
+  .phs img,.phs .av{flex:none;width:4.8rem;height:4.8rem;border-radius:50%;object-fit:cover;background:var(--line);display:grid;place-items:center;color:var(--mute);font-size:1.6rem}
+  .phs span{font-size:1.6rem;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .srow .rk{width:2.4rem;flex:none;text-align:center;font-size:1.4rem;font-weight:700;color:var(--mute)}
   .srow .rk.t3{color:var(--acc2)}
   .phs button{position:relative}
-  .rkb{position:absolute;top:.4rem;left:.5rem;min-width:2rem;height:2rem;border-radius:1rem;background:var(--line);color:var(--ink);font-style:normal;font-size:1.1rem;font-weight:700;display:grid;place-items:center;padding:0 .4rem}
+  .rkb{position:absolute;top:.2rem;left:.2rem;min-width:1.9rem;height:1.9rem;border-radius:1rem;background:var(--line);color:var(--ink);font-style:normal;font-size:1.1rem;font-weight:700;display:grid;place-items:center;padding:0 .4rem}
   .rkb.t3{background:var(--acc2);color:#000}
   .grid2.scroll{grid-auto-flow:row}
   .lb .grp,.lb .row{display:contents}
@@ -839,7 +845,7 @@ function renderHome(){
     box.classList.add('scroll');box.style.gridTemplateRows='';
     hView=all.slice(0,hShow);
     box.innerHTML=hView.length?hView.map(songRowL).join(''):`<div class="lempty">${dev?'沒有歌曲':'請先按右上角設定，連接點歌機'}</div>`;
-    $('hPager').innerHTML=`<span class="cnt">共 <b>${all.length}</b> 首　往上滑看更多</span>`;
+    $('hPager').innerHTML=`<span class="cnt">共 <b>${all.length}</b> 首</span>`;
     $('hLens').innerHTML=lensHTML(hLen);
     return;
   }
@@ -879,12 +885,14 @@ function openSearch(kind,sex){
 }
 function fixIme(){if(swipe())sIme='txt';else if(sIme==='txt'&&!$('sQ').value)sIme='zy'}
 function renderSearchLeft(){
+  $('lpSearch').classList.toggle('sd',detail());
   $('sIme').classList.toggle('hide',swipe());
   [...$('sKind').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',b.dataset.k===sKind));
   [...$('sIme').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',b.dataset.i===sIme));
   const q=$('sQ');q.placeholder=sKind==='song'?'輸入歌名':'輸入歌手';q.readOnly=sIme!=='txt';
   $('sHint').textContent=sIme==='zy'?'每字按第一個注音，如 孤勇者→ㄍㄩㄓ':sIme==='en'?'英文歌名或數字':'用手機鍵盤輸入中文';
   if(swipe())q.placeholder=sKind==='song'?'輸入歌名（可打中文）':'輸入歌手名字（可打中文）';
+  if(detail()){q.placeholder=`搜尋${T(sTitle)}的歌...`;q.readOnly=false}
   const kb=$('sKb');kb.classList.toggle('en',sIme==='en');kb.classList.toggle('hide',sIme==='txt');
   if(sIme==='zy')kb.innerHTML=ZY.map(([z])=>`<button data-z="${z}">${z}</button>`).join('')+'<button class="fn" data-f="back">⌫</button><button class="fn" data-f="clr" style="grid-column:span 2">清除</button>';
   else if(sIme==='en')kb.innerHTML=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].map(c=>`<button data-z="${c}">${c}</button>`).join('')+'<button class="fn" data-z=" " style="grid-column:span 4">空白</button><button class="fn" data-f="back">⌫</button><button class="fn" data-f="clr" style="grid-column:span 4">清除</button>';
@@ -911,7 +919,7 @@ $('sFilt').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   runSearch();
 };
 let qT;
-function queueSearch(ms=300){clearTimeout(qT);qT=setTimeout(()=>{sPage=0;if(sMode==='singerSongs')sMode=sKind==='song'?'songs':'singers';runSearch()},ms)}
+function queueSearch(ms=300){clearTimeout(qT);if(detail()){qT=setTimeout(()=>{sShow=60;$('sList').scrollTop=0;renderSearchRight()},150);return}qT=setTimeout(()=>{sPage=0;if(sMode==='singerSongs')sMode=sKind==='song'?'songs':'singers';runSearch()},ms)}
 
 /* 沒輸入時：預設從 1 字的歌開始排序 */
 let shortList=null;
@@ -992,22 +1000,33 @@ async function runSearch(){
 }
 let sShow=60;
 $('sList').addEventListener('scroll',e=>{const b=e.target;if(swipe()&&sMode!=='singers'&&b.scrollTop+b.clientHeight>b.scrollHeight-400&&sShow<sItems.length){sShow+=60;renderSearchRight()}},{passive:true});
-async function openSingerSongs(name){
+let sImg='',sPrevQ='';
+const strokeC=(()=>{try{return new Intl.Collator('zh-Hant-TW-u-co-stroke')}catch(e){return new Intl.Collator('zh-Hant')}})();
+const cleanName=x=>T(x||'').replace(/[（(][^)）]*[)）]/g,'').trim();
+const detail=()=>sMode==='singerSongs'&&!isLand();
+async function openSingerSongs(name,img){
   if(!name||needDev())return;
   if(lv!=='search'&&lv!=='singer'){setLv(sKind==='singer'?'singer':'search');renderSearchLeft()}
+  if(sMode!=='singerSongs')sPrevQ=$('sQ').value;
+  $('sQ').value='';sShow=60;$('sList').scrollTop=0;
+  sImg=img||'';
+  if(!sImg){const f=[...(phSingers||[]),...(sMode==='singers'?sItems:[])].find(x=>x.singer_name===name);if(f)sImg=f.singer_img||f.album_img||''}
+  if(!sImg)get('/wechat_service/singer',{page:1,limit:5,_query:name}).then(j=>{const f=((j.result||{}).items||[]).find(x=>x.singer_name===name);if(f&&f.singer_img&&sTitle===name){sImg=f.singer_img;renderSearchRight()}}).catch(()=>{});
   sMode='singerSongs';sTitle=name;sPage=0;const tok=++sTok;
   sLoading='讀取中…';renderSearchLeft();renderSearchRight();
   try{
     const it=await pullAll('/wechat_service/search',{_query:'',singer_name:name,song_lib_id:lib},300);
     if(tok!==sTok)return;
     sItems=it.filter(s=>(s.singer_name||'').includes(name));if(!sItems.length)sItems=it;
+    /* 先依字數、再依筆畫排序 */
+    sItems.sort((a,b)=>nameLen(a.song_name)-nameLen(b.song_name)||strokeC.compare(cleanName(a.song_name),cleanName(b.song_name)));
     sLoading='';renderSearchRight();
   }catch(e){sLoading='讀取失敗';renderSearchRight()}
 }
 function renderSearchRight(){
   const box=$('sList'),ttl=$('sTtl');
   ttl.classList.toggle('hide',sMode!=='singerSongs');
-  if(sMode==='singerSongs')ttl.innerHTML=`<button id="sBack">${IC.back}</button>${esc(T(sTitle))} 的歌`;
+  if(sMode==='singerSongs')ttl.innerHTML=`<button id="sBack">${IC.back}返回</button>${sImg?`<img alt="" src="${esc(sImg)}" onerror="this.remove()">`:''}<span>${esc(T(sTitle))} 的歌</span>`;
   $('sLens').classList.toggle('hide',sMode==='singers');
   if(!dev){box.innerHTML='<div class="lempty">請先按右上角設定，連接點歌機</div>';$('sPager').innerHTML='';return}
   if(sLoading){box.innerHTML=`<div class="lempty">${esc(sLoading)}</div>`;$('sPager').innerHTML='';return}
@@ -1016,16 +1035,17 @@ function renderSearchRight(){
     const rows=rowsFit(box,'--srowv'),size=swipe()?Infinity:rows*sCols(),pages=swipe()?1:Math.max(1,Math.ceil(sItems.length/size));
     sPage=swipe()?0:Math.min(sPage,pages-1);sView=swipe()?sItems:sItems.slice(sPage*size,sPage*size+size);
     box.innerHTML=sView.length?sView.map((s,i)=>`<button data-s="${i}">${s.singer_img||s.album_img?`<img loading="lazy" alt="" src="${esc(s.singer_img||s.album_img)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'av',textContent:'♪'}))">`:'<span class="av">♪</span>'}<span>${esc(T(s.singer_name))}</span></button>`).join(''):'<div class="lempty">找不到歌手</div>';
-    $('sPager').innerHTML=swipe()?`<span class="cnt">共 <b>${sItems.length}</b> 位　往上滑看更多</span>`:pagerHTML(sItems.length,sPage,pages,false,'位');
+    $('sPager').innerHTML=swipe()?`<span class="cnt">共 <b>${sItems.length}</b> 位</span>`:pagerHTML(sItems.length,sPage,pages,false,'位');
     return;
   }
   box.className='grid1'+(swipe()?' scroll':'');
-  const list=sItems.filter(lenPass(sLen));
+  let list=sItems.filter(lenPass(sLen));
+  if(detail()){const q=$('sQ').value.trim().toLowerCase();if(q){const qt=T(q);list=list.filter(s=>{const a=(s.song_name||'').toLowerCase(),b=T(s.song_name||'').toLowerCase();return a.includes(q)||b.includes(qt)||b.includes(q)})}}
   const rows=rowsFit(box),pages=swipe()?1:Math.max(1,Math.ceil(list.length/rows));
   sPage=swipe()?0:Math.min(sPage,pages-1);sView=swipe()?list.slice(0,sShow):list.slice(sPage*rows,sPage*rows+rows);
   box.style.gridTemplateRows='';
   box.innerHTML=sView.length?sView.map(songRowL).join(''):'<div class="lempty">找不到歌曲</div>';
-  $('sPager').innerHTML=swipe()?`<span class="cnt">共 <b>${list.length}${sCapped?'+':''}</b> 首　往上滑看更多</span>`:pagerHTML(list.length,sPage,pages,sCapped);
+  $('sPager').innerHTML=swipe()?`<span class="cnt">共 <b>${list.length}${sCapped?'+':''}</b> 首</span>`:pagerHTML(list.length,sPage,pages,sCapped);
   $('sLens').innerHTML=lensHTML(sLen);
 }
 $('sPager').onclick=e=>{const b=e.target.closest('button');if(!b)return;
@@ -1033,10 +1053,10 @@ $('sPager').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(sMode==='singers'){size=rowsFit(box,'--srowv')*sCols();len=sItems.length}else{size=rowsFit(box);len=sItems.filter(lenPass(sLen)).length}
   sPage=cyc(sPage,+b.dataset.p,Math.ceil(len/size));renderSearchRight()};
 $('sLens').onclick=e=>{const b=e.target.closest('button');if(!b)return;sLen=+b.dataset.l;sPage=0;renderSearchRight()};
-$('sTtl').onclick=e=>{if(e.target.closest('#sBack')){sMode=sKind==='song'?'songs':'singers';sPage=0;runSearch()}};
+$('sTtl').onclick=e=>{if(e.target.closest('#sBack')){sMode=sKind==='song'?'songs':'singers';sPage=0;$('sQ').value=sPrevQ;renderSearchLeft();runSearch()}};
 $('sList').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.s!==undefined){openSingerSongs(sView[+b.dataset.s].singer_name);return}
+  if(b.dataset.s!==undefined){const x=sView[+b.dataset.s];openSingerSongs(x.singer_name,x.singer_img||x.album_img);return}
   songAction(b.dataset.a,sView[+b.dataset.i],renderSearchRight);
 };
 
@@ -1135,7 +1155,7 @@ $('lpPHome').onclick=e=>{
   if(g){if(g.dataset.go==='rank'){setLv('rank');loadCat(phCat)}else openSearch('singer');return}
 };
 $('phRank').onclick=e=>{const b=e.target.closest('button');if(b)songAction(b.dataset.a,phView[+b.dataset.i],renderPHome)};
-$('phSing').onclick=e=>{const b=e.target.closest('button');if(!b)return;sKind='singer';fixIme();openSingerSongs(phSingers[+b.dataset.s].singer_name)};
+$('phSing').onclick=e=>{const b=e.target.closest('button');if(!b)return;sKind='singer';fixIme();openSingerSongs(phSingers[+b.dataset.s].singer_name,phSingers[+b.dataset.s].singer_img)};
 /* ---- 歌手排行：預設用 Spotify 熱門藝人（artists.json），可在設定裡手動更新 ---- */
 let rankDef=null;
 async function rankDefault(){
