@@ -1015,7 +1015,7 @@ async function openSingerSongs(name,img){
   sMode='singerSongs';sTitle=name;sPage=0;const tok=++sTok;
   sLoading='讀取中…';renderSearchLeft();renderSearchRight();
   try{
-    const it=await pullAll('/wechat_service/search',{_query:'',singer_name:name,song_lib_id:lib},300);
+    const it=await pullAll('/wechat_service/search',{_query:'',singer_name:name,song_lib_id:lib},800);
     if(tok!==sTok)return;
     sItems=it.filter(s=>(s.singer_name||'').includes(name));if(!sItems.length)sItems=it;
     /* 先依字數、再依筆畫排序 */
