@@ -409,7 +409,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .dlg .box{width:100%;max-width:420px;max-height:88vh;overflow-y:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 14px 14px;font-size:14px;line-height:1.5}
 .dlg .dh{display:flex;align-items:center;justify-content:space-between;position:sticky;top:-6px;background:var(--card);padding:8px 0;z-index:1}
 .dlg .dh b{font-size:17px}
-.dlg .x{width:40px;height:40px;border-radius:50%;background:var(--line);font-size:16px}
+.dlg .x{height:40px;padding:0 14px;border-radius:20px;background:var(--acc);color:#fff;font-size:15px;font-weight:700}
 .dlg .sec{border-top:1px solid var(--line)}
 .dlg summary{display:flex;align-items:center;gap:8px;min-height:46px;cursor:pointer;list-style:none;font-size:15px;font-weight:600}
 .dlg summary::-webkit-details-marker{display:none}
@@ -424,12 +424,12 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .dlg .row .add{background:var(--acc);color:#fff;font-weight:700}
 .dlg .ix{align-items:center;color:var(--mute)}
 .dlg .ix input{flex:1;min-width:0;min-height:42px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px;text-align:center}
-.dlg .close{display:block;width:100%;min-height:46px;margin-top:6px;background:var(--line);font-size:15px;font-weight:600}
+.dlg .close{position:sticky;bottom:-14px;display:block;width:100%;min-height:48px;margin-top:6px;background:var(--acc);color:#fff;font-size:16px;font-weight:700;box-shadow:0 -10px 14px var(--card)}
 </style>
 <div class="toast" id="toast" style="opacity:0"></div>
 <div class="dlg hide" id="cfg">
   <div class="box" role="dialog" aria-label="設定">
-    <div class="dh"><b>設定</b><button class="x" id="cfgX" aria-label="關閉">✕</button></div>
+    <div class="dh"><b>設定</b><button class="x" id="cfgX">✕ 關閉</button></div>
     <details class="sec" id="secDev">
       <summary><span>點歌機連線</span><em id="devState"></em></summary>
       <p>用手機相機掃電視上的 QR code，把開出來的網址整個複製貼上。網址等於點歌機的遙控鑰匙，不要分享給外人。</p>
