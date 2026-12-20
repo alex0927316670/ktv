@@ -177,6 +177,7 @@ let lib=store.get('ktv.lib','04');
 function parseUrl(u){
   try{
     u=u.trim();
+    const m=u.match(/https?:\/\/\S+/);if(m)u=m[0];
     const q=new URL(u.includes('://')?u:'http://x/?'+u).searchParams;
     const mac=q.get('mac'),id=q.get('id'),model=q.get('model');
     if(!mac||!id)return null;
@@ -204,8 +205,14 @@ async function post(path,body){
 let tt;
 function toast(m){const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,1800)}
 
-function needDev(){if(!dev){openCfg();return true}return false}
-function openCfg(){$('cfgUrl').value='';$('cfg').classList.remove('hide')}
+/* 未設定時只在第一次自動跳出；之後只顯示提示列，不再一直跳視窗 */
+let cfgShown=false;
+function needDev(){
+  if(dev)return false;
+  if(!cfgShown)openCfg();else toast('尚未連接點歌機，請按右上角「設定」');
+  return true;
+}
+function openCfg(){cfgShown=true;$('cfgUrl').value='';$('cfg').classList.remove('hide')}
 $('btnCfg').onclick=openCfg;
 $('cfgCancel').onclick=()=>$('cfg').classList.add('hide');
 $('cfgSave').onclick=()=>{
