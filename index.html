@@ -318,6 +318,34 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
   .rkb{position:absolute;top:.2rem;left:.2rem;min-width:1.9rem;height:1.9rem;border-radius:1rem;background:var(--line);color:var(--ink);font-style:normal;font-size:1.1rem;font-weight:700;display:grid;place-items:center;padding:0 .4rem}
   .rkb.t3{background:var(--acc2);color:#000}
   .grid2.scroll{grid-auto-flow:row}
+  /* ---- 統一字級（以歌手點歌頁為基準）：主要文字 1.6、按鈕／選單 1.4、次要 1.25 ---- */
+  .lt .tab{font-size:1.45rem;height:4rem}
+  .lnow{font-size:1.3rem}
+  .lq button{font-size:1.3rem!important}
+  .cats button{font-size:1.4rem;height:3.5rem}
+  .fakebox,.sbox2 input{font-size:1.5rem}
+  .pager .cnt{font-size:1.35rem}
+  .seg button,.filt button{font-size:1.4rem!important}
+  .lens span{font-size:1.3rem}.lens button{font-size:1.3rem!important}
+  .srow .n{font-size:1.6rem}
+  .srow .s{font-size:1.25rem}
+  .srow button{font-size:1.3rem!important;height:3.4rem}
+  .srow .rk{font-size:1.5rem}
+  .phh b{font-size:1.7rem}
+  .phh>.phq{font-size:1.35rem!important;height:3.2rem}
+  .phh>button{font-size:1.3rem!important}
+  .sgrid .sh2{font-size:1.6rem}
+  .sttl{font-size:1.6rem}
+  .lb button{font-size:1.35rem!important}
+  #lOther .hint{font-size:1.25rem}
+  #lOther .song .n{font-size:1.6rem}
+  #lOther .song .s{font-size:1.25rem}
+  #lOther .song button{font-size:1.3rem;min-height:3.4rem;padding:0 .9rem}
+  #lOther .tag{font-size:1.1rem}
+  #lOther h2{font-size:1.7rem}
+  #lOther .lists button{font-size:1.4rem}
+  #fCnt{font-size:1.35rem}
+  .toast{font-size:17px}
   .lb .grp,.lb .row{display:contents}
   .lb .grp>small,.lb .gap{display:none}
   #land{--row:4.9rem;--srowv:6.2rem}
@@ -419,18 +447,18 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 <style>
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000c;color:#fff;padding:10px 18px;border-radius:24px;font-size:15px;z-index:20;max-width:90vw;text-align:center;transition:opacity .2s;pointer-events:none}
 .dlg{position:fixed;inset:0;background:#000b;z-index:30;display:flex;align-items:center;justify-content:center;padding:12px}
-.dlg .box{width:100%;max-width:420px;max-height:88vh;overflow-y:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 14px 14px;font-size:14px;line-height:1.5}
+.dlg .box{width:100%;max-width:420px;max-height:88vh;overflow-y:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 14px 14px;font-size:15px;line-height:1.5}
 .dlg .dh{display:flex;align-items:center;justify-content:space-between;position:sticky;top:-6px;background:var(--card);padding:8px 0;z-index:1}
 .dlg .dh b{font-size:17px}
 .dlg .x{height:40px;padding:0 14px;border-radius:20px;background:var(--acc);color:#fff;font-size:15px;font-weight:700}
 .dlg .sec{border-top:1px solid var(--line)}
-.dlg summary{display:flex;align-items:center;gap:8px;min-height:46px;cursor:pointer;list-style:none;font-size:15px;font-weight:600}
+.dlg summary{display:flex;align-items:center;gap:8px;min-height:48px;cursor:pointer;list-style:none;font-size:16px;font-weight:600}
 .dlg summary::-webkit-details-marker{display:none}
 .dlg summary::after{content:"›";margin-left:auto;color:var(--mute);font-size:20px;transition:transform .2s}
 .dlg details[open] summary::after{transform:rotate(90deg)}
-.dlg summary em{font-style:normal;font-weight:400;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dlg summary em{font-style:normal;font-weight:400;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dlg summary em.ok{color:var(--ok)}
-.dlg p{font-size:13px;color:var(--mute);margin:2px 0 8px}
+.dlg p{font-size:14px;color:var(--mute);margin:2px 0 8px}
 .dlg textarea{width:100%;min-height:80px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px;font-size:14px}
 .dlg .row{display:flex;gap:8px;margin:8px 0 12px}
 .dlg .row button{flex:1;min-height:42px;background:var(--line);font-size:14px}
@@ -1240,7 +1268,22 @@ async function findSinger(name){
   }
   return null;
 }
+/* 熱門歌手：預設用綜合排行 singers.json（排行榜 50%、新歌熱度 20%、Spotify 15%、曲庫 15%），再加上這支手機的真實點播 */
+let singerData=null;
 async function rankedSingers(){
+  const u=store.get('ktv.rank',null);
+  if(!(u&&u.names&&u.names.length)){
+    try{
+      if(!singerData)singerData=await (await fetch('singers.json',{cache:'no-cache'})).json();
+      const bonus={},plays=store.get('ktv.plays',{}),per=(singerData.N+1-100)/singerData.maxA*100*0.5;
+      for(const p of Object.values(plays)){const ps=String(p.singer_name||'').split(/[,，]/).filter(Boolean),f=ps.length>1?0.7:1;for(const x of ps)bonus[x]=(bonus[x]||0)+p.n*per*f}
+      const rows=singerData.rows.map(r=>({singer_name:r.singer_name,singer_img:r.singer_img,_sc:r.score+(bonus[r.singer_name]||0)}));
+      const seen=new Set(rows.map(r=>r.singer_name));
+      for(const [nm,b] of Object.entries(bonus))if(!seen.has(nm)&&b>=per*playX()){rows.push({singer_name:nm,singer_img:'',_sc:b});seen.add(nm)}
+      rows.sort((a,b)=>b._sc-a._sc);
+      return rows.slice(0,100).map((r,i)=>({...r,_rk:i+1}));
+    }catch(e){}
+  }
   const r=await rankNames(),cache=store.get('ktv.rankmap2',{});
   const found=await Promise.all(r.names.map(async n=>{
     if(cache[n]!==undefined)return cache[n];
@@ -1265,8 +1308,11 @@ function parseRank(txt){
 async function fillRankBox(){
   const r=await rankNames();
   $('rkText').value=r.names.join('\n');
-  $('rkState').textContent=(r.def?'Spotify 熱門藝人':'自訂')+'・'+r.names.length+' 位';
-  $('rkInfo').textContent=r.def?`目前使用預設排行：${r.updated||''} 抄自 ${r.source||'Spotify 熱門藝人'}，共 ${r.names.length} 位`:`目前使用你自己更新的排行（${r.updated}），共 ${r.names.length} 位`;
+  if(r.def){try{if(!singerData)singerData=await (await fetch('singers.json',{cache:'no-cache'})).json()}catch(e){}}
+  const sd=r.def&&singerData;
+  $('rkState').textContent=sd?`綜合排行・${Math.min(100,singerData.rows.length)} 位`:(r.def?'Spotify 熱門藝人':'自訂')+'・'+r.names.length+' 位';
+  if(sd)$('rkText').value='';
+  $('rkInfo').textContent=sd?`目前使用綜合排行（${singerData.updated}）：排行榜 50%、新歌熱度 20%、Spotify 15%、曲庫 15%，再加上你的點播次數。在下面貼上名單可改用自訂排行。`:r.def?`目前使用預設排行：${r.updated||''} 抄自 ${r.source||'Spotify 熱門藝人'}，共 ${r.names.length} 位`:`目前使用你自己更新的排行（${r.updated}），共 ${r.names.length} 位`;
 }
 $('rkSave').onclick=()=>{
   const names=parseRank($('rkText').value);
