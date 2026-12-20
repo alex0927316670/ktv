@@ -1107,19 +1107,19 @@ async function findSinger(name){
   for(const q of tries){
     const j=await get('/wechat_service/singer',{page:1,limit:10,_query:q});
     const it=(j.result||{}).items||[];
-    const hit=it.find(s=>norm(s.singer_name)===norm(q))||it.find(s=>norm(s.singer_name).includes(norm(q))&&norm(q).length>=2);
+    const hit=it.find(s=>norm(s.singer_name)===norm(q))||it.find(s=>norm(s.singer_name).includes(norm(q))&&norm(q).length>=2)||(it[0]&&[...it[0].singer_name].length===[...q].length&&/[\u3400-\u9fff]/.test(q)?it[0]:null);
     if(hit)return hit;
   }
   return null;
 }
 async function rankedSingers(){
-  const r=await rankNames(),cache=store.get('ktv.rankmap',{});
+  const r=await rankNames(),cache=store.get('ktv.rankmap2',{});
   const found=await Promise.all(r.names.map(async n=>{
     if(cache[n]!==undefined)return cache[n];
     try{const s=await findSinger(n);cache[n]=s?{singer_name:s.singer_name,singer_img:s.singer_img||''}:null}catch(e){return null}
     return cache[n];
   }));
-  store.set('ktv.rankmap',cache);
+  store.set('ktv.rankmap2',cache);
   const out=[],seen=new Set();let k=0;
   found.forEach(s=>{if(s&&!seen.has(s.singer_name)){seen.add(s.singer_name);out.push({...s,_rk:++k})}});
   try{const j=await get('/wechat_service/singer',{page:1,limit:60,_query:''});for(const s of ((j.result||{}).items||[]))if(!seen.has(s.singer_name)){seen.add(s.singer_name);out.push(s)}}catch(e){}
