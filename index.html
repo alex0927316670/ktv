@@ -169,7 +169,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .cats button.on{background:var(--acc2);border-color:var(--acc2);color:#000;font-weight:700}
 
 .lhead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.6rem;align-items:center;flex:none}
-.fakebox{display:flex;align-items:center;gap:.6rem;height:3rem;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 1.1rem;color:var(--mute);font-size:1.25rem;text-align:left;cursor:pointer}
+.fakebox{display:flex;align-items:center;gap:.6rem;height:3rem;background:#e4e2e8;border:1px solid #d2cfd8;color:#5d5866!important;border-radius:999px;padding:0 1.1rem;color:var(--mute);font-size:1.25rem;text-align:left;cursor:pointer}
 .pager{display:flex;align-items:center;gap:.5rem;justify-content:flex-end;height:3rem;flex:none}
 .pager .cnt{flex:1;color:var(--ink);font-size:1.15rem;white-space:nowrap}
 .pager .cnt b{color:var(--acc2);font-weight:600}
@@ -204,8 +204,8 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .sp{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);gap:1.6rem}
 .sl,.sr{min-height:0;display:flex;flex-direction:column;gap:var(--gap)}
 .sbox2{display:flex;gap:.5rem}
-.sbox2 input{flex:1;min-width:0;height:3rem;background:var(--card);border:1px solid var(--line);border-radius:999px;color:var(--ink);padding:0 1.1rem;font-size:1.35rem}
-.sbox2 input::placeholder{color:var(--mute)}
+.sbox2 input{flex:1;min-width:0;height:3rem;background:#e4e2e8;border:1px solid #d2cfd8;border-radius:999px;color:#1b1023;padding:0 1.1rem;font-size:1.35rem}
+.sbox2 input::placeholder{color:#6f6878}
 .sbox2 button{width:3rem;height:3rem;padding:0;background:var(--line);display:grid;place-items:center}
 .seg{display:flex;gap:.4rem;align-items:center;flex-wrap:nowrap}
 .seg button{height:2.5rem;padding:0 1.1rem;background:var(--card);border:1px solid var(--line);font-size:1.1rem}
@@ -288,7 +288,8 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
   #lpSearch.sd .sp{display:flex;flex-direction:column;gap:.5rem}
   #lpSearch.sd .sr{display:contents}
   #lpSearch.sd #sTtl{order:1}#lpSearch.sd .sl{order:2;flex:none}#lpSearch.sd #sPager{order:3}#lpSearch.sd #sList{order:4;flex:1;min-height:0}#lpSearch.sd #sLens{order:5}
-  .sgrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:6.4rem}
+  .sgrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto}
+  .sgrid button{height:6.4rem}
   .sgrid span{font-size:1.6rem}
   .sgrid img,.sgrid .av{width:4.8rem;height:4.8rem}
   .ph{flex:65 1 0;min-height:0;display:flex;flex-direction:column;gap:.4rem}
@@ -296,7 +297,9 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
   .phh b{font-size:1.6rem;color:var(--acc2)}
   .phc{flex:1;display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:none;min-width:0}
   .phc button{flex:none;height:2.9rem;padding:0 1rem;font-size:1.2rem!important;background:var(--card);border:1px solid var(--line)}
-  .phd{color:var(--mute);font-size:1.1rem;align-self:center}
+  .phh>.phq{flex:1;min-width:0;height:2.9rem;border-radius:999px!important;background:#e4e2e8;border:1px solid #d2cfd8;color:#6f6878;font-size:1.2rem!important;text-align:left;padding:0 1rem;overflow:hidden;text-overflow:ellipsis}
+  #lpSearch.sg #sKind{display:none!important}
+  .sgrid .sh2{grid-column:1/-1;align-self:end;color:var(--acc2);font-weight:700;font-size:1.4rem;padding:.4rem .2rem 0}
   .phc button.on{background:var(--acc2);border-color:var(--acc2);color:#000;font-weight:700}
   .phh>button{flex:none;height:2.9rem;padding:0 1rem;font-size:1.2rem!important;background:transparent;color:var(--mute)}
   #phRank,#fList{flex:1;min-height:0}
@@ -389,11 +392,11 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
     <!-- 直式首頁：上半排行榜、下半歌手 -->
     <div class="lpage" id="lpPHome">
       <div class="ph">
-        <div class="phh"><b>排行榜</b><span class="phc" id="phCats"></span><button data-go="rank">更多 ›</button></div>
+        <div class="phh"><b>排行榜</b><button class="phq" data-q="song">搜尋歌名...</button><button data-go="rank">更多 ›</button></div>
         <div class="grid1 scroll" id="phRank"></div>
       </div>
       <div class="ph">
-        <div class="phh"><b>歌手</b><span class="phc"></span><button data-go="singer">更多 ›</button></div>
+        <div class="phh"><b>歌手</b><button class="phq" data-q="singer">搜尋歌手...</button><button data-go="singer">更多 ›</button></div>
         <div class="phs scroll" id="phSing"></div>
       </div>
     </div>
@@ -886,12 +889,13 @@ function openSearch(kind,sex){
 function fixIme(){if(swipe())sIme='txt';else if(sIme==='txt'&&!$('sQ').value)sIme='zy'}
 function renderSearchLeft(){
   $('lpSearch').classList.toggle('sd',detail());
+  $('lpSearch').classList.toggle('sg',swipe()&&sKind==='singer'&&!detail());
   $('sIme').classList.toggle('hide',swipe());
   [...$('sKind').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',b.dataset.k===sKind));
   [...$('sIme').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',b.dataset.i===sIme));
   const q=$('sQ');q.placeholder=sKind==='song'?'輸入歌名':'輸入歌手';q.readOnly=sIme!=='txt';
   $('sHint').textContent=sIme==='zy'?'每字按第一個注音，如 孤勇者→ㄍㄩㄓ':sIme==='en'?'英文歌名或數字':'用手機鍵盤輸入中文';
-  if(swipe())q.placeholder=sKind==='song'?'輸入歌名（可打中文）':'輸入歌手名字（可打中文）';
+  if(swipe())q.placeholder=sKind==='song'?'輸入歌名...':'輸入歌手名字...';
   if(detail()){q.placeholder=`搜尋${T(sTitle)}的歌...`;q.readOnly=false}
   const kb=$('sKb');kb.classList.toggle('en',sIme==='en');kb.classList.toggle('hide',sIme==='txt');
   if(sIme==='zy')kb.innerHTML=ZY.map(([z])=>`<button data-z="${z}">${z}</button>`).join('')+'<button class="fn" data-f="back">⌫</button><button class="fn" data-f="clr" style="grid-column:span 2">清除</button>';
@@ -987,18 +991,21 @@ async function runSearch(){
         }).map(t=>t.id);
       }
       let res;
-      if(!ids)res=[await pullAll('/wechat_service/singer',{_query:q},q?200:300)];
+      if(!ids)res=[await pullAll('/wechat_service/singer',{_query:q},q?200:(swipe()?1000:300))];
       else res=await Promise.all(ids.map(id=>pullAll('/wechat_service/singer',{_query:q,region:id},q?100:200).catch(()=>[])));
       if(tok!==sTok)return;
       const seen=new Set();sItems=[];
       for(const r of res)for(const s of r)if(!seen.has(s.singer_name)){seen.add(s.singer_name);sItems.push(s)}
       sCapped=false;
+      if(swipe()&&!phSingers){try{phSingers=await rankedSingers()}catch(e){}}
     }
   }catch(e){if(tok===sTok){sLoading='讀取失敗，請檢查網路';renderSearchRight()}return}
   if(tok!==sTok)return;
-  sLoading='';sShow=60;$('sList').scrollTop=0;renderSearchRight();
+  sLoading='';sShow=60;sShowS=120;$('sList').scrollTop=0;renderSearchRight();
 }
 let sShow=60;
+let sShowS=120;
+$('sList').addEventListener('scroll',e=>{const b=e.target;if(swipe()&&sMode==='singers'&&b.scrollTop+b.clientHeight>b.scrollHeight-500&&sShowS<sView.length){sShowS+=120;renderSearchRight()}},{passive:true});
 $('sList').addEventListener('scroll',e=>{const b=e.target;if(swipe()&&sMode!=='singers'&&b.scrollTop+b.clientHeight>b.scrollHeight-400&&sShow<sItems.length){sShow+=60;renderSearchRight()}},{passive:true});
 let sImg='',sPrevQ='';
 const strokeC=(()=>{try{return new Intl.Collator('zh-Hant-TW-u-co-stroke')}catch(e){return new Intl.Collator('zh-Hant')}})();
@@ -1032,10 +1039,22 @@ function renderSearchRight(){
   if(sLoading){box.innerHTML=`<div class="lempty">${esc(sLoading)}</div>`;$('sPager').innerHTML='';return}
   if(sMode==='singers'){
     box.className='sgrid'+(swipe()?' scroll':'');
+    let split=-1;
+    if(swipe()){
+      const hotAll=(phSingers||[]).filter(x=>x._rk),filtered=!!($('sQ').value.trim()||sReg||sSex);
+      const names=new Set(sItems.map(x=>x.singer_name));
+      const hot=filtered?hotAll.filter(h=>names.has(h.singer_name)):hotAll;
+      const hn=new Set(hot.map(h=>h.singer_name));
+      const first=x=>T(x.singer_name||''),isZh=x=>/^[\u3400-\u9fff]/.test(first(x));
+      const rest=sItems.filter(x=>!hn.has(x.singer_name)).sort((a,b)=>(isZh(b)-isZh(a))||strokeC.compare(first(a),first(b)));
+      sView=[...hot,...rest];split=hot.length;
+    }
     const rows=rowsFit(box,'--srowv'),size=swipe()?Infinity:rows*sCols(),pages=swipe()?1:Math.max(1,Math.ceil(sItems.length/size));
-    sPage=swipe()?0:Math.min(sPage,pages-1);sView=swipe()?sItems:sItems.slice(sPage*size,sPage*size+size);
-    box.innerHTML=sView.length?sView.map((s,i)=>`<button data-s="${i}">${s.singer_img||s.album_img?`<img loading="lazy" alt="" src="${esc(s.singer_img||s.album_img)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'av',textContent:'♪'}))">`:'<span class="av">♪</span>'}<span>${esc(T(s.singer_name))}</span></button>`).join(''):'<div class="lempty">找不到歌手</div>';
-    $('sPager').innerHTML=swipe()?`<span class="cnt">共 <b>${sItems.length}</b> 位</span>`:pagerHTML(sItems.length,sPage,pages,false,'位');
+    if(!swipe()){sPage=Math.min(sPage,pages-1);sView=sItems.slice(sPage*size,sPage*size+size)}else sPage=0;
+    const show=swipe()?sView.slice(0,sShowS):sView;
+    const head=i=>swipe()?(i===0&&split>0?'<div class="sh2">熱門歌手</div>':'')+(i===split&&i<sView.length?'<div class="sh2">所有歌手</div>':''):'';
+    box.innerHTML=show.length?show.map((s,i)=>head(i)+`<button data-s="${i}">${s.singer_img||s.album_img?`<img loading="lazy" alt="" src="${esc(s.singer_img||s.album_img)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'av',textContent:'♪'}))">`:'<span class="av">♪</span>'}<span>${esc(T(s.singer_name))}</span></button>`).join(''):'<div class="lempty">找不到歌手</div>';
+    $('sPager').innerHTML=swipe()?`<span class="cnt">共 <b>${sView.length}</b> 位</span>`:pagerHTML(sItems.length,sPage,pages,false,'位');
     return;
   }
   box.className='grid1'+(swipe()?' scroll':'');
@@ -1141,7 +1160,6 @@ async function renderPHome(){
   try{
     const c=phCat,it=await catData(c);if(c!==phCat)return;
     phView=it;
-    $('phCats').innerHTML=chartData?`<small class="phd">${esc(chartData.week||'')}</small>`:'';
     $('phRank').innerHTML=phView.map((s,i)=>songRowL(s,i).replace('<div class="in">',`<div class="in"><span class="rk${i<3?' t3':''}">${i+1}</span>`)).join('')||'<div class="lempty">沒有歌曲</div>';
   }catch(e){$('phRank').innerHTML='<div class="lempty">讀取失敗</div>'}
   try{
@@ -1151,6 +1169,8 @@ async function renderPHome(){
 }
 
 $('lpPHome').onclick=e=>{
+  const q=e.target.closest('[data-q]');
+  if(q){openSearch(q.dataset.q);setTimeout(()=>$('sQ').focus(),60);return}
   const g=e.target.closest('[data-go]');
   if(g){if(g.dataset.go==='rank'){setLv('rank');loadCat(phCat)}else openSearch('singer');return}
 };
