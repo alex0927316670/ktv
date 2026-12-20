@@ -1284,6 +1284,7 @@ async function rankedSingers(){
       const pick=[];
       for(const [g,n] of Object.entries(Q)){const a=rows.filter(r=>r.g===g).sort((x,y)=>y._sc-x._sc).slice(0,n);a.forEach((r,i)=>pick.push({...r,_f:(i+0.5)/a.length}))}
       pick.sort((x,y)=>x._f-y._f||y._sc-x._sc);
+      {const head=pick.slice(0,30),en=head.filter(r=>r.g==='en');if(en.length){const rest=pick.slice(30);pick.length=0;pick.push(...head.filter(r=>r.g!=='en'));while(pick.length<30&&rest.length){const i=rest.findIndex(r=>r.g!=='en');if(i<0)break;pick.push(rest.splice(i,1)[0])}pick.push(...en,...rest)}} // 外語歌手一律排在第 30 名之後
       return pick.map((r,i)=>({...r,_rk:i+1}));
     }catch(e){}
   }
