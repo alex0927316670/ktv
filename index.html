@@ -269,7 +269,37 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
   .sgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .lb{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.4rem;padding:.4rem .7rem .55rem}
   .lb .grp.nvg{display:none!important}
-  .lq{display:flex;order:4;flex-basis:100%}
+  .lq{display:none!important}
+  .lnow:empty{display:none}
+  .lt .tab{height:3.7rem;font-size:1.4rem;padding:0 .2rem}
+  .lt .cfg{width:3.7rem;height:3.7rem}
+  .lt .badge{min-width:1.8rem;height:1.8rem;font-size:1.1rem}
+  .lnow{font-size:1.25rem}
+  .cats button{height:3.4rem;font-size:1.35rem;padding:0 1.2rem}
+  .fakebox{height:3.8rem;font-size:1.4rem}
+  .pager{height:2.8rem}.pager .cnt{font-size:1.3rem}
+  .lens{height:3.3rem}.lens span{font-size:1.25rem}.lens button{width:3.1rem;height:3.1rem;font-size:1.2rem!important}
+  .seg button{height:3.3rem;font-size:1.35rem;padding:0 1.3rem}
+  .filt button{height:3.4rem;font-size:1.35rem!important}
+  .sttl{font-size:1.4rem;min-height:3rem}.sttl button{height:3rem}
+  .sgrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:6.4rem}
+  .sgrid span{font-size:1.6rem}
+  .sgrid img,.sgrid .av{width:4.8rem;height:4.8rem}
+  .ph{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:.4rem}
+  .phh{display:flex;align-items:center;gap:.6rem;flex:none;height:3.4rem}
+  .phh b{font-size:1.6rem;color:var(--acc2)}
+  .phc{flex:1;display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:none;min-width:0}
+  .phc button{flex:none;height:2.9rem;padding:0 1rem;font-size:1.2rem!important;background:var(--card);border:1px solid var(--line)}
+  .phc button.on{background:var(--acc2);border-color:var(--acc2);color:#000;font-weight:700}
+  .phh>button{flex:none;height:2.9rem;padding:0 1rem;font-size:1.2rem!important;background:transparent;color:var(--mute)}
+  #phRank,#fList{flex:1;min-height:0}
+  .phs{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:9.4rem;gap:.6rem;align-content:start}
+  .phs button{border-radius:1.2rem;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;padding:.4rem;min-width:0}
+  .phs img,.phs .av{width:5.4rem;height:5.4rem;border-radius:50%;object-fit:cover;background:var(--line);display:grid;place-items:center;color:var(--mute);font-size:1.6rem}
+  .phs span{font-size:1.35rem;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .srow .rk{width:2.4rem;flex:none;text-align:center;font-size:1.4rem;font-weight:700;color:var(--mute)}
+  .srow .rk.t3{color:var(--acc2)}
+  .grid2.scroll{grid-auto-flow:row}
   .lb .grp,.lb .row{display:contents}
   .lb .grp>small,.lb .gap{display:none}
   #land{--row:4.9rem;--srowv:6.2rem}
@@ -298,10 +328,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 
 <div id="land">
   <div class="lt">
-    <button class="tab on" data-lv="home">首頁</button>
-    <button class="tab" data-lv="singer">歌星點歌</button>
-    <button class="tab" data-lv="queue">已點<span class="badge" id="lBadge"></span></button>
-    <button class="tab" data-lv="lists">歌單</button>
+    <span id="lTabs" style="display:contents"></span>
     <div class="lnow" id="lNow">尚未連線</div>
     <div class="lq" id="lQuick"></div>
     <button class="cfg" id="lCfg" aria-label="設定"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -348,6 +375,22 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
     </div>
 
     <!-- 已點、歌單：暫時沿用原本內容 -->
+    <!-- 直式首頁：上半排行榜、下半歌手 -->
+    <div class="lpage" id="lpPHome">
+      <div class="ph">
+        <div class="phh"><b>排行榜</b><span class="phc" id="phCats"></span><button data-go="rank">更多 ›</button></div>
+        <div class="grid1 scroll" id="phRank"></div>
+      </div>
+      <div class="ph">
+        <div class="phh"><b>歌手</b><span class="phc"></span><button data-go="singer">更多 ›</button></div>
+        <div class="phs scroll" id="phSing"></div>
+      </div>
+    </div>
+    <!-- 直式：我的歌單（收藏） -->
+    <div class="lpage" id="lpFav">
+      <div class="pager"><span class="cnt" id="fCnt"></span></div>
+      <div class="grid1 scroll" id="fList"></div>
+    </div>
     <div class="lpage" id="lpOther"><div id="lOther"></div></div>
   </div>
 
@@ -689,7 +732,7 @@ async function pullAll(path,params,cap,onChunk){
   }
   return out;
 }
-const swipe=()=>!isLand()&&sKind==='singer';
+const swipe=()=>!isLand();
 const hCols=()=>isLand()?2:1,sCols=()=>isLand()?4:2;
 const lenPass=n=>s=>!n||(n===7?nameLen(s.song_name)>=7:nameLen(s.song_name)===n);
 const langTag=l=>({'2':'粵','3':'台','4':'英','5':'日','6':'韓'})[l]||'';
@@ -743,7 +786,7 @@ let hCat=0,hPage=0,hLen=0,hView=[];
 $('lCats').innerHTML=CATS.map(([n],i)=>`<button data-c="${i}">${n}</button>`).join('');
 $('lCats').onclick=e=>{const b=e.target.closest('button');if(b)loadCat(+b.dataset.c)};
 async function loadCat(i){
-  hCat=i;hPage=0;
+  hCat=i;hPage=0;hShow=60;$('hList').scrollTop=0;
   [...$('lCats').children].forEach((b,k)=>b.classList.toggle('on',k===i));
   if(!catCache[i]){
     if(!dev){renderHome();return}
@@ -756,9 +799,19 @@ async function loadCat(i){
   }
   if(hCat===i)renderHome();
 }
+let hShow=60;
 function renderHome(){
   const box=$('hList');
   const all=(catCache[hCat]||[]).filter(lenPass(hLen));
+  if(swipe()){
+    box.classList.add('scroll');box.style.gridTemplateRows='';
+    hView=all.slice(0,hShow);
+    box.innerHTML=hView.length?hView.map(songRowL).join(''):`<div class="lempty">${dev?'沒有歌曲':'請先按右上角設定，連接點歌機'}</div>`;
+    $('hPager').innerHTML=`<span class="cnt">共 <b>${all.length}</b> 首　往上滑看更多</span>`;
+    $('hLens').innerHTML=lensHTML(hLen);
+    return;
+  }
+  box.classList.remove('scroll');
   const rows=rowsFit(box),size=rows*hCols(),pages=Math.max(1,Math.ceil(all.length/size));
   hPage=Math.min(hPage,pages-1);
   hView=all.slice(hPage*size,hPage*size+size);
@@ -768,9 +821,10 @@ function renderHome(){
   $('hLens').innerHTML=lensHTML(hLen);
 }
 $('hPager').onclick=e=>{const b=e.target.closest('button');if(!b)return;const all=(catCache[hCat]||[]).filter(lenPass(hLen));const size=rowsFit($('hList'))*hCols();hPage=cyc(hPage,+b.dataset.p,Math.ceil(all.length/size));renderHome()};
-$('hLens').onclick=e=>{const b=e.target.closest('button');if(!b)return;hLen=+b.dataset.l;hPage=0;renderHome()};
+$('hLens').onclick=e=>{const b=e.target.closest('button');if(!b)return;hLen=+b.dataset.l;hPage=0;hShow=60;$('hList').scrollTop=0;renderHome()};
+$('hList').addEventListener('scroll',e=>{const b=e.target;if(swipe()&&b.scrollTop+b.clientHeight>b.scrollHeight-400&&hShow<(catCache[hCat]||[]).length){hShow+=60;renderHome()}},{passive:true});
 $('hList').onclick=e=>{const b=e.target.closest('button');if(b)songAction(b.dataset.a,hView[+b.dataset.i],renderHome)};
-$('lGoSearch').onclick=()=>openSearch('song');
+$('lGoSearch').onclick=()=>{openSearch('song');if(!isLand())setTimeout(()=>$('sQ').focus(),50)};
 
 /* ================= 搜尋頁 ================= */
 let sKind='song',sIme='zy',sSex='',sReg='',sLen=0,sPage=0,sItems=[],sCapped=false,sView=[],sMode='songs',sTitle='',sTok=0,sLoading='';
@@ -791,14 +845,14 @@ function openSearch(kind,sex){
   setLv(kind==='singer'?'singer':'search');
   renderSearchLeft();runSearch();
 }
-function fixIme(){if(swipe())sIme='txt';else if(!isLand()&&sKind==='song'&&sIme==='txt')sIme='zy'}
+function fixIme(){if(swipe())sIme='txt';else if(sIme==='txt'&&!$('sQ').value)sIme='zy'}
 function renderSearchLeft(){
   $('sIme').classList.toggle('hide',swipe());
   [...$('sKind').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',b.dataset.k===sKind));
   [...$('sIme').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',b.dataset.i===sIme));
   const q=$('sQ');q.placeholder=sKind==='song'?'輸入歌名':'輸入歌手';q.readOnly=sIme!=='txt';
   $('sHint').textContent=sIme==='zy'?'每字按第一個注音，如 孤勇者→ㄍㄩㄓ':sIme==='en'?'英文歌名或數字':'用手機鍵盤輸入中文';
-  if(swipe())q.placeholder='輸入歌手名字（可打中文）';
+  if(swipe())q.placeholder=sKind==='song'?'輸入歌名（可打中文）':'輸入歌手名字（可打中文）';
   const kb=$('sKb');kb.classList.toggle('en',sIme==='en');kb.classList.toggle('hide',sIme==='txt');
   if(sIme==='zy')kb.innerHTML=ZY.map(([z])=>`<button data-z="${z}">${z}</button>`).join('')+'<button class="fn" data-f="back">⌫</button><button class="fn" data-f="clr" style="grid-column:span 2">清除</button>';
   else if(sIme==='en')kb.innerHTML=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].map(c=>`<button data-z="${c}">${c}</button>`).join('')+'<button class="fn" data-z=" " style="grid-column:span 4">空白</button><button class="fn" data-f="back">⌫</button><button class="fn" data-f="clr" style="grid-column:span 4">清除</button>';
@@ -806,7 +860,7 @@ function renderSearchLeft(){
   $('sFilt').innerHTML=F.map(([v,l,t])=>`<button data-v="${v}" data-t="${t}" class="${(t==='x'?sSex:sReg)===v?'on':''}">${l}</button>`).join('');
 }
 $('sKind').onclick=e=>{const b=e.target.closest('button');if(!b)return;sKind=b.dataset.k;sReg='';sMode=sKind==='song'?'songs':'singers';sPage=0;fixIme();
-  [...$('land').querySelectorAll('.lt .tab')].forEach(t=>t.classList.toggle('on',t.dataset.lv===(sKind==='singer'?'singer':'home')));
+  lv=sKind==='singer'?'singer':'search';renderTabs();
   renderSearchLeft();runSearch()};
 $('sIme').onclick=e=>{const b=e.target.closest('button');if(!b)return;sIme=b.dataset.i;renderSearchLeft();if(sIme==='txt')$('sQ').focus()};
 $('sKb').onclick=e=>{
@@ -902,11 +956,13 @@ async function runSearch(){
     }
   }catch(e){if(tok===sTok){sLoading='讀取失敗，請檢查網路';renderSearchRight()}return}
   if(tok!==sTok)return;
-  sLoading='';$('sList').scrollTop=0;renderSearchRight();
+  sLoading='';sShow=60;$('sList').scrollTop=0;renderSearchRight();
 }
+let sShow=60;
+$('sList').addEventListener('scroll',e=>{const b=e.target;if(swipe()&&sMode!=='singers'&&b.scrollTop+b.clientHeight>b.scrollHeight-400&&sShow<sItems.length){sShow+=60;renderSearchRight()}},{passive:true});
 async function openSingerSongs(name){
   if(!name||needDev())return;
-  if(lv!=='search'&&lv!=='singer')setLv(sKind==='singer'?'singer':'search');
+  if(lv!=='search'&&lv!=='singer'){setLv(sKind==='singer'?'singer':'search');renderSearchLeft()}
   sMode='singerSongs';sTitle=name;sPage=0;const tok=++sTok;
   sLoading='讀取中…';renderSearchLeft();renderSearchRight();
   try{
@@ -934,7 +990,7 @@ function renderSearchRight(){
   box.className='grid1'+(swipe()?' scroll':'');
   const list=sItems.filter(lenPass(sLen));
   const rows=rowsFit(box),pages=swipe()?1:Math.max(1,Math.ceil(list.length/rows));
-  sPage=swipe()?0:Math.min(sPage,pages-1);sView=swipe()?list:list.slice(sPage*rows,sPage*rows+rows);
+  sPage=swipe()?0:Math.min(sPage,pages-1);sView=swipe()?list.slice(0,sShow):list.slice(sPage*rows,sPage*rows+rows);
   box.style.gridTemplateRows='';
   box.innerHTML=sView.length?sView.map(songRowL).join(''):'<div class="lempty">找不到歌曲</div>';
   $('sPager').innerHTML=swipe()?`<span class="cnt">共 <b>${list.length}${sCapped?'+':''}</b> 首　往上滑看更多</span>`:pagerHTML(list.length,sPage,pages,sCapped);
@@ -953,13 +1009,23 @@ $('sList').onclick=e=>{
 };
 
 /* ================= 頁籤切換 ================= */
-let lv='home';
+let lv=isLand()?'home':'phome',qCount=0;
+const TABS_L=[['home','首頁'],['singer','歌星點歌'],['queue','已點'],['lists','歌單']];
+const TABS_P=[['phome','首頁'],['rank','排行榜'],['singer','歌手點歌'],['queue','已點'],['fav','我的歌單']];
+function tabOf(v){return v==='search'?(isLand()?'home':'rank'):v}
+function renderTabs(){
+  $('lTabs').innerHTML=(isLand()?TABS_L:TABS_P).map(([k,l])=>`<button class="tab${tabOf(lv)===k?' on':''}" data-lv="${k}">${l}${k==='queue'?`<span class="badge" id="lBadge" data-n="${qCount}">${qCount||''}</span>`:''}</button>`).join('');
+}
 const homeOf={queue:$('v-queue'),lists:$('v-lists')};
 const homeParent=$('v-queue').parentNode;
 function setLv(v){
-  lv=v;
-  [...$('land').querySelectorAll('.lt .tab')].forEach(t=>t.classList.toggle('on',t.dataset.lv===(v==='search'?'home':v)));
-  $('lpHome').classList.toggle('on',v==='home');
+  lv=v;renderTabs();
+  $('lpHome').classList.toggle('on',v==='home'||v==='rank');
+  $('lpPHome').classList.toggle('on',v==='phome');
+  $('lpFav').classList.toggle('on',v==='fav');
+  if(v==='phome')requestAnimationFrame(renderPHome);
+  if(v==='fav')renderFav();
+  if(v==='rank')requestAnimationFrame(renderHome);
   $('lpSearch').classList.toggle('on',v==='search'||v==='singer');
   $('lpOther').classList.toggle('on',v==='queue'||v==='lists');
   placeOther();
@@ -981,6 +1047,47 @@ $('land').querySelector('.lt').onclick=e=>{
   const v=b.dataset.lv;
   if(v==='singer')openSearch('singer');else setLv(v);
 };
+/* ---- 直式首頁 ---- */
+const PH_CATS=[0,1,4,5];let phCat=0,phSingers=null;
+$('phCats').innerHTML=PH_CATS.map(i=>`<button data-c="${i}">${CATS[i][0].replace('排行','').replace('推薦','')}</button>`).join('');
+async function catData(i){
+  if(!catCache[i]){
+    let it=await pullAll('/wechat_service/get_song_data',{play_list_id:CATS[i][1],song_lib_id:lib},300);
+    if(CATS[i][2]==='duet')it=it.filter(s=>/[,，、&]/.test(s.singer_name||''));
+    catCache[i]=it;
+  }
+  return catCache[i];
+}
+let phView=[];
+async function renderPHome(){
+  [...$('phCats').children].forEach(b=>b.classList.toggle('on',+b.dataset.c===phCat));
+  if(!dev){$('phRank').innerHTML='<div class="lempty">請先按右上角設定，連接點歌機</div>';$('phSing').innerHTML='';return}
+  if(!catCache[phCat])$('phRank').innerHTML='<div class="lempty">讀取中…</div>';
+  try{
+    const c=phCat,it=await catData(c);if(c!==phCat)return;
+    phView=it.slice(0,50);
+    $('phRank').innerHTML=phView.map((s,i)=>songRowL(s,i).replace('<div class="in">',`<div class="in"><span class="rk${i<3?' t3':''}">${i+1}</span>`)).join('')||'<div class="lempty">沒有歌曲</div>';
+  }catch(e){$('phRank').innerHTML='<div class="lempty">讀取失敗</div>'}
+  try{
+    if(!phSingers){const j=await get('/wechat_service/singer',{page:1,limit:60,_query:''});phSingers=(j.result||{}).items||[]}
+    $('phSing').innerHTML=phSingers.map((s,i)=>`<button data-s="${i}">${s.singer_img?`<img loading="lazy" alt="" src="${esc(s.singer_img)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'av',textContent:'♪'}))">`:'<span class="av">♪</span>'}<span>${esc(T(s.singer_name))}</span></button>`).join('');
+  }catch(e){}
+}
+$('phCats').onclick=e=>{const b=e.target.closest('button');if(!b)return;phCat=+b.dataset.c;$('phRank').scrollTop=0;renderPHome()};
+$('lpPHome').onclick=e=>{
+  const g=e.target.closest('[data-go]');
+  if(g){if(g.dataset.go==='rank'){setLv('rank');loadCat(phCat)}else openSearch('singer');return}
+};
+$('phRank').onclick=e=>{const b=e.target.closest('button');if(b)songAction(b.dataset.a,phView[+b.dataset.i],renderPHome)};
+$('phSing').onclick=e=>{const b=e.target.closest('button');if(!b)return;sKind='singer';fixIme();openSingerSongs(phSingers[+b.dataset.s].singer_name)};
+/* ---- 直式：我的歌單（收藏） ---- */
+let fView=[];
+function renderFav(){
+  fView=Object.values(favs);
+  $('fCnt').innerHTML=`我的歌單　共 <b>${fView.length}</b> 首`;
+  $('fList').innerHTML=fView.length?fView.map(songRowL).join(''):'<div class="lempty">還沒有收藏歌曲<br>在歌曲旁按「收藏」就會加到這裡</div>';
+}
+$('fList').onclick=e=>{const b=e.target.closest('button');if(b)songAction(b.dataset.a,fView[+b.dataset.i],renderFav)};
 $('lCfg').onclick=openCfg;
 
 /* ================= 底部固定工具列 ================= */
@@ -1020,15 +1127,15 @@ $('lBar').onclick=async e=>{
 
 /* 正在播放、已點數量同步到橫式頁首 */
 function landNow(list){
-  $('lBadge').textContent=list.length||'';$('lBadge').dataset.n=list.length;
+  qCount=list.length;const bd=$('lBadge');if(bd){bd.textContent=qCount||'';bd.dataset.n=qCount}
   const nm=s=>esc(T(s.song_name||s.songname));
-  $('lNow').innerHTML=list[0]?`正在播放：<b>${nm(list[0])}</b>${list[1]?`<i>下一首：${nm(list[1])}</i>`:''}`:'已點清單是空的';
+  $('lNow').innerHTML=list[0]?`正在播放：<b>${nm(list[0])}</b>${list[1]?`<i>下一首：${nm(list[1])}</i>`:''}`:(isLand()?'已點清單是空的':'');
 }
 
 /* 依實際可視範圍算字級：橫式以高度為主，直式以寬度為主 */
 function sizeRoot(){
   const vv=window.visualViewport,W=vv?vv.width:innerWidth,H=vv?vv.height:innerHeight;
-  let r=W>H?Math.min(H/39,W/80):Math.min(W/38,H/80);
+  let r=W>H?Math.min(H/39,W/80):Math.min(W/34,H/72);
   r=Math.max(8,Math.min(17,r));
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
@@ -1036,10 +1143,17 @@ sizeRoot();
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>{sizeRoot();relayout()});
 /* 轉向或視窗大小改變時重排 */
 let rT;
-function relayout(){sizeRoot();clearTimeout(rT);rT=setTimeout(()=>{if(lv==='search'||lv==='singer'){fixIme();renderSearchLeft()}if(lv==='home')renderHome();else if(lv==='search'||lv==='singer')renderSearchRight()},120)}
+function relayout(){sizeRoot();clearTimeout(rT);rT=setTimeout(()=>{
+  const L=isLand();
+  if(L&&['phome','rank','fav'].includes(lv))setLv('home');
+  else if(!L&&lv==='home')setLv('phome');
+  else if(!L&&lv==='lists')setLv('rank');
+  else renderTabs();
+  if(lv==='phome')renderPHome();if(lv==='rank')renderHome();if(lv==='search'||lv==='singer'){fixIme();renderSearchLeft()}if(lv==='home')renderHome();else if(lv==='search'||lv==='singer')renderSearchRight()},120)}
+renderTabs();
 addEventListener('resize',relayout);
 matchMedia('(orientation:landscape)').addEventListener('change',relayout);
-function landInit(){loadCat(hCat);renderSearchLeft()}
+function landInit(){loadCat(hCat);renderSearchLeft();setLv(lv)}
 
 /* ---------- 啟動 ---------- */
 async function init(){
