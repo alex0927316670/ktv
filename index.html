@@ -97,7 +97,7 @@ main{padding:10px 12px calc(90px + env(safe-area-inset-bottom));max-width:760px;
 .add{background:var(--acc);color:#fff;font-weight:700}
 .sec{background:var(--card);border:1px solid var(--line)}
 .del{background:#4a1a2a;color:#ffb3c7}
-.sec.fv{color:var(--acc);border-color:var(--acc)}
+.sec.fv{color:var(--acc)!important;border:2px solid var(--acc)!important;background:transparent!important;font-weight:700}
 .empty{color:var(--mute);text-align:center;padding:30px 0}
 .more button,.morebtn{display:block;width:100%;background:var(--card);padding:12px;margin-top:10px;min-height:48px}
 .lists{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
@@ -188,7 +188,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .srow button{height:2.4rem;padding:0 .85rem;font-size:1rem;background:var(--card);border:1px solid var(--line);flex:none}
 .srow .b-add{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
 .srow .lg.rl{background:#3b1530;color:var(--acc)}
-.srow .b-fav.on{background:#3b1530;border-color:var(--acc);color:var(--acc)}
+.srow .b-fav.on{background:transparent!important;border:2px solid var(--acc)!important;color:var(--acc)!important;font-weight:700}
 .srow .in{display:flex;align-items:center;gap:.4rem;width:100%;min-width:0;height:100%}
 .srow .sh{display:none}
 @container (max-width:36rem){.srow button{padding:0 .6rem;font-size:.95rem}.srow .in{gap:.3rem}.srow .lo{display:none}.srow .sh{display:inline}}
@@ -731,7 +731,7 @@ async function loadQueue(){
 }
 let sungList=[];
 function renderQueue(){
-  const ex=(i,arr)=>`<button class="sec" data-alb="${i}" data-l="${arr}">專輯</button><button class="sec${isFav(arr==='q'?queue[i]:sungList[i])?' fv':''}" data-fav="${i}" data-l="${arr}">${isFav(arr==='q'?queue[i]:sungList[i])?'♥':'收藏'}</button>`;
+  const ex=(i,arr)=>`<button class="sec" data-alb="${i}" data-l="${arr}">專輯</button><button class="sec${isFav(arr==='q'?queue[i]:sungList[i])?' fv':''}" data-fav="${i}" data-l="${arr}">收藏</button>`;
   $('queue').innerHTML=queue.length?queue.map((s,i)=>`<div class="${i===0?'playing':''}">`+songRow(s,ex(i,'q')+(i===0?'<span class="tag">播放中</span>':`<button class="sec" data-ins="${i}">置頂</button><button class="del" data-del="${i}">刪除</button>`))+'</div>').join(''):'<div class="empty">還沒有點歌</div>';
   $('sung').innerHTML=sungList.length?sungList.slice(0,30).map((s,i)=>songRow(s,ex(i,'s')+`<button class="add" data-re="${i}">再點</button>`)).join(''):'<div class="empty">還沒有唱過的歌</div>';
 }
@@ -870,7 +870,7 @@ function cyc(page,d,pages){return pages?((page+d)%pages+pages)%pages:0}
 function songRowL(s,i){
   const tag=langTag(s.lang),f=isFav(s);
   return `<div class="srow"><div class="in"><div class="t"><div class="n">${esc(T(s.song_name||s.songname))}${tag?`<span class="lg">${tag}</span>`:''}${s._real?`<span class="lg rl">點過 ${s._real} 次</span>`:''}</div><div class="s">${esc(T(s.singer_name||s.singername))}</div></div>`+
-    `<button class="b-alb" data-a="alb" data-i="${i}"><span class="lo">歷年專輯</span><span class="sh">專輯</span></button><button class="b-fav${f?' on':''}" data-a="fav" data-i="${i}">${f?'♥':'收藏'}</button>`+
+    `<button class="b-alb" data-a="alb" data-i="${i}"><span class="lo">歷年專輯</span><span class="sh">專輯</span></button><button class="b-fav${f?' on':''}" data-a="fav" data-i="${i}">收藏</button>`+
     `<button data-a="top" data-i="${i}">優先</button><button class="b-add" data-a="add" data-i="${i}">點歌</button></div></div>`;
 }
 function lensHTML(cur){
@@ -1282,6 +1282,8 @@ async function findSinger(name){
 }
 /* 熱門歌手：預設用 singers.json（華語 100、台語 40、英語 10，按年代分組，固定 150 位），再加上這支手機的真實點播（每點一次 +2 分） */
 let singerData=null;
+/* 2026-12-20 熱門歌手改版：清掉舊的自訂排行一次，改用新的 150 位名單 */
+try{if(!localStorage.getItem('ktv.rankMig150')){localStorage.removeItem('ktv.rank');localStorage.removeItem('ktv.rankmap2');localStorage.setItem('ktv.rankMig150','1')}}catch(e){}
 async function rankedSingers(){
   const u=store.get('ktv.rank',null);
   if(!(u&&u.names&&u.names.length)){
@@ -1409,7 +1411,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261220233425';
+const BUILD='20261220234033';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
