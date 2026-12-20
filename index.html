@@ -139,12 +139,8 @@ h2{font-size:16px;margin:14px 0 4px;color:var(--acc2)}
 <!-- ================= 橫式介面 ================= -->
 <style>
 #port{display:none}
-html{font-size:clamp(9px,min(2.55vh,1.22vw),17px)}
-@supports (height:1dvh){html{font-size:clamp(9px,min(2.55dvh,1.22vw),17px)}}
-@media (orientation:portrait){
-  html{font-size:clamp(9px,min(2.6vw,1.22vh),16px)}
-  @supports (height:1dvh){html{font-size:clamp(9px,min(2.6vw,1.22dvh),16px)}}
-}
+html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
+@media (orientation:portrait){html{font-size:clamp(8px,min(2.6vw,1.25vh),16px)}}
 #land{display:grid;position:fixed;inset:0;--srowv:5.1rem;grid-template-rows:auto minmax(0,1fr) auto;background:var(--bg);color:var(--ink);
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   --row:3.25rem;--r:.9rem;--gap:.5rem;font-size:1.15rem;user-select:none;-webkit-user-select:none;overflow:hidden}
@@ -216,7 +212,7 @@ html{font-size:clamp(9px,min(2.55vh,1.22vw),17px)}
 .seg.y button.on{background:var(--acc2);border-color:var(--acc2)}
 .seg .sep{width:1px;height:1.6rem;background:var(--line);margin:0 .3rem}
 .seg small{color:var(--mute);font-size:.95rem;margin-left:.3rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.kb{flex:1;min-height:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:.4rem}
+.kb{flex:1;min-height:12.6rem;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:.4rem}
 .kb.en{grid-template-columns:repeat(9,minmax(0,1fr))}
 .kb button{background:var(--card);border:1px solid var(--line);border-radius:.8rem;font-size:1.55rem;padding:0;min-height:0}
 .kb button.fn{background:var(--line);font-size:1.1rem}
@@ -253,6 +249,9 @@ html{font-size:clamp(9px,min(2.55vh,1.22vw),17px)}
 .lb .c-mute{background:#4b4458;border-color:#4b4458}
 .lb button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 .15rem}
 .lt .tab{flex:none}.lt{min-width:0}
+.lq{display:none;gap:.4rem;min-width:0}
+.lq button{flex:1 1 0;min-width:0;height:2.8rem;padding:0 .3rem;background:#1d0f2a;border:1px solid var(--line);color:var(--ink);display:flex;align-items:center;justify-content:center;gap:.3rem;font-size:1.05rem!important}
+.lq svg{width:1.3rem!important;height:1.3rem!important;color:#c7b6ff}
 
 /* ---- 直式排版 ---- */
 @media (orientation:portrait){
@@ -267,7 +266,9 @@ html{font-size:clamp(9px,min(2.55vh,1.22vw),17px)}
   .kb{flex:none;grid-auto-rows:3.3rem}
   .kb.en{grid-auto-rows:3rem}
   .sgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .lb{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.4rem;padding:.4rem .7rem .55rem}
+  .lb{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.4rem;padding:.4rem .7rem .55rem}
+  .lb .grp.nvg{display:none!important}
+  .lq{display:flex;order:4;flex-basis:100%}
   .lb .grp,.lb .row{display:contents}
   .lb .grp>small,.lb .gap{display:none}
   .lb button{height:4.6rem}
@@ -287,6 +288,7 @@ html{font-size:clamp(9px,min(2.55vh,1.22vw),17px)}
     <button class="tab" data-lv="queue">已點<span class="badge" id="lBadge"></span></button>
     <button class="tab" data-lv="lists">歌單</button>
     <div class="lnow" id="lNow">尚未連線</div>
+    <div class="lq" id="lQuick"></div>
     <button class="cfg" id="lCfg" aria-label="設定"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
 
@@ -971,20 +973,21 @@ const RC={
 const SHORT={'2':'播放','6':'原／伴唱'};
 const rb=(n,cls='')=>`<button class="${cls}" data-r="${n}" aria-label="${RC[n][1]}">${RC[n][0]}<span>${SHORT[n]||RC[n][1]}</span></button>`;
 $('lBar').innerHTML=
-  `<div class="grp" style="--n:5"><small>&nbsp;</small><div class="row">${NAV.map(([k,i,l])=>`<button class="nv" data-n="${k}">${i}<span>${l}</span></button>`).join('')}</div></div>`+
+  `<div class="grp nvg" style="--n:5"><small>&nbsp;</small><div class="row">${NAV.map(([k,i,l])=>`<button class="nv" data-n="${k}">${i}<span>${l}</span></button>`).join('')}</div></div>`+
   '<span class="gap"></span>'+
   `<div class="grp" style="--n:2"><small>音量</small><div class="row">${rb('4')}${rb('3')}</div></div>`+
   `<div class="grp" style="--n:3"><small>升降調</small><div class="row">${rb('11')}${rb('12')}${rb('13')}</div></div>`+
   '<span class="gap"></span>'+
   `<div class="grp" style="--n:5"><small>&nbsp;</small><div class="row">${rb('10')}${rb('5','c-mute')}${rb('2','c-play')}${rb('6','c-vocal')}${rb('1','c-skip')}</div></div>`;
+function navGo(n){
+  if(n==='nav0'||n==='nav1'){setLv('home');loadCat(n==='nav0'?0:1)}
+  else openSearch('singer',n);
+}
+$('lQuick').innerHTML=NAV.map(([k,i,l])=>`<button data-n="${k}">${i}<span>${l}</span></button>`).join('');
+$('lQuick').onclick=e=>{const b=e.target.closest('button');if(b)navGo(b.dataset.n)};
 $('lBar').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.n){
-    const n=b.dataset.n;
-    if(n==='nav0'||n==='nav1'){setLv('home');loadCat(n==='nav0'?0:1)}
-    else openSearch('singer',n);
-    return;
-  }
+  if(b.dataset.n){navGo(b.dataset.n);return}
   const n=b.dataset.r,[icon,label]=RC[n];
   ctoast(icon,label);
   if(needDev())return;
@@ -1002,9 +1005,18 @@ function landNow(list){
   $('lNow').innerHTML=list[0]?`正在播放：<b>${nm(list[0])}</b>${list[1]?`<i>下一首：${nm(list[1])}</i>`:''}`:'已點清單是空的';
 }
 
+/* 依實際可視範圍算字級：橫式以高度為主，直式以寬度為主 */
+function sizeRoot(){
+  const vv=window.visualViewport,W=vv?vv.width:innerWidth,H=vv?vv.height:innerHeight;
+  let r=W>H?Math.min(H/39,W/80):Math.min(W/38,H/80);
+  r=Math.max(8,Math.min(17,r));
+  document.documentElement.style.fontSize=r.toFixed(2)+'px';
+}
+sizeRoot();
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>{sizeRoot();relayout()});
 /* 轉向或視窗大小改變時重排 */
 let rT;
-function relayout(){clearTimeout(rT);rT=setTimeout(()=>{if(lv==='home')renderHome();else if(lv==='search'||lv==='singer')renderSearchRight()},120)}
+function relayout(){sizeRoot();clearTimeout(rT);rT=setTimeout(()=>{if(lv==='home')renderHome();else if(lv==='search'||lv==='singer')renderSearchRight()},120)}
 addEventListener('resize',relayout);
 matchMedia('(orientation:landscape)').addEventListener('change',relayout);
 function landInit(){loadCat(hCat);renderSearchLeft()}
