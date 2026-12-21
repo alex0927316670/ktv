@@ -7,6 +7,12 @@
 <meta name="theme-color" content="#16081f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="KTV點歌">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
 <title>家庭 KTV 點歌</title>
 <style>
 :root{--bg:#16081f;--card:#241133;--line:#3a2150;--ink:#f6eefc;--mute:#b9a6c9;--acc:#ff3d8b;--acc2:#ffd23f;--ok:#3ddc97}
@@ -563,6 +569,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
       <button class="mi" data-go="songs"><span>歌曲排行</span><em id="srState"></em></button>
       <button class="mi" data-go="singers"><span>歌手排行</span><em id="rkState"></em></button>
       <button class="mi" data-go="plays"><span>點播記錄</span><em id="pxState"></em></button>
+      <button class="mi" data-go="app"><span>安裝成 APP</span><em id="appState"></em></button>
     </div>
     <div class="pg" data-pg="dev" hidden>
       <div id="devOn" hidden>
@@ -602,6 +609,10 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
       <p class="hint">用這支手機點過的歌。排行榜裡的歌每被點 1 次，就往前 1 名。<span id="pxInfo"></span></p>
       <div class="elist" id="pxList"></div>
       <div class="row"><button id="pxClear">清除全部記錄</button></div>
+    </div>
+    <div class="pg" data-pg="app" hidden>
+      <p class="hint" id="appInfo"></p>
+      <div class="row"><button id="appInstall" class="ok" hidden>安裝到主畫面</button></div>
     </div>
     <button class="close" id="cfgCancel">儲存關閉</button>
   </div>
@@ -647,6 +658,27 @@ if(location.hash.startsWith('#cfg=')){
   if(d){dev=d;store.set('ktv.dev',d);setTimeout(()=>{try{toast('已連上點歌機，可以開始點歌了')}catch(e){}},800)}
   history.replaceState(null,'',location.pathname+location.search);
 }
+/* 網址帶著點歌機設定（?d=…），iPhone「加入主畫面」時會記住這個網址，APP 打開就自動連上 */
+{const k=new URLSearchParams(location.search).get('d');if(k&&!dev){const d=parseUrl(k);if(d){dev=d;store.set('ktv.dev',d)}}}
+function syncUrl(){try{const u=location.pathname+(dev?'?d='+encodeURIComponent(`mac=${dev.mac}&id=${dev.id}&model=${dev.model||''}`):'');if(u!==location.pathname+location.search)history.replaceState(null,'',u+location.hash)}catch(e){}}
+syncUrl();
+/* ---- 安裝成 APP（PWA） ---- */
+const isApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let instEv=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;if(cfgPg==='app')fillApp()});
+addEventListener('appinstalled',()=>{instEv=null;toast('已安裝，可以從主畫面打開');if(cfgPg==='app')fillApp()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+function fillApp(){
+  const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),inf=$('appInfo'),b=$('appInstall');
+  b.hidden=true;
+  if(isApp()){inf.innerHTML='現在已經是 APP 模式，沒有瀏覽器工具列。';return}
+  if(ios){inf.innerHTML=/CriOS|FxiOS|Line\/|FBAN|Instagram/.test(navigator.userAgent)
+    ?'請先用 <b>Safari</b> 打開這個網址，再照下面做：<br>1. 按下方中間的「分享」<br>2. 選「加入主畫面」<br>3. 按「加入」'
+    :'1. 按 Safari 下方中間的「分享」（方框加向上箭頭）<br>2. 往下找「加入主畫面」<br>3. 按右上角「加入」<br>之後從主畫面的「KTV點歌」打開，就不會有瀏覽器工具列，點歌機連線也會一起帶過去。';return}
+  if(instEv){inf.innerHTML='按下面的按鈕，就會把點歌裝到主畫面，打開時沒有瀏覽器工具列。';b.hidden=false;return}
+  inf.innerHTML='請按 Chrome 右上角「⋮」，選「加到主畫面」或「安裝應用程式」。';
+}
+$('appInstall').onclick=async()=>{if(!instEv)return;instEv.prompt();try{await instEv.userChoice}catch(e){}instEv=null;fillApp()};
 
 const base=()=>({mac:dev.mac,model:dev.model,vername:dev.vername||'jlink',set_lang:1});
 /* 讀取快取：同一個查詢 30 分鐘內直接用記憶體；歌手、歌單等存進手機 12 小時，下次打開也不用重抓 */
@@ -691,18 +723,18 @@ function devStateText(){const e=$('devState');if(!e)return;if(dev){e.textContent
 $('devCopy').onclick=async()=>{if(!dev)return;const t=inviteUrl();
   try{await navigator.clipboard.writeText(t);toast('已複製連結')}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('已複製連結')}catch(_){toast('複製失敗')}ta.remove()}};
 $('devShare').onclick=async()=>{if(!dev)return;const url=inviteUrl();if(navigator.share){try{await navigator.share({title:'KTV 點歌',text:'點這個連結就能用手機點歌：',url})}catch(e){}}else $('devCopy').click()};
-const PGT={menu:'設定',dev:'點歌機連線',local:'已下載歌單',songs:'歌曲排行',singers:'歌手排行',plays:'點播記錄'};
+const PGT={app:'安裝成 APP',menu:'設定',dev:'點歌機連線',local:'已下載歌單',songs:'歌曲排行',singers:'歌手排行',plays:'點播記錄'};
 let cfgPg='menu',cfgDirty=false;
 function cfgGo(p){cfgPg=p;document.querySelectorAll('#cfg .pg').forEach(x=>x.hidden=x.dataset.pg!==p);$('cfgTitle').textContent=PGT[p];$('cfgBack').hidden=p==='menu';
-  if(p==='dev')devStateText();if(p==='local')fillLocBox();if(p==='songs')openSongEd();if(p==='singers')openSingerEd();if(p==='plays')fillPlays();if(p==='menu')fillMenu()}
-function fillMenu(){devStateText();fillLocBox();if(typeof fillMenuRanks==='function')fillMenuRanks()}
+  if(p==='dev')devStateText();if(p==='local')fillLocBox();if(p==='songs')openSongEd();if(p==='singers')openSingerEd();if(p==='plays')fillPlays();if(p==='app')fillApp();if(p==='menu')fillMenu()}
+function fillMenu(){$('appState').textContent=isApp()?'已是 APP':'';devStateText();fillLocBox();if(typeof fillMenuRanks==='function')fillMenuRanks()}
 function openCfg(page){if(typeof page!=='string')page=null;cfgShown=true;$('cfgUrl').value='';$('cfg').classList.remove('hide');cfgGo(page||(dev?'menu':'dev'))}
 $('btnCfg').onclick=openCfg;
 $('cfgCancel').onclick=closeCfg;$('cfgBack').onclick=()=>cfgGo('menu');document.querySelector('#cfg [data-pg=menu]').onclick=e=>{const b=e.target.closest('[data-go]');if(b)cfgGo(b.dataset.go)};$('cfg').addEventListener('click',e=>{if(e.target.id==='cfg')closeCfg()});
 $('cfgSave').onclick=()=>{
   const d=parseUrl($('cfgUrl').value);
   if(!d){toast('找不到 MAC 和房號，請重新輸入');return}
-  dev=d;store.set('ktv.dev',d);devStateText();$('cfgUrl').value='';toast('已連接點歌機');init();
+  dev=d;store.set('ktv.dev',d);syncUrl();devStateText();$('cfgUrl').value='';toast('已連接點歌機');init();
 };
 
 /* ---------- 分頁 ---------- */
@@ -1735,7 +1767,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261222072450';
+const BUILD='20261222073112';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
