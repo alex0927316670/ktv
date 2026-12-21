@@ -1730,7 +1730,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261221210535';
+const BUILD='20261221211620';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
@@ -1794,7 +1794,7 @@ async function openSgLp(g,home){
   $('lpmT').textContent=T(g.singer_name);
   $('lpmS').textContent=rk?`目前是熱門歌手第 ${rk} 名`:'不在熱門歌手';
   $('lpmAdd').textContent='加入熱門歌手';$('lpmDel').textContent='移出熱門歌手';
-  $('lpmAdd').hidden=home;$('lpmRk').hidden=!home;
+  $('lpmAdd').hidden=home||!!rk;$('lpmRk').hidden=!rk;
   $('lpmAdd').disabled=!!rk;$('lpmDel').disabled=!rk;$('lpmRk').disabled=!rk;
   $('lpMenu').hidden=false;
 }
