@@ -441,7 +441,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
     <!-- 直式首頁：上半排行榜、下半歌手 -->
     <div class="lpage" id="lpPHome">
       <div class="ph">
-        <div class="phh"><b>排行榜</b><button class="phq" data-q="song">搜尋歌名...</button><span class="phc lgsw" id="phLang"><button data-lg="zh">國語</button><button data-lg="tw">台語</button></span><button data-go="rank">更多 ›</button></div>
+        <div class="phh"><b>排行榜</b><span class="phc lgsw" id="phLang"><button data-lg="zh">國語</button><button data-lg="tw">台語</button></span><button class="phq" data-q="song">搜尋歌名...</button><button data-go="rank">更多 ›</button></div>
         <div class="grid1 scroll" id="phRank"></div>
       </div>
       <div class="ph">
@@ -515,13 +515,13 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .er .tx b .tg{display:inline-block;vertical-align:2px;font-weight:400;font-size:11px;padding:0 5px;border-radius:5px;background:#3b1530;color:var(--acc);margin-left:4px;font-style:normal}
 </style>
 <div class="toast" id="toast" style="opacity:0"></div>
-<div id="lpMenu" class="lpm" hidden><div class="lpm-b"><div class="lpm-t" id="lpmT"></div><div class="lpm-s" id="lpmS"></div><button id="lpmAdd">加進排行</button><button id="lpmDel">剔除排行</button><button id="lpmRk">編輯排名</button><button id="lpmX" class="x">取消</button></div></div>
+<div id="lpMenu" class="lpm" hidden><div class="lpm-b"><div class="lpm-t" id="lpmT"></div><div class="lpm-s" id="lpmS"></div><button id="lpmAdd">加進排行</button><button id="lpmDel">移出排行</button><button id="lpmRk">編輯排名</button><button id="lpmX" class="x">取消</button></div></div>
 <style>
 .srow .t,.song .t{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .lpm{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
 .lpm[hidden]{display:none}
 .lpm-b{width:min(560px,100%);background:#241a2e;color:#fff;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
-.lpm-t{font-size:20px;font-weight:700}.lpm-s{font-size:15px;color:#cbbfd8;margin-top:-6px}
+.lpm-t{font-size:20px;font-weight:700}.lpm-t i{font-style:normal;font-size:14px;font-weight:400;color:#ffd166;margin-left:14px;padding:2px 8px;border:1px solid #ffd16680;border-radius:99px;vertical-align:3px}.lpm-s{font-size:15px;color:#cbbfd8;margin-top:-6px}
 .lpm-b button{height:56px;border-radius:14px;border:0;font:inherit;font-size:19px;font-weight:700;background:#ff3d8b;color:#fff;cursor:pointer}
 .lpm-b button#lpmRk{background:#1f8a5b}.lpm-b button[hidden]{display:none}
 .lpm-b button#lpmDel{background:#3a2a4a;color:#ffb3cf;border:2px solid #ff3d8b}
@@ -1009,7 +1009,7 @@ function cyc(page,d,pages){return pages?((page+d)%pages+pages)%pages:0}
 
 function songRowL(s,i){
   const tag=langTag(s.lang),f=isFav(s);
-  return `<div class="srow" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="in"><div class="t"><div class="n">${esc(T(s.song_name||s.songname))}${tag?`<span class="lg">${tag}</span>`:''}${s._real?`<span class="lg rl">點過 ${s._real} 次</span>`:''}</div><div class="s">${esc(T(s.singer_name||s.singername))}${isLocal(s)?'<span class="dl1">已下載</span>':''}</div></div>`+
+  return `<div class="srow" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="in"><div class="t"><div class="n">${esc(T(s.song_name||s.songname))}${tag?`<span class="lg">${tag}</span>`:''}</div><div class="s">${esc(T(s.singer_name||s.singername))}${isLocal(s)?'<span class="dl1">已下載</span>':''}</div></div>`+
     `<button class="b-alb" data-a="alb" data-i="${i}"><span class="lo">歷年專輯</span><span class="sh">專輯</span></button><button class="b-fav${f?' on':''}" data-a="fav" data-i="${i}">收藏</button>`+
     `<button data-a="top" data-i="${i}">優先</button><button class="b-add" data-a="add" data-i="${i}">點歌</button></div></div>`;
 }
@@ -1369,7 +1369,7 @@ const hotKey=s=>T(s.song_name||'').replace(/\(.*?\)|（.*?）/g,'').replace(/\s/
 function clearHot(){CATS.forEach((c,i)=>{if(c[1]==='HOT'||c[1]==='DUET')delete catCache[i]})}
 const isDuet=s=>/[,，、&＆+＋\/]|合唱|對唱|feat/i.test(String(s.singer_name||'')+String(s.song_name||'').replace(/^[^(（]*/,''));
 /* 基本順序（不含點播加權）：本週榜 → 你加的 → 種子歌單；有自訂順序就照自訂，新出現的歌插回預設位置 */
-function buildBase(lg){
+function buildBase(lg,ordX){
   const want=lg==='tw'?'3':'1';
   const top=lg==='tw'&&((seedData||{}).tw_top||[]).length?seedData.tw_top.slice(0,30):((chartData||{}).songs||[]).filter(s=>/^錢櫃\+好樂迪/.test(s.src||'')&&String(s.lang)===want).slice(0,30);
   const seed=(lg==='tw'?((seedData||{}).tw_nat||[]):[]).concat((seedData||{})[lg]||[]);
@@ -1377,16 +1377,16 @@ function buildBase(lg){
   const ids=new Set(),keys=new Set(),def=[];
   const push=(s,f)=>{const k=hotKey(s);if(ids.has(s.song_no)||keys.has(k))return;ids.add(s.song_no);keys.add(k);def.push({...s,[f]:1})};
   top.forEach(s=>push(s,'_top'));add.forEach(s=>push(s,'_add'));seed.forEach(s=>push(s,'_seed'));
-  const ord=(store.get('ktv.rkOrder',{})||{})[lg];
+  const ord=ordX||(store.get('ktv.rkOrder',{})||{})[lg];
   if(!ord||!ord.length)return def;
   const m=new Map(def.map(s=>[s.song_no,s])),inn=new Set(ord.filter(n=>m.has(n)));
   const out=ord.filter(n=>m.has(n)).map(n=>m.get(n));
   def.forEach((s,i)=>{if(!inn.has(s.song_no))out.splice(Math.min(i,out.length),0,s)});
   return out;
 }
-function buildHot(lg){
+function buildHot(lg,ordX){
   const del=store.get('ktv.rkDel',{}),plays=store.get('ktv.plays',{});
-  const out=buildBase(lg).filter(s=>!del[s.song_no]);
+  const out=buildBase(lg,ordX).filter(s=>!del[s.song_no]);
   out.forEach((s,i)=>{const n=(plays[s.song_no]||{}).n||0;if(n)s._real=n;s._k=i-n});
   out.sort((a,b)=>a._k-b._k);
   return out;
@@ -1650,7 +1650,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261221113854';
+const BUILD='20261221114949';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
@@ -1697,10 +1697,12 @@ async function openLp(s){
   const lg=lgOf(s),ci=CATS.findIndex(c=>c[1]==='HOT'&&c[2]===lg);
   try{await catData(ci)}catch(e){}
   const rk=hotRank(s),del=!!store.get('ktv.rkDel',{})[s.song_no],nm=lg==='tw'?'台語':'國語';
-  $('lpmT').textContent=T(s.song_name);
-  $('lpmS').textContent=T(s.singer_name)+'．'+(rk?`目前在${nm}排行第 ${rk} 名`:del?`已從${nm}排行剔除`:`不在${nm}排行榜`);
-  lpSg=null;$('lpmAdd').textContent='加進排行';$('lpmDel').textContent='剔除排行';$('lpmAdd').hidden=false;$('lpmRk').hidden=true;
-  $('lpmAdd').disabled=!!rk;$('lpmDel').disabled=!rk;
+  const pn=((store.get('ktv.plays',{})[s.song_no])||{}).n||0;
+  $('lpmT').innerHTML=esc(T(s.song_name))+(pn?`<i>點過 ${pn} 次</i>`:'');
+  $('lpmS').textContent=T(s.singer_name)+'．'+(rk?`目前在${nm}排行第 ${rk} 名`:del?`已移出${nm}排行`:`不在${nm}排行榜`);
+  lpSg=null;s._rk=rk;s._lg=lg;$('lpmAdd').textContent='加進排行';$('lpmDel').textContent='移出排行';$('lpmRk').textContent='編輯排名';
+  $('lpmAdd').hidden=!!rk;$('lpmRk').hidden=!rk;
+  $('lpmAdd').disabled=!!rk;$('lpmDel').disabled=!rk;$('lpmRk').disabled=!rk;
   $('lpMenu').hidden=false;
 }
 /* ---- 長按歌手名：加入／移出熱門歌手；首頁：移出熱門歌手、編輯排名 ---- */
@@ -1742,9 +1744,20 @@ window.__openLp=openLp;
 function closeLp(){$('lpMenu').hidden=true;lpSong=null;lpSg=null}
 $('lpMenu').onclick=e=>{if(e.target.id==='lpMenu')closeLp()};
 $('lpmX').onclick=closeLp;
-$('lpmRk').onclick=()=>{if(lpSg)sgRank()};
+$('lpmRk').onclick=()=>{if(lpSg)sgRank();else if(lpSong)songRank()};
+/* 歌曲排名：找出基本順序裡的位置，讓加上點播次數之後剛好排在指定名次 */
+function songRank(){
+  const s=lpSong,lg=s._lg,cur=buildHot(lg);
+  const v=prompt(`${T(s.song_name)} 要排第幾名？（1–${cur.length}）`,s._rk||1);if(v===null)return;
+  let k=parseInt(v,10);if(!(k>=1)){toast('請輸入數字');return}k=Math.min(k,cur.length);
+  const base=buildBase(lg).map(x=>x.song_no).filter(n=>n!==s.song_no);
+  const pos=p=>{const o=base.slice();o.splice(p,0,s.song_no);return [o,buildHot(lg,o).findIndex(x=>x.song_no===s.song_no)]};
+  let lo=0,hi=base.length;while(lo<hi){const m=(lo+hi)>>1;if(pos(m)[1]<k-1)lo=m+1;else hi=m}
+  const [o,at]=pos(lo),R=store.get('ktv.rkOrder',{});R[lg]=o;store.set('ktv.rkOrder',R);
+  clearHot();closeLp();toast(`已移到第 ${at+1} 名`);refreshHot();
+}
 $('lpmAdd').onclick=()=>{if(lpSg)return sgAdd();const s=lpSong;if(!s)return;const a=store.get('ktv.rkAdd',{}),d=store.get('ktv.rkDel',{});delete d[s.song_no];a[s.song_no]={song_no:s.song_no,song_name:s.song_name,singer_name:s.singer_name,lang:s.lang||'1',t:Date.now()};store.set('ktv.rkAdd',a);store.set('ktv.rkDel',d);clearHot();closeLp();toast('已加進排行，排在本週排行之後');refreshHot()};
-$('lpmDel').onclick=()=>{if(lpSg)return sgDel();const s=lpSong;if(!s)return;const a=store.get('ktv.rkAdd',{}),d=store.get('ktv.rkDel',{});delete a[s.song_no];d[s.song_no]=Date.now();store.set('ktv.rkAdd',a);store.set('ktv.rkDel',d);clearHot();closeLp();toast('已剔除排行');refreshHot()};
+$('lpmDel').onclick=()=>{if(lpSg)return sgDel();const s=lpSong;if(!s)return;const a=store.get('ktv.rkAdd',{}),d=store.get('ktv.rkDel',{});delete a[s.song_no];d[s.song_no]=Date.now();store.set('ktv.rkAdd',a);store.set('ktv.rkDel',d);clearHot();closeLp();toast('已移出排行');refreshHot()};
 function landInit(){loadCat(hCat);renderSearchLeft();setLv(lv)}
 
 /* ---------- 啟動 ---------- */
