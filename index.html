@@ -228,6 +228,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .filt button.on{background:#2c1d63;border-color:#7d6cff;color:#d9d3ff;font-weight:700}
 .sttl{display:flex;align-items:center;gap:.5rem;color:var(--acc2);font-weight:700;flex:none;min-height:2.2rem}
 .sttl button{background:var(--card);border:1px solid var(--line);height:2.2rem;padding:0 .9rem;color:var(--ink);font-weight:400}
+.fit>.srow{height:auto}.grid2.fit{grid-auto-flow:row}
 .scroll{overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;align-content:start}
 .sgrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:4.6rem;gap:.5rem;align-content:start}
 .sgrid button{border-radius:1rem;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;gap:.6rem;padding:0 .6rem;text-align:left;min-width:0}
@@ -1016,6 +1017,17 @@ function pagerHTML(total,page,pages,capped,unit='首'){
     `<button data-p="-1">${IC.prev}上一頁</button><button data-p="1">下一頁${IC.next}</button>`;
 }
 function cyc(page,d,pages){return pages?((page+d)%pages+pages)%pages:0}
+/* ---- 橫向清單：用瀏覽器原生捲動（跟一般網頁一樣），一個畫面剛好放整數列；頁數只是顯示目前捲到第幾個畫面 ---- */
+function fitScroll(box,rowVar,key){
+  box.classList.add('scroll','fit');
+  const rows=rowsFit(box,rowVar);box.style.gridTemplateRows='';box.style.gridAutoRows=(box.clientHeight/rows)+'px';
+  if(box.dataset.k!==key){box.dataset.k=key;box.scrollTop=0}
+  return rows;
+}
+function unfit(box){box.classList.remove('fit');box.style.gridAutoRows='';box.dataset.k=''}
+const scrPage=box=>Math.round(box.scrollTop/Math.max(1,box.clientHeight));
+function scrStep(box,d){const max=box.scrollHeight-box.clientHeight;let t=box.scrollTop+d*box.clientHeight;
+  if(d>0&&box.scrollTop>=max-2)t=0;else if(d<0&&box.scrollTop<=2)t=max;box.scrollTo({top:t,behavior:'smooth'})}
 
 function songRowL(s,i){
   const tag=langTag(s.lang),f=isFav(s);
@@ -1058,25 +1070,25 @@ function renderHome(){
   const box=$('hList');
   const all=(catCache[hCat]||[]).filter(lenPass(hLen));
   if(swipe()){
-    box.classList.add('scroll');box.style.gridTemplateRows='';
+    unfit(box);box.classList.add('scroll');box.style.gridTemplateRows='';
     hView=all.slice(0,hShow);
     box.innerHTML=hView.length?hView.map(songRowL).join(''):`<div class="lempty">${dev?'沒有歌曲':'請先按右上角設定，連接點歌機'}</div>`;
     $('hPager').innerHTML=`<span class="cnt">共 <b>${all.length}</b> 首</span>`;
     $('hLens').innerHTML=lensHTML(hLen);
     return;
   }
-  box.classList.remove('scroll');
-  const rows=rowsFit(box),size=rows*hCols(),pages=Math.max(1,Math.ceil(all.length/size));
-  hPage=Math.min(hPage,pages-1);
-  hView=all.slice(hPage*size,hPage*size+size);
-  box.style.gridTemplateRows=`repeat(${rows},minmax(0,1fr))`;
+  const rows=fitScroll(box,'--row',hCat+'|'+hLen),size=rows*hCols(),pages=Math.max(1,Math.ceil(all.length/size));
+  hView=all;const st=box.scrollTop;
   box.innerHTML=hView.length?hView.map(songRowL).join(''):`<div class="lempty">${dev?'沒有歌曲':'請先按右上角設定，連接點歌機'}</div>`;
+  box.scrollTop=st;hPage=Math.min(scrPage(box),pages-1);
   $('hPager').innerHTML=pagerHTML(all.length,hPage,pages,false);
   $('hLens').innerHTML=lensHTML(hLen);
 }
-$('hPager').onclick=e=>{const b=e.target.closest('button');if(!b)return;const all=(catCache[hCat]||[]).filter(lenPass(hLen));const size=rowsFit($('hList'))*hCols();hPage=cyc(hPage,+b.dataset.p,Math.ceil(all.length/size));renderHome()};
+$('hPager').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.p)scrStep($('hList'),+b.dataset.p)};
 $('hLens').onclick=e=>{const b=e.target.closest('button');if(!b)return;hLen=+b.dataset.l;hPage=0;hShow=60;$('hList').scrollTop=0;renderHome()};
-$('hList').addEventListener('scroll',e=>{const b=e.target;if(swipe()&&b.scrollTop+b.clientHeight>b.scrollHeight-400&&hShow<(catCache[hCat]||[]).length){hShow+=60;renderHome()}},{passive:true});
+$('hList').addEventListener('scroll',e=>{const b=e.target;
+  if(!swipe()){const c=$('hPager').querySelector('.cnt');if(c){const all=(catCache[hCat]||[]).filter(lenPass(hLen)),pages=Math.max(1,Math.ceil(all.length/(rowsFit(b)*hCols())));hPage=Math.min(scrPage(b),pages-1);c.innerHTML=`共 <b>${all.length}</b> 首　${all.length?hPage+1:0}/${pages}`}return}
+  if(swipe()&&b.scrollTop+b.clientHeight>b.scrollHeight-400&&hShow<(catCache[hCat]||[]).length){hShow+=60;renderHome()}},{passive:true});
 $('hList').onclick=e=>{const b=e.target.closest('button');if(b)songAction(b.dataset.a,hView[+b.dataset.i],renderHome)};
 $('lGoSearch').onclick=()=>{openSearch('song');if(!isLand())setTimeout(()=>$('sQ').focus(),50)};
 
@@ -1306,7 +1318,7 @@ function renderSearchRight(){
   if(blankNow()){box.innerHTML='';$('sPager').innerHTML='';$('sLens').classList.add('hide');return}
   if(sLoading){box.innerHTML=`<div class="lempty">${esc(sLoading)}</div>`;$('sPager').innerHTML='';return}
   if(sMode==='singers'){
-    box.className='sgrid'+(swipe()?' scroll':'');
+    box.classList.remove('grid1','nalb');box.classList.add('sgrid');box.classList.toggle('scroll',swipe()||box.classList.contains('fit'));
     let split=-1;
     if(swipe()){
       const hotAll=(phSingers||[]).filter(x=>x._rk),filtered=!!($('sQ').value.trim()||(sCat&&sCat!=='all'));
@@ -1317,22 +1329,26 @@ function renderSearchRight(){
       const rest=sItems.filter(x=>!hn.has(x.singer_name)).sort((a,b)=>(isZh(b)-isZh(a))||strokeC.compare(first(a),first(b)));
       sView=[...hot,...rest];split=hot.length;
     }
-    const rows=rowsFit(box,'--srowv'),size=swipe()?Infinity:rows*sCols(),pages=swipe()?1:Math.max(1,Math.ceil(sItems.length/size));
-    if(!swipe()){sPage=Math.min(sPage,pages-1);sView=sItems.slice(sPage*size,sPage*size+size)}else sPage=0;
+    let rows=1;if(!swipe()){box.classList.remove('grid1');rows=fitScroll(box,'--srowv','sg|'+sItems.length+'|'+(sItems[0]||{}).singer_name)}else unfit(box);
+    const size=swipe()?Infinity:rows*sCols(),pages=swipe()?1:Math.max(1,Math.ceil(sItems.length/size));
+    if(!swipe())sView=sItems;else sPage=0;const st=box.scrollTop;
     const show=swipe()?sView.slice(0,sShowS):sView;
     const head=i=>swipe()?(i===0&&split>0?'<div class="sh2">熱門歌手</div>':'')+(i===split&&i<sView.length?'<div class="sh2">所有歌手</div>':''):'';
     box.innerHTML=show.length?show.map((s,i)=>head(i)+`<button data-s="${i}" data-sgn="${esc(s.singer_name)}" data-img="${esc(s.singer_img||s.album_img||'')}">${!swipe()&&s._rk?`<i class="rkb${s._rk<=3?' t3':''}">${s._rk}</i>`:''}${s.singer_img||s.album_img?`<img loading="lazy" alt="" src="${esc(s.singer_img||s.album_img)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'av',textContent:'♪'}))">`:'<span class="av">♪</span>'}<span>${esc(T(s.singer_name))}</span></button>`).join(''):'<div class="lempty">找不到歌手</div>';
+    if(!swipe()){box.scrollTop=st;sPage=Math.min(scrPage(box),pages-1)}
+    $('sPager').classList.remove('sgp');$('sPager').dataset.sg='';
     $('sPager').innerHTML=swipe()?`<span class="cnt">共 <b>${sView.length}</b> 位</span>`:pagerHTML(sItems.length,sPage,pages,false,'位');
     return;
   }
-  box.className='grid1'+(swipe()?' scroll':'');
+  box.classList.remove('sgrid');box.classList.add('grid1');box.classList.toggle('scroll',swipe());
   let list=sItems.filter(lenPass(sLen));
   if(sMode==='singerSongs'&&!swipe()&&sSgQ.trim())list=list.filter(sgMatch(sSgQ));
   if(detail()){const q=$('sQ').value.trim().toLowerCase();if(q){const qt=T(q);list=list.filter(s=>{const a=(s.song_name||'').toLowerCase(),b=T(s.song_name||'').toLowerCase();return a.includes(q)||b.includes(qt)||b.includes(q)})}}
-  const rows=rowsFit(box),pages=swipe()?1:Math.max(1,Math.ceil(list.length/rows));lastLen=list.length;
-  sPage=swipe()?0:Math.min(sPage,pages-1);sView=swipe()?list.slice(0,sShow):list.slice(sPage*rows,sPage*rows+rows);
-  box.style.gridTemplateRows=swipe()?'':`repeat(${rows},minmax(0,1fr))`;
+  let rows=1;if(swipe())unfit(box);else rows=fitScroll(box,'--row',[sMode,sTitle,sLen,sSgQ,list.length,(list[0]||{}).song_no].join('|'));
+  const pages=swipe()?1:Math.max(1,Math.ceil(list.length/rows));lastLen=list.length;
+  sView=swipe()?list.slice(0,sShow):list;const st=box.scrollTop;if(swipe())box.style.gridTemplateRows='';
   box.innerHTML=sView.length?sView.map(songRowL).join(''):'<div class="lempty">找不到歌曲</div>';
+  if(!swipe()){box.scrollTop=st;sPage=Math.min(scrPage(box),pages-1)}
   const sgL=sMode==='singerSongs'&&!swipe()&&!detail(),pg=$('sPager');
   pg.classList.toggle('sgp',sgL);box.classList.toggle('nalb',sgL);
   if(sgL){
@@ -1346,9 +1362,10 @@ function renderSearchRight(){
 }
 $('sPager').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='sBack'){$('sTtl').onclick({target:b});return}
-  const box=$('sList');let size,len;
-  if(sMode==='singers'){size=rowsFit(box,'--srowv')*sCols();len=sItems.length}else{size=rowsFit(box);len=lastLen}
-  sPage=cyc(sPage,+b.dataset.p,Math.ceil(len/size));renderSearchRight()};
+  if(b.dataset.p)scrStep($('sList'),+b.dataset.p)};
+$('sList').addEventListener('scroll',e=>{const b=e.target;if(swipe()||!b.classList.contains('fit'))return;const c=$('sPager').querySelector('.cnt');if(!c)return;
+  const sg=sMode==='singers',len=sg?sItems.length:lastLen,pages=Math.max(1,Math.ceil(len/(rowsFit(b,sg?'--srowv':'--row')*(sg?sCols():1))));sPage=Math.min(scrPage(b),pages-1);
+  c.innerHTML=`共 <b>${len}${!sg&&sCapped?'+':''}</b> ${sg?'位':'首'}　${len?sPage+1:0}/${pages}`},{passive:true});
 $('sLens').onclick=e=>{const b=e.target.closest('button');if(!b)return;sLen=+b.dataset.l;sPage=0;renderSearchRight()};
 $('sTtl').onclick=e=>{if(e.target.closest('#sBack')){sMode=sKind==='song'?'songs':'singers';sPage=0;$('sQ').value=sPrevQ;renderSearchLeft();runSearch()}};
 $('sList').onclick=e=>{
@@ -1705,7 +1722,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261221150229';
+const BUILD='20261221203658';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
@@ -1724,52 +1741,6 @@ function relayout(){sizeRoot();clearTimeout(rT);rT=setTimeout(()=>{
 renderTabs();
 addEventListener('resize',relayout);
 matchMedia('(orientation:landscape)').addEventListener('change',relayout);
-/* ---- 橫向翻頁：在歌曲／歌手清單上左右或上下滑動，切上一頁、下一頁 ---- */
-{let sx=0,sy=0,st=0,on=false,ax='',busy=false,cur=null,hist=[];
- /* 拖動時把上一頁、下一頁接在前後，整串跟著手指走；放開依距離或速度決定翻頁，帶慣性滑到定位 */
- const pageVar={hList:['hPage',()=>renderHome()],sList:['sPage',()=>renderSearchRight()]};
- const getP=l=>l==='hList'?hPage:sPage,setP=(l,v)=>{if(l==='hList')hPage=v;else sPage=v};
- const tf=(els,v,ms,ease)=>els.forEach(el=>{el.style.transition=ms?`transform ${ms}ms ${ease||'cubic-bezier(.17,.84,.44,1)'}`:'none';el.style.transform=v});
- function snap(l,d,pgr){ /* 用分頁器算出相鄰頁，借渲染取得該頁內容 */
-   const el=$(l),p0=getP(l),b=$(pgr).querySelector(`button[data-p="${d}"]`);if(!b)return null;
-   const keepPg=$(pgr).innerHTML,keepIn=$('sSgQ')&&document.activeElement===$('sSgQ');
-   lpEat=false;b.click();const html=el.innerHTML,p1=getP(l);setP(l,p0);pageVar[l][1]();
-   if(keepIn)$('sSgQ').focus();
-   if(p1===p0)return null;
-   return ghost(el,html);
- }
- function ghost(el,html){const c=el.cloneNode(false);c.removeAttribute('id');c.innerHTML=html;c.classList.add('ghost');
-   Object.assign(c.style,{position:'absolute',left:0,top:0,width:el.clientWidth+'px',height:el.clientHeight+'px',margin:0,gridTemplateRows:el.style.gridTemplateRows});return c}
- function cleanup(){if(!cur)return;cur.clip.remove();cur.real.style.visibility='';cur=null}
- [['hList','hPager'],['sList','sPager']].forEach(([l,pgr])=>{
-  const el=$(l);
-  el.addEventListener('touchstart',e=>{if(swipe()||busy||e.touches.length!==1){on=false;return}on=true;ax='';sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=performance.now();hist=[]},{passive:true});
-  el.addEventListener('touchmove',e=>{if(!on||swipe())return;const t=e.touches[0],dx=t.clientX-sx,dy=t.clientY-sy;
-    if(!ax){if(Math.max(Math.abs(dx),Math.abs(dy))<8)return;ax=Math.abs(dx)>Math.abs(dy)?'x':'y';lpCancel();
-      const S=ax==='x'?el.clientWidth:el.clientHeight,nx=snap(l,1,pgr),pv=snap(l,-1,pgr),me=ghost(el,el.innerHTML);
-      const r=el.getBoundingClientRect(),clip=document.createElement('div');
-      Object.assign(clip.style,{position:'fixed',left:r.left+el.clientLeft+'px',top:r.top+el.clientTop+'px',width:el.clientWidth+'px',height:el.clientHeight+'px',overflow:'hidden',zIndex:5,pointerEvents:'none'});
-      [pv,me,nx].forEach(g=>g&&clip.appendChild(g));el.after(clip);el.style.visibility='hidden';
-      cur={el:me,real:el,clip,ghosts:[pv,nx],S,A:ax.toUpperCase()};
-      if(pv)tf([pv],`translate${cur.A}(${-S}px)`,0);if(nx)tf([nx],`translate${cur.A}(${S}px)`,0)}
-    e.preventDefault();let d=ax==='x'?dx:dy;const c=cur;if(!c)return;
-    if((d>0&&!c.ghosts[0])||(d<0&&!c.ghosts[1]))d*=.3;
-    hist.push([performance.now(),d]);if(hist.length>6)hist.shift();
-    tf([c.el],`translate${c.A}(${d}px)`,0);
-    if(c.ghosts[0])tf([c.ghosts[0]],`translate${c.A}(${d-c.S}px)`,0);if(c.ghosts[1])tf([c.ghosts[1]],`translate${c.A}(${d+c.S}px)`,0)},{passive:false});
-  const end=e=>{if(!on)return;on=false;if(!ax||!cur)return;
-    const t=e.changedTouches[0],d=ax==='x'?t.clientX-sx:t.clientY-sy,c=cur;
-    lpEat=true;setTimeout(()=>lpEat=false,350);
-    let v=0;if(hist.length>1){const [t0,d0]=hist[0],[t1,d1]=hist[hist.length-1];v=(d1-d0)/Math.max(1,t1-t0)}
-    const go=(Math.abs(d)>c.S*.22||Math.abs(v)>.35)?(d<0||(Math.abs(d)<10&&v<0)?1:-1):0,g=go===1?c.ghosts[1]:go===-1?c.ghosts[0]:null;
-    busy=true;
-    if(!g){const ms=260;tf([c.el],`translate${c.A}(0)`,ms);c.ghosts.forEach((x,i)=>x&&tf([x],`translate${c.A}(${i?c.S:-c.S}px)`,ms));setTimeout(()=>{cleanup();busy=false},ms+20);return}
-    const rem=c.S-Math.abs(d),ms=Math.max(160,Math.min(380,rem/Math.max(Math.abs(v),.9)));
-    tf([c.el],`translate${c.A}(${-go*c.S}px)`,ms);tf([g],`translate${c.A}(0)`,ms);
-    const o=go===1?c.ghosts[0]:c.ghosts[1];if(o)tf([o],`translate${c.A}(${-go*2*c.S}px)`,ms);
-    setTimeout(()=>{const b=$(pgr).querySelector(`button[data-p="${go}"]`);cleanup();lpEat=false;if(b)b.click();busy=false},ms+10)};
-  el.addEventListener('touchend',end,{passive:true});el.addEventListener('touchcancel',end,{passive:true});
- });}
 /* ---- 長按歌名：加進／剔除排行 ---- */
 let lpT=null,lpX=0,lpY=0,lpFired=false,lpSong=null;
 function lpCancel(){clearTimeout(lpT);lpT=null}
