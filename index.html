@@ -463,8 +463,8 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 
 <style>
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000c;color:#fff;padding:10px 18px;border-radius:24px;font-size:15px;z-index:20;max-width:90vw;text-align:center;transition:opacity .2s;pointer-events:none}
-.dlg{position:fixed;inset:0;background:#000b;z-index:30;display:flex;align-items:center;justify-content:center;padding:12px}
-.dlg .box{width:100%;max-width:420px;max-height:88vh;overflow-y:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 14px 14px;font-size:15px;line-height:1.5}
+.dlg{position:fixed;inset:0;background:#000b;z-index:30;display:flex;align-items:center;justify-content:center;padding:max(28px,env(safe-area-inset-top)) 18px max(28px,env(safe-area-inset-bottom))}
+.dlg .box{width:100%;max-width:460px;max-height:100%;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 14px 14px;font-size:15px;line-height:1.5}
 .dlg .dh{display:flex;align-items:center;justify-content:space-between;position:sticky;top:-6px;background:var(--card);padding:8px 0;z-index:1}
 .dlg .dh b{font-size:17px}
 .dlg .x{height:40px;padding:0 14px;border-radius:20px;background:var(--acc);color:#fff;font-size:15px;font-weight:700}
@@ -482,7 +482,37 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .dlg .row .add{background:var(--acc);color:#fff;font-weight:700}
 .dlg .ix{align-items:center;color:var(--mute)}
 .dlg .ix input{flex:1;min-width:0;min-height:42px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px;text-align:center}
-.dlg .close{position:sticky;bottom:-14px;display:block;width:100%;min-height:48px;margin-top:6px;background:var(--acc);color:#fff;font-size:16px;font-weight:700;box-shadow:0 -10px 14px var(--card)}
+.dlg .close{position:sticky;bottom:-14px;display:block;width:100%;min-height:52px;margin-top:12px;flex:none;background:#1f8a5b;border:0;border-radius:14px;color:#fff;font-size:17px;font-weight:700;box-shadow:0 -10px 14px var(--card)}
+#cfg .box{padding:6px 18px 18px;overflow:hidden}
+#cfg .dh{position:static;flex:none;gap:10px;justify-content:flex-start;min-height:52px}
+#cfg .dh b{font-size:19px}
+#cfg .back{height:40px;padding:0 12px;border-radius:12px;background:var(--line);color:var(--ink);font-size:15px}
+#cfg .pg{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#cfg .pg[hidden]{display:none!important}
+#cfg .pg.ed{display:flex;flex-direction:column;overflow:hidden}
+#cfg .mi{display:flex;align-items:center;gap:10px;width:100%;min-height:60px;padding:0 4px;background:none;border:0;border-top:1px solid var(--line);color:var(--ink);font-size:17px;font-weight:600;text-align:left}
+#cfg .mi:first-child{border-top:0}
+#cfg .mi em{margin-left:auto;font-style:normal;font-weight:400;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
+#cfg .mi em.ok{color:var(--ok)}
+#cfg .mi::after{content:"›";color:var(--mute);font-size:22px}
+#cfg .edbar{display:flex;gap:8px;align-items:center;flex:none;margin:4px 0}
+#cfg .edbar input{flex:1;min-width:0;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px}
+#cfg .edbar .phc{flex:none;display:flex;gap:6px}#cfg .edbar .phc button{height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:15px}
+#cfg .edbar .phc button.on{background:var(--acc2);border-color:var(--acc2);color:#000;font-weight:700}
+#cfg .hint{flex:none;font-size:13px;margin:4px 0 6px}
+#cfg .elist{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+#cfg .ed .row{flex:none;margin:10px 0 0}
+.er{display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 6px 4px 10px;border-top:1px solid var(--line);background:var(--bg);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.er:first-child{border-top:0}
+.er input{width:22px;height:22px;flex:none;accent-color:var(--acc)}
+.er .no{width:2.4em;flex:none;text-align:right;color:var(--acc2);font-weight:700;font-size:14px}
+.er .tx{flex:1;min-width:0}.er .tx b{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.er .tx>i{display:block;font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.er.off .tx,.er.off .no{opacity:.4}
+.er .hd{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--mute);touch-action:none;cursor:grab}
+.er .rm{flex:none;height:36px;padding:0 12px;border-radius:10px;background:var(--line);color:var(--ink);font-size:13px}
+.er.drag{position:relative;z-index:5;background:#3b1530;box-shadow:0 6px 18px #000a}
+.elist.q .hd{visibility:hidden}
+.er .tx b .tg{display:inline-block;vertical-align:2px;font-weight:400;font-size:11px;padding:0 5px;border-radius:5px;background:#3b1530;color:var(--acc);margin-left:4px;font-style:normal}
 </style>
 <div class="toast" id="toast" style="opacity:0"></div>
 <div id="lpMenu" class="lpm" hidden><div class="lpm-b"><div class="lpm-t" id="lpmT"></div><div class="lpm-s" id="lpmS"></div><button id="lpmAdd">加進排行</button><button id="lpmDel">剔除排行</button><button id="lpmX" class="x">取消</button></div></div>
@@ -510,9 +540,15 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 </style>
 <div class="dlg hide" id="cfg">
   <div class="box" role="dialog" aria-label="設定">
-    <div class="dh"><b>設定</b></div>
-    <details class="sec" id="secDev">
-      <summary><span>點歌機連線</span><em id="devState"></em></summary>
+    <div class="dh"><button class="back" id="cfgBack" hidden>‹ 返回</button><b id="cfgTitle">設定</b></div>
+    <div class="pg" data-pg="menu">
+      <button class="mi" data-go="dev"><span>點歌機連線</span><em id="devState"></em></button>
+      <button class="mi" data-go="local"><span>已下載歌單</span><em id="locState"></em></button>
+      <button class="mi" data-go="songs"><span>歌曲排行</span><em id="srState"></em></button>
+      <button class="mi" data-go="singers"><span>歌手排行</span><em id="rkState"></em></button>
+      <button class="mi" data-go="plays"><span>點播記錄</span><em id="pxState"></em></button>
+    </div>
+    <div class="pg" data-pg="dev" hidden>
       <div id="devOn" hidden>
         <p class="big">請朋友用手機相機掃這個 QR code，或點你傳給他的連結，就會自動連好點歌機。</p>
         <div class="qrbox"><div id="devQr"></div></div>
@@ -527,28 +563,31 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
         <textarea id="cfgUrl" placeholder="貼上網址，或輸入：MAC 房號"></textarea>
         <div class="row"><button class="add" id="cfgSave">儲存連線</button></div>
       </details>
-    </details>
-    <details class="sec" id="secLocal">
-      <summary><span>已下載歌單</span><em id="locState"></em></summary>
-      <p>用來在歌名旁標示「已下載」，並優先點主機上現成的版本。按「更新」會讀取最新一份點歌機歌單。</p>
+    </div>
+    <div class="pg" data-pg="local" hidden>
+      <p>用來在歌手名後面標示「已下載」，並優先點主機上現成的版本。按「更新」會讀取最新一份點歌機歌單。</p>
       <p id="locInfo"></p>
       <div class="prog" id="locProg" hidden><div id="locBar"></div><span id="locPct"></span></div>
       <div class="row"><button class="add" id="locUpd">更新</button></div>
-    </details>
-    <details class="sec">
-      <summary><span>歌手排行</span><em id="rkState"></em></summary>
-      <p>打開 Spotify「熱門藝人」頁，全選複製後整個貼上；也可以一行打一位歌手。</p>
-      <p id="rkInfo"></p>
-      <textarea id="rkText" placeholder="周杰倫&#10;孫燕姿&#10;五月天"></textarea>
-      <div class="row"><button id="rkReset">恢復預設</button><button class="add" id="rkSave">儲存排行</button></div>
-    </details>
-    <details class="sec">
-      <summary><span>真實點播</span><em id="pxState"></em></summary>
-      <p>用這個網頁點過的歌都會記錄（存在這支手機）。排行榜裡的歌每被點 1 次，就往前 1 名。長按歌名可以把歌加進排行或剔除排行。</p>
-      <p id="pxInfo"></p>
-      <div class="row"><button id="pxClear">清除點歌記錄</button><button id="rkCustClear">清除加進／剔除</button></div>
-    </details>
-    <button class="close" id="cfgCancel">關閉</button>
+    </div>
+    <div class="pg ed" data-pg="songs" hidden>
+      <div class="edbar"><span class="phc" id="srLang"><button data-lg="zh" class="on">國語</button><button data-lg="tw">台語</button></span><input id="srQ" type="search" placeholder="搜尋歌名或歌手" autocomplete="off"></div>
+      <p class="hint">打勾＝放進排行。拖右邊 ≡ 調整順序，長按歌名可直接指定名次。<span id="srCnt"></span></p>
+      <div class="elist" id="srList"></div>
+      <div class="row"><button id="srReset">恢復預設</button></div>
+    </div>
+    <div class="pg ed" data-pg="singers" hidden>
+      <div class="edbar"><input id="sgQ" type="search" placeholder="搜尋歌手" autocomplete="off"></div>
+      <p class="hint">打勾＝顯示在首頁熱門歌手。拖右邊 ≡ 調整順序，長按名字可直接指定名次。<span id="sgCnt"></span></p>
+      <div class="elist" id="sgList"></div>
+      <div class="row"><button id="sgReset">恢復預設</button></div>
+    </div>
+    <div class="pg ed" data-pg="plays" hidden>
+      <p class="hint">用這支手機點過的歌。排行榜裡的歌每被點 1 次，就往前 1 名。<span id="pxInfo"></span></p>
+      <div class="elist" id="pxList"></div>
+      <div class="row"><button id="pxClear">清除全部記錄</button></div>
+    </div>
+    <button class="close" id="cfgCancel">儲存關閉</button>
   </div>
 </div>
 
@@ -626,7 +665,7 @@ function needDev(){
   if(!cfgShown)openCfg();else toast('尚未連接點歌機，請按右上角「設定」');
   return true;
 }
-function closeCfg(){$('cfg').classList.add('hide')}
+function closeCfg(){$('cfg').classList.add('hide');if(cfgDirty){cfgDirty=false;try{clearHot();phSingers=null;refreshHot()}catch(e){}}}
 function inviteUrl(){return dev?location.origin+location.pathname+'#cfg='+encodeURIComponent(`mac=${dev.mac}&id=${dev.id}&model=${dev.model||''}`):''}
 let qrLib=null;
 function loadQr(){return qrLib||(qrLib=new Promise((ok,no)=>{const s=document.createElement('script');s.src='qrcode.js';s.onload=()=>ok(window.qrcode);s.onerror=no;document.head.appendChild(s)}))}
@@ -636,9 +675,14 @@ function devStateText(){const e=$('devState');if(!e)return;if(dev){e.textContent
 $('devCopy').onclick=async()=>{if(!dev)return;const t=inviteUrl();
   try{await navigator.clipboard.writeText(t);toast('已複製連結')}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('已複製連結')}catch(_){toast('複製失敗')}ta.remove()}};
 $('devShare').onclick=async()=>{if(!dev)return;const url=inviteUrl();if(navigator.share){try{await navigator.share({title:'KTV 點歌',text:'點這個連結就能用手機點歌：',url})}catch(e){}}else $('devCopy').click()};
-function openCfg(){cfgShown=true;$('cfgUrl').value='';devStateText();$('secDev').open=true;$('cfg').classList.remove('hide');if(typeof fillRankBox==='function'){fillRankBox();fillPlayBox()}fillLocBox();}
+const PGT={menu:'設定',dev:'點歌機連線',local:'已下載歌單',songs:'歌曲排行',singers:'歌手排行',plays:'點播記錄'};
+let cfgPg='menu',cfgDirty=false;
+function cfgGo(p){cfgPg=p;document.querySelectorAll('#cfg .pg').forEach(x=>x.hidden=x.dataset.pg!==p);$('cfgTitle').textContent=PGT[p];$('cfgBack').hidden=p==='menu';
+  if(p==='dev')devStateText();if(p==='local')fillLocBox();if(p==='songs')openSongEd();if(p==='singers')openSingerEd();if(p==='plays')fillPlays();if(p==='menu')fillMenu()}
+function fillMenu(){devStateText();fillLocBox();if(typeof fillMenuRanks==='function')fillMenuRanks()}
+function openCfg(page){if(typeof page!=='string')page=null;cfgShown=true;$('cfgUrl').value='';$('cfg').classList.remove('hide');cfgGo(page||(dev?'menu':'dev'))}
 $('btnCfg').onclick=openCfg;
-$('cfgCancel').onclick=closeCfg;$('cfg').addEventListener('click',e=>{if(e.target.id==='cfg')closeCfg()});
+$('cfgCancel').onclick=closeCfg;$('cfgBack').onclick=()=>cfgGo('menu');document.querySelector('#cfg [data-pg=menu]').onclick=e=>{const b=e.target.closest('[data-go]');if(b)cfgGo(b.dataset.go)};$('cfg').addEventListener('click',e=>{if(e.target.id==='cfg')closeCfg()});
 $('cfgSave').onclick=()=>{
   const d=parseUrl($('cfgUrl').value);
   if(!d){toast('找不到 MAC 和房號，請重新輸入');return}
@@ -981,7 +1025,7 @@ function songAction(a,s,rerender){
 }
 
 /* ================= 首頁 ================= */
-const CATS=[['熱門國語','HOT','zh'],['熱門台語','HOT','tw'],['國語排行',116],['台語排行',121],['國語合唱',128],['台語合唱',121,'duet'],['新歌推薦',114],['抖音神曲',112],['金曲必點',113],['公播歌單',111],['粵語排行',118],['英語排行',124]];
+const CATS=[['熱門國語','HOT','zh'],['熱門台語','HOT','tw'],['國語合唱','DUET','zh'],['台語合唱','DUET','tw'],['新歌推薦',114],['抖音神曲',112],['金曲必點',113],['公播歌單',111],['粵語排行',118],['英語排行',124]];
 const catCache={};
 let hCat=0,hPage=0,hLen=0,hView=[];
 $('lCats').innerHTML=CATS.map(([n],i)=>`<button data-c="${i}">${n}</button>`).join('');
@@ -1305,28 +1349,37 @@ async function catData(i){
 /* 熱門排行：前 30 名 = 錢櫃＋好樂迪本週點播榜；31 名起 = 種子歌單；每被點播 1 次往前 1 名；長按歌名可加進／剔除 */
 let chartData=null,seedData=null;
 async function fetchCat(i){
-  if(CATS[i][1]==='HOT'){
-    if(!chartData)chartData=await (await fetch('charts.json',{cache:'no-cache'})).json();
-    if(!seedData)seedData=await (await fetch('seed.json',{cache:'no-cache'})).json();
-    return buildHot(CATS[i][2]);
+  if(CATS[i][1]==='HOT'||CATS[i][1]==='DUET'){
+    await ensureHotData();
+    const l=buildHot(CATS[i][2]);
+    return CATS[i][1]==='DUET'?l.filter(s=>isDuet(s)):l;
   }
-  let it=await pullAll('/wechat_service/get_song_data',{play_list_id:CATS[i][1],song_lib_id:lib},300);
-  if(CATS[i][2]==='duet')it=it.filter(s=>/[,，、&]/.test(s.singer_name||''));
-  return it;
+  return await pullAll('/wechat_service/get_song_data',{play_list_id:CATS[i][1],song_lib_id:lib},300);
 }
 const playX=()=>Math.max(1,+store.get('ktv.playX',3)||3);
 const lgOf=s=>String(s.lang)==='3'?'tw':'zh';
 const hotKey=s=>T(s.song_name||'').replace(/\(.*?\)|（.*?）/g,'').replace(/\s/g,'').toLowerCase()+'|'+T(s.singer_name||'').replace(/\s/g,'').slice(0,2);
-function clearHot(){CATS.forEach((c,i)=>{if(c[1]==='HOT')delete catCache[i]})}
-function buildHot(lg){
+function clearHot(){CATS.forEach((c,i)=>{if(c[1]==='HOT'||c[1]==='DUET')delete catCache[i]})}
+const isDuet=s=>/[,，、&＆+＋\/]|合唱|對唱|feat/i.test(String(s.singer_name||'')+String(s.song_name||'').replace(/^[^(（]*/,''));
+/* 基本順序（不含點播加權）：本週榜 → 你加的 → 種子歌單；有自訂順序就照自訂，新出現的歌插回預設位置 */
+function buildBase(lg){
   const want=lg==='tw'?'3':'1';
   const top=((chartData||{}).songs||[]).filter(s=>/^錢櫃\+好樂迪/.test(s.src||'')&&String(s.lang)===want).slice(0,30);
   const seed=((seedData||{})[lg]||[]);
   const add=Object.values(store.get('ktv.rkAdd',{})).filter(a=>lgOf(a)===lg).sort((a,b)=>b.t-a.t);
+  const ids=new Set(),keys=new Set(),def=[];
+  const push=(s,f)=>{const k=hotKey(s);if(ids.has(s.song_no)||keys.has(k))return;ids.add(s.song_no);keys.add(k);def.push({...s,[f]:1})};
+  top.forEach(s=>push(s,'_top'));add.forEach(s=>push(s,'_add'));seed.forEach(s=>push(s,'_seed'));
+  const ord=(store.get('ktv.rkOrder',{})||{})[lg];
+  if(!ord||!ord.length)return def;
+  const m=new Map(def.map(s=>[s.song_no,s])),inn=new Set(ord.filter(n=>m.has(n)));
+  const out=ord.filter(n=>m.has(n)).map(n=>m.get(n));
+  def.forEach((s,i)=>{if(!inn.has(s.song_no))out.splice(Math.min(i,out.length),0,s)});
+  return out;
+}
+function buildHot(lg){
   const del=store.get('ktv.rkDel',{}),plays=store.get('ktv.plays',{});
-  const ids=new Set(),keys=new Set(),out=[];
-  const push=s=>{const k=hotKey(s);if(del[s.song_no]||ids.has(s.song_no)||keys.has(k))return;ids.add(s.song_no);keys.add(k);out.push({...s})};
-  top.forEach(push);add.forEach(push);seed.forEach(push);
+  const out=buildBase(lg).filter(s=>!del[s.song_no]);
   out.forEach((s,i)=>{const n=(plays[s.song_no]||{}).n||0;if(n)s._real=n;s._k=i-n});
   out.sort((a,b)=>a._k-b._k);
   return out;
@@ -1392,7 +1445,19 @@ let singerData=null;
 /* 2026-12-20 熱門歌手改版：清掉舊的自訂排行一次，改用新的 150 位名單 */
 try{if(!localStorage.getItem('ktv.rankMig150')){localStorage.removeItem('ktv.rank');localStorage.removeItem('ktv.rankmap2');localStorage.setItem('ktv.rankMig150','1')}}catch(e){}
 async function rankedSingers(){
-  const u=store.get('ktv.rank',null);
+  const base=await singerBase(),hide=store.get('ktv.sgHide',{});
+  return base.filter(r=>!hide[r.singer_name]).map((r,i)=>({...r,_rk:i+1}));
+}
+async function singerBase(){
+  const def=await singerDefault(),ord=store.get('ktv.sgOrder',null);
+  if(!ord||!ord.length)return def;
+  const m=new Map(def.map(r=>[r.singer_name,r])),inn=new Set(ord.filter(n=>m.has(n)));
+  const out=ord.filter(n=>m.has(n)).map(n=>m.get(n));
+  def.forEach((r,i)=>{if(!inn.has(r.singer_name))out.splice(Math.min(i,out.length),0,r)});
+  return out;
+}
+async function singerDefault(){
+  const u=null;
   if(!(u&&u.names&&u.names.length)){
     try{
       if(!singerData)singerData=await (await fetch('singers.json',{cache:'no-cache'})).json();
@@ -1401,7 +1466,7 @@ async function rankedSingers(){
       for(const p of Object.values(plays)){const ps=String(p.singer_name||'').split(/[,，]/).filter(Boolean),f=ps.length>1?0.7:1;for(const x of ps)bonus[x]=(bonus[x]||0)+p.n*PER*f}
       const rows=singerData.rows.map(r=>({singer_name:r.singer_name,singer_img:r.singer_img,g:r.g||'zh',_sc:r.score+(bonus[r.singer_name]||0)}));
       const seen=new Set(rows.map(r=>r.singer_name));
-      for(const [nm,b] of Object.entries(bonus))if(!seen.has(nm)&&b>=PER*playX()){rows.push({singer_name:nm,singer_img:'',g:'zh',_sc:30+b});seen.add(nm)}
+      for(const [nm,b] of Object.entries(bonus))if(!seen.has(nm)&&b>=PER*playX()){rows.push({singer_name:nm,singer_img:'',g:'zh',_sc:30+b,_add:1});seen.add(nm)}
       const pick=[];
       for(const [g,n] of Object.entries(Q)){const a=rows.filter(r=>r.g===g).sort((x,y)=>y._sc-x._sc).slice(0,n);a.forEach((r,i)=>pick.push({...r,_f:(i+0.5)/a.length}))}
       pick.sort((x,y)=>x._f-y._f||y._sc-x._sc);
@@ -1421,42 +1486,101 @@ async function rankedSingers(){
   try{const j=await get('/wechat_service/singer',{page:1,limit:60,_query:''});for(const s of ((j.result||{}).items||[]))if(!seen.has(s.singer_name)){seen.add(s.singer_name);out.push(s)}}catch(e){}
   return out;
 }
-/* 從 Spotify 複製的整頁文字挑出歌手：名字的下一行是「藝人」 */
-function parseRank(txt){
-  const L=txt.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-  const tag=/^(藝人|艺人|Artist)$/i;
-  let names=[];
-  if(L.some(x=>tag.test(x))){for(let i=0;i<L.length-1;i++)if(tag.test(L[i+1])&&!tag.test(L[i]))names.push(L[i])}
-  else names=L.filter(x=>x.length<=30);
-  return [...new Set(names)].slice(0,100);
+/* ---------- 設定：歌曲排行／歌手排行／點播記錄 編輯器 ---------- */
+let srLg='zh',srRows=[],sgRows=[];
+async function ensureHotData(){if(!chartData)chartData=await (await fetch('charts.json',{cache:'no-cache'})).json();if(!seedData)seedData=await (await fetch('seed.json',{cache:'no-cache'})).json()}
+async function fillMenuRanks(){
+  const o=store.get('ktv.rkOrder',{}),d=Object.keys(store.get('ktv.rkDel',{})).length;
+  $('srState').textContent=(o.zh||o.tw?'自訂順序':'預設')+(d?`・剔除 ${d} 首`:'');
+  $('rkState').textContent=store.get('ktv.sgOrder',null)?'自訂順序':'預設 150 位';
+  const p=Object.keys(store.get('ktv.plays',{})).length;$('pxState').textContent=p?`${p} 首`:'尚無記錄';
 }
-async function fillRankBox(){
-  const r=await rankNames();
-  $('rkText').value=r.names.join('\n');
-  if(r.def){try{if(!singerData)singerData=await (await fetch('singers.json',{cache:'no-cache'})).json()}catch(e){}}
-  const sd=r.def&&singerData;
-  $('rkState').textContent=sd?`熱門歌手・150 位（華語100・台語40・英語10）`:(r.def?'Spotify 熱門藝人':'自訂')+'・'+r.names.length+' 位';
-  if(sd)$('rkText').value='';
-  $('rkInfo').textContent=sd?`目前使用預設熱門歌手（${singerData.updated}）：華語 100 位、台語 40 位按年代挑選，英語 10 位固定，並依你的點播次數加分。在下面貼上名單可改用自訂排行。`:r.def?`目前使用預設排行：${r.updated||''} 抄自 ${r.source||'Spotify 熱門藝人'}，共 ${r.names.length} 位`:`目前使用你自己更新的排行（${r.updated}），共 ${r.names.length} 位`;
+/* 共用：清單列、拖曳排序、長按指定名次 */
+function edRow(k,on,no,title,sub,tag){return `<div class="er${on?'':' off'}" data-k="${esc(k)}"><input type="checkbox"${on?' checked':''} aria-label="放進排行"><span class="no">${on?no:''}</span><div class="tx"><b>${esc(title)}${tag?`<i class="tg">${tag}</i>`:''}</b><i>${esc(sub)}</i></div><span class="hd" aria-label="拖曳排序">≡</span></div>`}
+function bindEd(list,{onToggle,onMove}){
+  let drag=null,lpT=null,lpXY=null,sy=0,raf=0;
+  list.onchange=e=>{const c=e.target;if(c.type!=='checkbox')return;onToggle(c.closest('.er').dataset.k,c.checked)};
+  list.addEventListener('pointerdown',e=>{
+    const row=e.target.closest('.er');if(!row)return;
+    if(e.target.closest('.hd')){
+      if(list.classList.contains('q'))return;
+      e.preventDefault();drag={row,id:e.pointerId,y:e.clientY};row.classList.add('drag');e.target.setPointerCapture(e.pointerId);return}
+    if(e.target.closest('input'))return;
+    lpXY=[e.clientX,e.clientY];clearTimeout(lpT);
+    lpT=setTimeout(()=>{lpT=null;try{navigator.vibrate&&navigator.vibrate(20)}catch(_){}
+      const k=row.dataset.k,v=prompt(`「${row.querySelector('b').textContent}」要排在第幾名？`);if(v==null)return;const n=parseInt(v,10);if(!(n>=1)){toast('請輸入數字');return}onMove(k,n-1,true)},550);
+  });
+  list.addEventListener('pointermove',e=>{
+    if(lpT&&lpXY&&Math.hypot(e.clientX-lpXY[0],e.clientY-lpXY[1])>10){clearTimeout(lpT);lpT=null}
+    if(!drag||e.pointerId!==drag.id)return;
+    drag.y=e.clientY;
+    const r=list.getBoundingClientRect();
+    if(!raf)raf=requestAnimationFrame(function step(){raf=0;if(!drag)return;const r=list.getBoundingClientRect();
+      const dy=drag.y<r.top+50?-(r.top+50-drag.y)/3:drag.y>r.bottom-50?(drag.y-r.bottom+50)/3:0;if(dy){list.scrollTop+=dy;raf=requestAnimationFrame(step)}});
+    const el=document.elementFromPoint(r.left+r.width/2,Math.min(Math.max(e.clientY,r.top+2),r.bottom-2));const t=el&&el.closest('.er');
+    if(t&&t!==drag.row&&t.parentNode===list){const m=t.getBoundingClientRect();list.insertBefore(drag.row,e.clientY<m.top+m.height/2?t:t.nextSibling)}
+  });
+  const end=e=>{clearTimeout(lpT);lpT=null;if(!drag||e.pointerId!==drag.id)return;const row=drag.row;drag=null;row.classList.remove('drag');
+    const keys=[...list.children].map(x=>x.dataset.k);const idx=keys.indexOf(row.dataset.k);onMove(row.dataset.k,idx,false,keys)};
+  list.addEventListener('pointerup',end);list.addEventListener('pointercancel',end);
+  list.addEventListener('scroll',()=>{clearTimeout(lpT);lpT=null},{passive:true});
+  list.addEventListener('contextmenu',e=>e.preventDefault());
 }
-$('rkSave').onclick=()=>{
-  const names=parseRank($('rkText').value);
-  if(!names.length){toast('沒有找到歌手名字');return}
-  const d=new Date(),ds=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-  store.set('ktv.rank',{names,updated:ds,source:'手動更新'});
-  phSingers=null;$('rkText').value=names.join('\n');fillRankBox();
-  toast(`已更新歌手排行，共 ${names.length} 位`);if(lv==='phome')renderPHome();
-};
-function fillPlayBox(){
-  const p=Object.values(store.get('ktv.plays',{})),tot=p.reduce((a,x)=>a+x.n,0);
-  const na=Object.keys(store.get('ktv.rkAdd',{})).length,nd=Object.keys(store.get('ktv.rkDel',{})).length;
-  $('pxState').textContent=`已記錄 ${p.length} 首`;
-  $('pxInfo').textContent=`目前記錄 ${p.length} 首、共點了 ${tot} 次。你加進排行 ${na} 首、剔除 ${nd} 首。`;
+/* 歌曲排行 */
+function srAll(){return buildBase(srLg)}
+async function openSongEd(){$('srList').innerHTML='<div class="lempty">讀取中…</div>';try{await ensureHotData()}catch(e){$('srList').innerHTML='<div class="lempty">讀取失敗</div>';return}drawSongEd()}
+function drawSongEd(){
+  const del=store.get('ktv.rkDel',{}),q=norm($('srQ').value);
+  srRows=srAll();let no=0;
+  const html=srRows.map(s=>{const on=!del[s.song_no];if(on)no++;
+    if(q&&!norm(s.song_name+' '+s.singer_name).includes(q))return '';
+    return edRow(s.song_no,on,no,T(s.song_name),T(s.singer_name)+(isLocal(s)?'・已下載':''),s._top?'本週榜':s._add?'你加的':'')}).join('');
+  $('srList').innerHTML=html||'<div class="lempty">找不到</div>';$('srList').classList.toggle('q',!!q);
+  $('srCnt').textContent=`（共 ${srRows.length} 首，排行裡 ${no} 首）`;
 }
-$('pxClear').onclick=()=>{if(!confirm('確定要清除這支手機的所有點歌記錄嗎？'))return;try{localStorage.removeItem('ktv.plays')}catch(e){}clearHot();fillPlayBox();toast('已清除點歌記錄');refreshHot()};
-$('rkCustClear').onclick=()=>{if(!confirm('確定要清除你加進和剔除的排行設定嗎？'))return;try{localStorage.removeItem('ktv.rkAdd');localStorage.removeItem('ktv.rkDel')}catch(e){}clearHot();fillPlayBox();toast('已恢復預設排行');refreshHot()};
-function refreshHot(){if(lv==='phome')renderPHome();else if(CATS[hCat]&&CATS[hCat][1]==='HOT')loadCat(hCat)}
-$('rkReset').onclick=()=>{try{localStorage.removeItem('ktv.rank')}catch(e){}phSingers=null;fillRankBox();toast('已恢復預設排行');if(lv==='phome')renderPHome()};
+function srSaveOrder(keys){const o=store.get('ktv.rkOrder',{});o[srLg]=keys;store.set('ktv.rkOrder',o);cfgDirty=true}
+bindEd($('srList'),{
+  onToggle:(k,on)=>{const d=store.get('ktv.rkDel',{});if(on)delete d[k];else d[k]=Date.now();store.set('ktv.rkDel',d);cfgDirty=true;drawSongEd()},
+  onMove:(k,idx,byNo,keys)=>{
+    let ks=srRows.map(s=>s.song_no);
+    if(byNo){const del=store.get('ktv.rkDel',{});ks=ks.filter(x=>x!==k);const inc=ks.filter(x=>!del[x]);const before=inc[idx];let at=before?ks.indexOf(before):ks.length;ks.splice(at,0,k);if(del[k]){delete del[k];store.set('ktv.rkDel',del)}toast(`已移到第 ${Math.min(idx+1,inc.length+1)} 名`)}
+    else ks=keys;
+    srSaveOrder(ks);drawSongEd()}
+});
+$('srQ').oninput=()=>drawSongEd();
+$('srLang').onclick=e=>{const b=e.target.closest('button');if(!b)return;srLg=b.dataset.lg;[...$('srLang').children].forEach(x=>x.classList.toggle('on',x===b));$('srList').scrollTop=0;drawSongEd()};
+$('srReset').onclick=()=>{if(!confirm(`把${srLg==='tw'?'台語':'國語'}歌曲排行恢復成預設？（順序、勾選、你加的歌都會清掉）`))return;
+  const o=store.get('ktv.rkOrder',{});delete o[srLg];store.set('ktv.rkOrder',o);
+  const d=store.get('ktv.rkDel',{}),a=store.get('ktv.rkAdd',{}),ids=new Set(srRows.map(s=>s.song_no));
+  for(const k of Object.keys(d))if(ids.has(k))delete d[k];for(const [k,v] of Object.entries(a))if(lgOf(v)===srLg)delete a[k];
+  store.set('ktv.rkDel',d);store.set('ktv.rkAdd',a);cfgDirty=true;drawSongEd();toast('已恢復預設')};
+/* 歌手排行 */
+async function openSingerEd(){$('sgList').innerHTML='<div class="lempty">讀取中…</div>';try{sgRows=await singerBase()}catch(e){$('sgList').innerHTML='<div class="lempty">讀取失敗</div>';return}drawSingerEd()}
+function drawSingerEd(){
+  const hide=store.get('ktv.sgHide',{}),q=norm($('sgQ').value);let no=0;
+  const G={zh:'華語',tw:'台語',en:'英語'};
+  $('sgList').innerHTML=sgRows.map(r=>{const on=!hide[r.singer_name];if(on)no++;if(q&&!norm(r.singer_name).includes(q))return '';return edRow(r.singer_name,on,no,T(r.singer_name),G[r.g]||'',r._add?'點播加入':'')}).join('')||'<div class="lempty">找不到</div>';
+  $('sgList').classList.toggle('q',!!q);$('sgCnt').textContent=`（顯示 ${no} 位）`;
+}
+bindEd($('sgList'),{
+  onToggle:(k,on)=>{const h=store.get('ktv.sgHide',{});if(on)delete h[k];else h[k]=1;store.set('ktv.sgHide',h);cfgDirty=true;drawSingerEd()},
+  onMove:(k,idx,byNo,keys)=>{
+    let ks=sgRows.map(r=>r.singer_name);
+    if(byNo){const h=store.get('ktv.sgHide',{});ks=ks.filter(x=>x!==k);const inc=ks.filter(x=>!h[x]);const before=inc[idx];ks.splice(before?ks.indexOf(before):ks.length,0,k);if(h[k]){delete h[k];store.set('ktv.sgHide',h)}toast(`已移到第 ${Math.min(idx+1,inc.length+1)} 名`)}
+    else ks=keys;
+    store.set('ktv.sgOrder',ks);cfgDirty=true;const m=new Map(sgRows.map(r=>[r.singer_name,r]));sgRows=ks.map(n=>m.get(n)).filter(Boolean);drawSingerEd()}
+});
+$('sgQ').oninput=()=>drawSingerEd();
+$('sgReset').onclick=()=>{if(!confirm('把歌手排行恢復成預設 150 位？'))return;try{localStorage.removeItem('ktv.sgOrder');localStorage.removeItem('ktv.sgHide')}catch(e){}cfgDirty=true;phSingers=null;openSingerEd();toast('已恢復預設')};
+/* 點播記錄 */
+function fillPlays(){
+  const p=Object.values(store.get('ktv.plays',{})).sort((a,b)=>b.n-a.n||b.last-a.last),tot=p.reduce((a,x)=>a+x.n,0);
+  $('pxInfo').textContent=p.length?`共 ${p.length} 首、點了 ${tot} 次。`:'';
+  $('pxList').innerHTML=p.map(x=>`<div class="er" data-k="${esc(x.song_no)}"><span class="no">${x.n}次</span><div class="tx"><b>${esc(T(x.song_name||''))}</b><i>${esc(T(x.singer_name||''))}${x.last?'・'+new Date(x.last).toLocaleDateString():''}</i></div><button class="rm">刪除</button></div>`).join('')||'<div class="lempty">還沒有點播記錄</div>';
+}
+$('pxList').onclick=e=>{const b=e.target.closest('.rm');if(!b)return;const k=b.closest('.er').dataset.k,p=store.get('ktv.plays',{});delete p[k];store.set('ktv.plays',p);cfgDirty=true;fillPlays()};
+$('pxClear').onclick=()=>{if(!confirm('確定要清除這支手機的所有點歌記錄嗎？'))return;try{localStorage.removeItem('ktv.plays')}catch(e){}cfgDirty=true;fillPlays();toast('已清除點歌記錄')};
+function refreshHot(){if(lv==='phome')renderPHome();else if(CATS[hCat]&&/HOT|DUET/.test(CATS[hCat][1]))loadCat(hCat)}
 
 /* ---- 直式：我的歌單（收藏） ---- */
 let fView=[];
@@ -1485,7 +1609,7 @@ $('lBar').innerHTML=
   '<span class="gap"></span>'+
   `<div class="grp" style="--n:5"><small>&nbsp;</small><div class="row">${rb('10','c-replay')}${rb('5','c-mute')}${rb('2','c-play')}${rb('6','c-vocal')}${rb('1','c-skip')}</div></div>`;
 function navGo(n){
-  if(n==='nav0'||n==='nav1'){setLv('home');loadCat(n==='nav0'?1:2)}
+  if(n==='nav0'||n==='nav1'){setLv('home');loadCat(n==='nav0'?0:1)}
   else openSearch('singer',n);
 }
 $('lQuick').innerHTML=NAV.map(([k,i,l])=>`<button data-n="${k}">${i}<span>${l}</span></button>`).join('');
@@ -1518,7 +1642,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261221094412';
+const BUILD='20261221100441';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
