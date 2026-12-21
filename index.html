@@ -496,6 +496,12 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .lpm-b button#lpmDel{background:#3a2a4a;color:#ffb3cf;border:2px solid #ff3d8b}
 .lpm-b button.x{background:transparent;color:#cbbfd8;font-weight:400}
 .lpm-b button:disabled{opacity:.35}
+.big{font-size:1.05em;line-height:1.5}
+.qrbox{display:flex;justify-content:center;margin:8px 0}#devQr{background:#fff;padding:12px;border-radius:12px;line-height:0}#devQr img,#devQr svg{width:220px;height:220px;display:block}
+.adv{margin-top:10px}.adv summary{cursor:pointer;opacity:.75;font-size:.95em;padding:6px 0}
+.prog{position:relative;height:22px;border-radius:11px;background:rgba(255,255,255,.12);overflow:hidden;margin:8px 0}
+.prog>div{height:100%;width:0;background:linear-gradient(90deg,#ff3d8b,#ffcf33);transition:width .2s}
+.prog>span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 2px #000}
 .devid{background:rgba(255,207,51,.12);border:1px solid rgba(255,207,51,.5);border-radius:12px;padding:10px 12px;margin:6px 0 10px;display:flex;flex-direction:column;gap:6px}
 .devid>div{display:flex;align-items:baseline;gap:10px}.devid span{min-width:3em;opacity:.75}
 .devid b{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.35em;letter-spacing:.04em;user-select:all;-webkit-user-select:all}
@@ -507,15 +513,27 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
     <div class="dh"><b>設定</b></div>
     <details class="sec" id="secDev">
       <summary><span>點歌機連線</span><em id="devState"></em></summary>
-      <div class="devid" id="devId" hidden>
-        <div><span>MAC</span><b id="devMac"></b></div>
-        <div><span>房號</span><b id="devRoom"></b></div>
-        <button id="devCopy">複製給朋友</button>
-        <p>朋友在自己手機開這個網頁，按「設定」，把上面的 MAC 和房號打進下面的框就能連線。</p>
+      <div id="devOn" hidden>
+        <p class="big">請朋友用手機相機掃這個 QR code，或點你傳給他的連結，就會自動連好點歌機。</p>
+        <div class="qrbox"><div id="devQr"></div></div>
+        <div class="row"><button class="add" id="devShare">分享連結給朋友</button><button id="devCopy">複製連結</button></div>
       </div>
-      <p>第一次連線：用手機相機掃電視上的 QR code，把開出來的網址整個貼上；或直接輸入 MAC 和房號（中間空一格）。這組資料等於點歌機的遙控鑰匙，只給一起唱歌的朋友。</p>
-      <textarea id="cfgUrl" placeholder="貼上 QR code 網址，或輸入：MAC 房號"></textarea>
-      <div class="row"><button class="add" id="cfgSave">儲存連線</button></div>
+      <div id="devOff" hidden>
+        <p class="big">請已經連上的朋友打開他的「設定 → 點歌機連線」，用你的手機相機掃他畫面上的 QR code；或點他傳給你的連結。</p>
+      </div>
+      <details class="adv"><summary>進階：手動輸入</summary>
+        <p id="devIdTxt"></p>
+        <p>貼上電視 QR code 開出來的網址，或輸入 MAC 和房號（中間空一格）。</p>
+        <textarea id="cfgUrl" placeholder="貼上網址，或輸入：MAC 房號"></textarea>
+        <div class="row"><button class="add" id="cfgSave">儲存連線</button></div>
+      </details>
+    </details>
+    <details class="sec" id="secLocal">
+      <summary><span>已下載歌單</span><em id="locState"></em></summary>
+      <p>用來在歌名旁標示「已下載」，並優先點主機上現成的版本。按「更新」會讀取最新一份點歌機歌單。</p>
+      <p id="locInfo"></p>
+      <div class="prog" id="locProg" hidden><div id="locBar"></div><span id="locPct"></span></div>
+      <div class="row"><button class="add" id="locUpd">更新</button></div>
     </details>
     <details class="sec">
       <summary><span>歌手排行</span><em id="rkState"></em></summary>
@@ -571,7 +589,7 @@ function parseUrl(u){
 /* 也可用網址 #cfg=<QR 網址> 一次帶入設定 */
 if(location.hash.startsWith('#cfg=')){
   const d=parseUrl(decodeURIComponent(location.hash.slice(5)));
-  if(d){dev=d;store.set('ktv.dev',d)}
+  if(d){dev=d;store.set('ktv.dev',d);setTimeout(()=>{try{toast('已連上點歌機，可以開始點歌了')}catch(e){}},800)}
   history.replaceState(null,'',location.pathname+location.search);
 }
 
@@ -609,11 +627,16 @@ function needDev(){
   return true;
 }
 function closeCfg(){$('cfg').classList.add('hide')}
+function inviteUrl(){return dev?location.origin+location.pathname+'#cfg='+encodeURIComponent(`mac=${dev.mac}&id=${dev.id}&model=${dev.model||''}`):''}
+let qrLib=null;
+function loadQr(){return qrLib||(qrLib=new Promise((ok,no)=>{const s=document.createElement('script');s.src='qrcode.js';s.onload=()=>ok(window.qrcode);s.onerror=no;document.head.appendChild(s)}))}
+async function drawQr(){const el=$('devQr');if(!el||!dev)return;try{const q=(await loadQr())(0,'M');q.addData(inviteUrl());q.make();el.innerHTML=q.createSvgTag({cellSize:6,margin:0,scalable:true})}catch(e){el.textContent='QR code 載入失敗，請改用「分享連結」'}}
 function devStateText(){const e=$('devState');if(!e)return;if(dev){e.textContent='已連接';e.className='ok'}else{e.textContent='尚未連接';e.className=''}
-  $('devId').hidden=!dev;if(dev){$('devMac').textContent=dev.mac;$('devRoom').textContent=dev.id}}
-$('devCopy').onclick=async()=>{if(!dev)return;const t=`KTV 點歌機\nMAC：${dev.mac}\n房號：${dev.id}\n網頁：${location.origin+location.pathname}`;
-  try{await navigator.clipboard.writeText(t);toast('已複製，貼給朋友就好')}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('已複製，貼給朋友就好')}catch(_){toast('複製失敗，請直接抄')}ta.remove()}};
-function openCfg(){cfgShown=true;$('cfgUrl').value='';devStateText();$('secDev').open=true;$('cfg').classList.remove('hide');if(typeof fillRankBox==='function'){fillRankBox();fillPlayBox()}}
+  $('devOn').hidden=!dev;$('devOff').hidden=!!dev;$('devIdTxt').textContent=dev?`目前：MAC ${dev.mac}　房號 ${dev.id}`:'';if(dev)drawQr()}
+$('devCopy').onclick=async()=>{if(!dev)return;const t=inviteUrl();
+  try{await navigator.clipboard.writeText(t);toast('已複製連結')}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('已複製連結')}catch(_){toast('複製失敗')}ta.remove()}};
+$('devShare').onclick=async()=>{if(!dev)return;const url=inviteUrl();if(navigator.share){try{await navigator.share({title:'KTV 點歌',text:'點這個連結就能用手機點歌：',url})}catch(e){}}else $('devCopy').click()};
+function openCfg(){cfgShown=true;$('cfgUrl').value='';devStateText();$('secDev').open=true;$('cfg').classList.remove('hide');if(typeof fillRankBox==='function'){fillRankBox();fillPlayBox()}fillLocBox();}
 $('btnCfg').onclick=openCfg;
 $('cfgCancel').onclick=closeCfg;$('cfg').addEventListener('click',e=>{if(e.target.id==='cfg')closeCfg()});
 $('cfgSave').onclick=()=>{
@@ -751,7 +774,27 @@ async function order(s,top){
 let localSet=new Set(store.get('ktv.localAdd',[]));
 const isLocal=s=>!!s&&localSet.has(String(sid(s)));
 function learnLocal(nos){const a=new Set(store.get('ktv.localAdd',[]));let ch=false;nos.forEach(n=>{n=String(n);if(n&&!localSet.has(n)){localSet.add(n);a.add(n);ch=true}});if(ch)store.set('ktv.localAdd',[...a].slice(-3000));return ch}
-fetch('local.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{(j.nos||[]).forEach(n=>localSet.add(String(n)));rerenderLocal()}).catch(()=>{});
+let localMeta=null;
+function applyLocal(j){localMeta={updated:j.updated,count:(j.nos||[]).length};const a=store.get('ktv.localAdd',[]);localSet=new Set(a.map(String));(j.nos||[]).forEach(n=>localSet.add(String(n)));fillLocBox()}
+function fillLocBox(){const i=$('locInfo'),st=$('locState');if(!i)return;const learned=store.get('ktv.localAdd',[]).length;
+  i.textContent=localMeta?`點歌機歌單：${localMeta.count.toLocaleString()} 首（${localMeta.updated} 從主機讀取）；這支手機另外記住點過的 ${learned} 首。`:'尚未讀取歌單';
+  if(st)st.textContent=localMeta?`${localMeta.count.toLocaleString()} 首`:''}
+fetch('local.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{applyLocal(j);rerenderLocal()}).catch(()=>{});
+async function updateLocal(){
+  const btn=$('locUpd'),pg=$('locProg'),bar=$('locBar'),pct=$('locPct');
+  btn.disabled=true;pg.hidden=false;const set=(p,t)=>{bar.style.width=p+'%';pct.textContent=t||Math.round(p)+'%'};set(2,'連線中…');
+  try{
+    const r=await fetch('local.json?t='+Date.now(),{cache:'reload'});if(!r.ok)throw 0;
+    const tot=+r.headers.get('content-length')||150000,rd=r.body.getReader(),parts=[];let got=0;
+    for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;set(Math.min(85,5+got/tot*80),'下載歌單中…')}
+    const buf=new Uint8Array(got);let o=0;for(const p of parts){buf.set(p,o);o+=p.length}
+    set(90,'整理中…');applyLocal(JSON.parse(new TextDecoder().decode(buf)));
+    if(dev){set(95,'讀取最近唱過的歌…');try{await fetchQueue()}catch(e){}}
+    set(100,'完成');fillLocBox();rerenderLocal();toast('已更新已下載歌單');
+  }catch(e){set(0,'');toast('更新失敗，請稍後再試')}
+  setTimeout(()=>{pg.hidden=true;btn.disabled=false},1200);
+}
+$('locUpd').onclick=updateLocal;
 function rerenderLocal(){try{
   if(typeof lv!=='undefined'&&lv==='phome')renderPHome();
   if(typeof renderResults==='function'&&$('results')&&$('results').innerHTML)renderResults();
@@ -1475,7 +1518,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261221093033';
+const BUILD='20261221094412';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
