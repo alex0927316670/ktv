@@ -1025,7 +1025,7 @@ function songAction(a,s,rerender){
 }
 
 /* ================= 首頁 ================= */
-const CATS=[['熱門國語','HOT','zh'],['熱門台語','HOT','tw'],['國語合唱','DUET','zh'],['台語合唱','DUET','tw'],['新歌推薦',114],['抖音神曲',112],['金曲必點',113],['公播歌單',111],['粵語排行',118],['英語排行',124]];
+const CATS=[['熱門國語','HOT','zh'],['熱門台語','HOT','tw'],['國語合唱','DUET','zh'],['台語合唱','DUET','tw'],['新歌推薦','NEW'],['抖音神曲',112],['金曲必點',113],['公播歌單',111],['粵語排行',118],['英語排行',124]];
 const catCache={};
 let hCat=0,hPage=0,hLen=0,hView=[];
 $('lCats').innerHTML=CATS.map(([n],i)=>`<button data-c="${i}">${n}</button>`).join('');
@@ -1346,16 +1346,22 @@ async function catData(i){
   if(!catCache[i])catCache[i]=await fetchCat(i);
   return catCache[i];
 }
-/* 熱門排行：前 30 名 = 錢櫃＋好樂迪本週點播榜；31 名起 = 種子歌單；每被點播 1 次往前 1 名；長按歌名可加進／剔除 */
+/* 熱門排行：國語前 30 名 = 錢櫃＋好樂迪本週榜、台語前段 = 好樂迪台語榜 → 台語國民歌單；之後 = 種子歌單；每被點播 1 次往前 1 名；長按歌名可加進／剔除 */
 let chartData=null,seedData=null;
 async function fetchCat(i){
   if(CATS[i][1]==='HOT'||CATS[i][1]==='DUET'){
     await ensureHotData();
-    const l=buildHot(CATS[i][2]);
-    return CATS[i][1]==='DUET'?l.filter(s=>isDuet(s)):l;
+    const lg=CATS[i][2],l=buildHot(lg);
+    if(CATS[i][1]==='HOT')return l;
+    /* 合唱 = 熱門榜裡的合唱歌 → 再接合唱歌單 */
+    const del=store.get('ktv.rkDel',{}),out=l.filter(s=>isDuet(s)),ids=new Set(out.map(s=>s.song_no)),ks=new Set(out.map(hotKey));
+    ((seedData||{})[lg+'_duet']||[]).forEach(s=>{if(del[s.song_no]||ids.has(s.song_no)||ks.has(hotKey(s)))return;ids.add(s.song_no);ks.add(hotKey(s));out.push({...s})});
+    return out;
   }
+  if(CATS[i][1]==='NEW'){await ensureHotData();return ((seedData||{}).newrel||[]).map(s=>({...s}))}
   return await pullAll('/wechat_service/get_song_data',{play_list_id:CATS[i][1],song_lib_id:lib},300);
 }
+window.__cat=i=>fetchCat(i);
 const playX=()=>Math.max(1,+store.get('ktv.playX',3)||3);
 const lgOf=s=>String(s.lang)==='3'?'tw':'zh';
 const hotKey=s=>T(s.song_name||'').replace(/\(.*?\)|（.*?）/g,'').replace(/\s/g,'').toLowerCase()+'|'+T(s.singer_name||'').replace(/\s/g,'').slice(0,2);
@@ -1364,8 +1370,8 @@ const isDuet=s=>/[,，、&＆+＋\/]|合唱|對唱|feat/i.test(String(s.singer_n
 /* 基本順序（不含點播加權）：本週榜 → 你加的 → 種子歌單；有自訂順序就照自訂，新出現的歌插回預設位置 */
 function buildBase(lg){
   const want=lg==='tw'?'3':'1';
-  const top=((chartData||{}).songs||[]).filter(s=>/^錢櫃\+好樂迪/.test(s.src||'')&&String(s.lang)===want).slice(0,30);
-  const seed=((seedData||{})[lg]||[]);
+  const top=lg==='tw'&&((seedData||{}).tw_top||[]).length?seedData.tw_top.slice(0,30):((chartData||{}).songs||[]).filter(s=>/^錢櫃\+好樂迪/.test(s.src||'')&&String(s.lang)===want).slice(0,30);
+  const seed=(lg==='tw'?((seedData||{}).tw_nat||[]):[]).concat((seedData||{})[lg]||[]);
   const add=Object.values(store.get('ktv.rkAdd',{})).filter(a=>lgOf(a)===lg).sort((a,b)=>b.t-a.t);
   const ids=new Set(),keys=new Set(),def=[];
   const push=(s,f)=>{const k=hotKey(s);if(ids.has(s.song_no)||keys.has(k))return;ids.add(s.song_no);keys.add(k);def.push({...s,[f]:1})};
@@ -1642,7 +1648,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261221100441';
+const BUILD='20261221112855';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
