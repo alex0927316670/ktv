@@ -237,7 +237,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .sgrid small{display:block;color:var(--mute);font-size:.85rem}
 .sgrid button{position:relative}.sgrid .rkb{position:absolute;top:.15rem;left:.15rem;min-width:1.5rem;height:1.5rem;border-radius:1rem;background:var(--line);color:var(--ink);font-style:normal;font-size:.85rem;font-weight:700;display:grid;place-items:center;padding:0 .3rem}.sgrid .rkb.t3{background:var(--acc2);color:#000}
 #lpSearch.sgk #sKind{display:none}
-.sr>#sFilt{display:flex;flex-wrap:nowrap;gap:.4rem;margin-bottom:.4rem}.sr>#sFilt button{flex:1}
+.sr>#sFilt{display:flex;flex-wrap:nowrap;gap:.4rem;margin-bottom:.4rem}.sr>#sFilt button{flex:1;background:var(--line);border-color:var(--line);font-size:1.25rem;color:var(--ink)}.sr>#sFilt button.on{background:var(--acc2);border-color:var(--acc2);color:#000;font-weight:700}
 #lpSearch .sbox2 #sBack2{flex:none;width:auto;min-width:4.8rem;white-space:nowrap;display:block;height:3rem;padding:0 1rem;border-radius:999px;border:0;background:var(--acc2);color:#000;font:inherit;font-weight:700;font-size:1.05rem;margin-left:.4rem}
 .pager.sgp .ver{display:flex;gap:.3rem;margin-left:auto}.pager.sgp .ver button{width:auto;padding:0 .8rem}.pager.sgp .ver button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .pager .sgh{display:flex;align-items:center;gap:.5rem;margin-right:2.5rem;min-width:0;color:var(--acc2);font-weight:700}
@@ -1130,7 +1130,7 @@ function renderSearchLeft(){
   const kb=$('sKb');kb.classList.toggle('en',sIme==='en');kb.classList.toggle('hide',sIme==='txt');
   if(sIme==='zy')kb.innerHTML=ZY.map(([z])=>`<button data-z="${z}">${z}</button>`).join('')+'<button class="fn" data-f="back">⌫</button><button class="fn" data-f="clr" style="grid-column:span 2">清除</button>';
   else if(sIme==='en')kb.innerHTML=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].map(c=>`<button data-z="${c}">${c}</button>`).join('')+'<button class="fn" data-z=" " style="grid-column:span 4">空白</button><button class="fn" data-f="back">⌫</button><button class="fn" data-f="clr" style="grid-column:span 4">清除</button>';
-  const F=sKind==='song'?[['m','男歌手','x'],['f','女歌手','x'],['g','團體','x']]:swipe()?[['all','全部','c'],['m','男歌手','c'],['f','女歌手','c'],['g','團體歌手','c'],['fx','國外歌手','c']]:[['gt','港台','r'],['cn','大陸','r'],['fx','外國','r'],['m','男','x'],['f','女','x'],['g','團體','x']];
+  const F=sKind==='song'?[['m','男歌手','x'],['f','女歌手','x'],['g','團體','x']]:swipe()?[['all','全部','c'],['m','男歌手','c'],['f','女歌手','c'],['g','團體歌手','c'],['fx','國外歌手','c']]:[['m','男歌手','x'],['f','女歌手','x'],['gt','港台','r'],['cn','大陸','r'],['fx','外國','r']];
   {const L=!swipe()&&sKind==='singer'&&!detail(),f=$('sFilt'),sg=!swipe()&&sMode==='singerSongs';$('lpSearch').classList.toggle('sgk',L);
    if(L&&f.parentNode!==$('sPager').parentNode)$('sPager').before(f);else if(!L&&f.parentNode!==$('sKb').parentNode)$('sKb').after(f);
    f.classList.toggle('hide',L&&sMode!=='singers');
@@ -1730,7 +1730,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261221211620';
+const BUILD='20261221211924';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
