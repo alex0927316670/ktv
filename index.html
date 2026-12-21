@@ -188,6 +188,9 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .srow button{height:2.4rem;padding:0 .85rem;font-size:1rem;background:var(--card);border:1px solid var(--line);flex:none}
 .srow .b-add{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
 .srow .lg.rl{background:#3b1530;color:var(--acc)}
+.srow .dl1{display:inline-block;font-size:.78em;padding:0 .35em;margin-right:.4em;border-radius:.35em;background:#173a2a;color:#5fe0a0;vertical-align:.05em}
+.srow .lg.dl,.song .tag.dl{background:#173a2a;color:#5fe0a0}
+.song .tag.dw{background:#3a3217;color:#ffcf33}
 .srow .b-fav.on{background:transparent!important;border:2px solid var(--acc)!important;color:var(--acc)!important;font-weight:700}
 .srow .in{display:flex;align-items:center;gap:.4rem;width:100%;min-width:0;height:100%}
 .srow .sh{display:none}
@@ -713,7 +716,7 @@ $('singers').onclick=e=>{
 };
 function songRow(s,extra){
   const tag=s.lang==='2'?'粵':s.lang==='3'?'台':s.lang==='4'?'英':s.lang==='5'?'日':s.lang==='6'?'韓':'';
-  return `<div class="song" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="t"><div class="n">${esc(T(s.song_name))}${tag?`<span class="tag">${tag}</span>`:''}</div><div class="s">${esc(T(s.singer_name))}</div></div>${extra}</div>`;
+  return `<div class="song" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="t"><div class="n">${esc(T(s.song_name||s.songname))}${tag?`<span class="tag">${tag}</span>`:''}${'localexist' in s&&!isLocal(s)?'<span class="tag dw">下載中</span>':isLocal(s)?'<span class="tag dl">已下載</span>':''}</div><div class="s">${esc(T(s.singer_name))}</div></div>${extra}</div>`;
 }
 function renderResults(){
   const vis=items.map((s,i)=>[s,i]).filter(([s])=>passLen(s));
@@ -744,12 +747,25 @@ async function order(s,top){
   }catch(e){toast('連不到點歌伺服器')}
 }
 
+/* ---------- 點歌機上已下載的歌 ---------- */
+let localSet=new Set(store.get('ktv.localAdd',[]));
+const isLocal=s=>!!s&&localSet.has(String(sid(s)));
+function learnLocal(nos){const a=new Set(store.get('ktv.localAdd',[]));let ch=false;nos.forEach(n=>{n=String(n);if(n&&!localSet.has(n)){localSet.add(n);a.add(n);ch=true}});if(ch)store.set('ktv.localAdd',[...a].slice(-3000));return ch}
+fetch('local.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{(j.nos||[]).forEach(n=>localSet.add(String(n)));rerenderLocal()}).catch(()=>{});
+function rerenderLocal(){try{
+  if(typeof lv!=='undefined'&&lv==='phome')renderPHome();
+  if(typeof renderResults==='function'&&$('results')&&$('results').innerHTML)renderResults();
+  if(typeof renderSearchRight==='function'&&document.querySelector('#land .srow'))renderSearchRight();
+}catch(e){}}
+
 /* ---------- 已點 ---------- */
 let queue=[];
 async function fetchQueue(){
   const j=await get('/wechat_service/areadysong_list',{roomid:dev.id,song_lib_id:lib});
   const it=(j.result||{}).items||{};
-  return {list:it.song_list||[],sung:it.sung_list||[]};
+  const list=it.song_list||[],sung=it.sung_list||[];
+  learnLocal(sung.map(sid).concat(list.filter(x=>+x.localexist===1).map(sid)));
+  return {list,sung};
 }
 function showNow(list){
   $('qcnt').textContent=Math.max(0,list.length);
@@ -905,7 +921,7 @@ function cyc(page,d,pages){return pages?((page+d)%pages+pages)%pages:0}
 
 function songRowL(s,i){
   const tag=langTag(s.lang),f=isFav(s);
-  return `<div class="srow" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="in"><div class="t"><div class="n">${esc(T(s.song_name||s.songname))}${tag?`<span class="lg">${tag}</span>`:''}${s._real?`<span class="lg rl">點過 ${s._real} 次</span>`:''}</div><div class="s">${esc(T(s.singer_name||s.singername))}</div></div>`+
+  return `<div class="srow" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="in"><div class="t"><div class="n">${esc(T(s.song_name||s.songname))}${tag?`<span class="lg">${tag}</span>`:''}${s._real?`<span class="lg rl">點過 ${s._real} 次</span>`:''}</div><div class="s">${isLocal(s)?'<span class="dl1">已下載</span>':''}${esc(T(s.singer_name||s.singername))}</div></div>`+
     `<button class="b-alb" data-a="alb" data-i="${i}"><span class="lo">歷年專輯</span><span class="sh">專輯</span></button><button class="b-fav${f?' on':''}" data-a="fav" data-i="${i}">收藏</button>`+
     `<button data-a="top" data-i="${i}">優先</button><button class="b-add" data-a="add" data-i="${i}">點歌</button></div></div>`;
 }
@@ -1459,7 +1475,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261221022649';
+const BUILD='20261221092502';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
