@@ -633,11 +633,15 @@ let tw=s=>s;
 try{if(window.OpenCC)tw=OpenCC.Converter({from:'cn',to:'tw'})}catch(e){}
 const T=s=>tw(String(s??''));
 /* ---- 同一首歌的多個版本：每組只顯示一個（你指定的 → 已下載 → 主曲庫 MTV → 主曲庫其他 → 其他來源） ---- */
+const isLive=s=>LIVE.test(s.song_name||s.songname||'')||String(s.picture_type)==='2';
 const JUNK=/romanise|\bDJ|DJ[^a-z]|rmx|remix|mix\b|仿|伴奏|視頻版|视频版|純音樂|纯音乐/i,LIVE=/演唱[會会]|\blive\b|live版|現場|现场|跨年|春晚/i;
 function verKey(s){const n=s.song_name||s.songname||'',g=s.singer_name||s.singername||'';
-  return T(n).replace(/[（(\[【].*?[)）\]】]/g,'').replace(/\s+/g,'').toLowerCase()+'|'+T(g.split(/[,，、&＆\/]/)[0]).trim().toLowerCase()+'|'+(LIVE.test(n)?'L':'')}
-function verScore(s){const n=s.song_name||'',no=String(s.song_no||'');let v=0;
-  if(isLocal(s))v+=100;if(!/^t/i.test(no))v+=50;if(/MTV/i.test(n))v+=20;if(JUNK.test(n))v-=300;return v}
+  return T(n).replace(/[（(\[【].*?[)）\]】]/g,'').replace(/\s+/g,'').toLowerCase()+'|'+T(g.split(/[,，、&＆\/]/)[0]).trim().toLowerCase()+'|'+(isLive(s)?'L':'')}
+/* picture_type：1＝原版 MV 畫面、2＝演唱會／現場、5＝背景畫面（非原版）、6＝DJ */
+const PT={1:'原版MV',2:'現場',4:'背景畫面',5:'背景畫面',6:'DJ'};
+function verScore(s){const n=s.song_name||'',pt=String(s.picture_type||'');let v=0;
+  if(isLocal(s))v+=100;if(pt==='1')v+=60;else if(pt==='5'||pt==='4')v-=40;else if(pt==='6')v-=200;
+  if(/MTV/i.test(n))v+=10;if(JUNK.test(n))v-=300;return v}
 let verSize={};const altOpen=new Set();
 function dedupe(list){
   const pick=store.get('ktv.verPick',{}),g=new Map(),order=[];
@@ -1092,7 +1096,7 @@ function scrStep(box,d){const max=box.scrollHeight-box.clientHeight;let t=box.sc
 
 function songRowL(s,i){
   const tag=langTag(s.lang),f=isFav(s);
-  return `<div class="srow${s._alt?' alt':''}" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="in"><div class="t"><div class="n">${esc(T(s.song_name||s.songname))}${tag?`<span class="lg">${tag}</span>`:''}</div><div class="s"><span class="sgn">${esc(T(s.singer_name||s.singername))}</span>${isLocal(s)?'<span class="dl1">已下載</span>':''}${s._alt?`<span class="vno">${/^t/i.test(String(s.song_no))?'其他來源':'主曲庫'} #${esc(s.song_no)}</span>`:''}${s._nAlt?`<button class="valt" data-alt="${esc(s._gk)}">${altOpen.has(s._gk)?'收起':`+${s._nAlt}<span class="vlo"> 版本</span>`}</button>`:''}</div></div>`+
+  return `<div class="srow${s._alt?' alt':''}" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="in"><div class="t"><div class="n">${esc(T(s.song_name||s.songname))}${tag?`<span class="lg">${tag}</span>`:''}</div><div class="s"><span class="sgn">${esc(T(s.singer_name||s.singername))}</span>${isLocal(s)?'<span class="dl1">已下載</span>':''}${s._alt||s._nAlt?`<span class="vno">${PT[s.picture_type]||''} #${esc(s.song_no)}</span>`:''}${s._nAlt?`<button class="valt" data-alt="${esc(s._gk)}">${altOpen.has(s._gk)?'收起':`+${s._nAlt}<span class="vlo"> 版本</span>`}</button>`:''}</div></div>`+
     `<button class="b-alb" data-a="alb" data-i="${i}"><span class="lo">歷年專輯</span><span class="sh">歷年</span></button><button class="b-fav${f?' on':''}" data-a="fav" data-i="${i}">收藏</button>`+
     `<button data-a="top" data-i="${i}">插播</button><button class="b-add" data-a="add" data-i="${i}">點歌</button></div></div>`;
 }
@@ -1409,7 +1413,7 @@ function renderSearchRight(){
   box.classList.remove('sgrid');box.classList.add('grid1');box.classList.toggle('scroll',swipe());
   let list=sItems.filter(lenPass(sLen));
   if(sMode==='singerSongs'&&!swipe()&&sSgQ.trim())list=list.filter(sgMatch(sSgQ));
-  if(sVer==='live')list=list.filter(x=>LIVE.test(x.song_name||''));
+  if(sVer==='live')list=list.filter(isLive);
   if(sMode==='singerSongs'&&sVer&&sVer!=='live')list=list.filter(x=>sVer==='mtv'?/MTV/i.test(x.song_name||''):/演唱[會会]|live/i.test(x.song_name||''));
   if(detail()){const q=$('sQ').value.trim().toLowerCase();if(q){const qt=T(q);list=list.filter(s=>{const a=(s.song_name||'').toLowerCase(),b=T(s.song_name||'').toLowerCase();return a.includes(q)||b.includes(qt)||b.includes(q)})}}
   list=dedupe(list);
@@ -1796,7 +1800,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261222172246';
+const BUILD='20261222172814';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
