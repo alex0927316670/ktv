@@ -1188,7 +1188,7 @@ function renderSearchLeft(){
   if(sIme==='zy')kb.innerHTML=ZY.map(([z])=>`<button data-z="${z}">${z}</button>`).join('')+'<button class="fn" data-f="back">⌫</button><button class="fn" data-f="clr" style="grid-column:span 2">清除</button>';
   else if(sIme==='en')kb.innerHTML=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].map(c=>`<button data-z="${c}">${c}</button>`).join('')+'<button class="fn" data-z=" " style="grid-column:span 4">空白</button><button class="fn" data-f="back">⌫</button><button class="fn" data-f="clr" style="grid-column:span 4">清除</button>';
   const F=sKind==='song'?[['m','男歌手','x'],['f','女歌手','x'],['g','團體','x']]:swipe()?[['all','全部','c'],['m','男歌手','c'],['f','女歌手','c'],['g','團體歌手','c'],['fx','國外歌手','c']]:[['m','男歌手','x'],['f','女歌手','x'],['gt','港台','r'],['cn','大陸','r'],['fx','外國','r']];
-  {const L=!swipe()&&sKind==='singer'&&!detail(),f=$('sFilt'),sg=!swipe()&&sMode==='singerSongs';$('lpSearch').classList.toggle('sgk',L);
+  {const L=!swipe()&&sKind==='singer'&&lv==='singer'&&!detail(),f=$('sFilt'),sg=!swipe()&&sMode==='singerSongs';$('lpSearch').classList.toggle('sgk',L);
    if(L&&f.parentNode!==$('sPager').parentNode)$('sPager').before(f);else if(!L&&f.parentNode!==$('sKb').parentNode)$('sKb').after(f);
    f.classList.toggle('hide',L&&sMode!=='singers');
    $('sBack2').classList.toggle('hide',!sg);
@@ -1196,7 +1196,8 @@ function renderSearchLeft(){
   $('sFilt').innerHTML=F.map(([v,l,t])=>`<button data-v="${v}" data-t="${t}" class="${(t==='c'?sCat:t==='x'?sSex:sReg)===v?'on':''}">${l}</button>`).join('');
 }
 $('sKind').onclick=e=>{const b=e.target.closest('button');if(!b||!b.dataset.k)return;sKind=b.dataset.k;sReg='';sMode=sKind==='song'?'songs':'singers';sPage=0;fixIme();
-  lv=sKind==='singer'?'singer':'search';renderTabs();
+  if(swipe())lv=sKind==='singer'?'singer':'search'; /* 橫向：留在原頁，只切右邊，左邊仍可切回歌名 */
+  renderTabs();
   renderSearchLeft();runSearch()};
 $('sIme').onclick=e=>{const b=e.target.closest('button');if(!b)return;sIme=b.dataset.i;renderSearchLeft();
   if(sgTyping()){if(sIme==='txt')$('sQ').focus();return}
@@ -1795,7 +1796,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261222171350';
+const BUILD='20261222172246';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
