@@ -1383,6 +1383,19 @@ async function ensureSexMap(progress){
 }
 
 const blankNow=()=>swipe()&&sBlank&&sMode!=='singerSongs'&&!$('sQ').value.trim();
+/* 雲端的歌手名冊有缺（例如邱軍、蕭煌奇）：改從歌曲、主機歌單和排行榜的演唱者補上 */
+async function extraSingers(raw,items,filtered){
+  const r0=raw.trim(),zy=/[\u3105-\u3129]/.test(r0),cjk=/[\u3400-\u9fff]/.test(r0),w=T(r0).toLowerCase().replace(/\s+/g,''),have=new Set(items.map(x=>T(x.singer_name).toLowerCase())),out=new Map();
+  const put=(full,img,ok)=>String(full||'').split(/[,，、]/).forEach(n=>{n=n.trim();const k=T(n).toLowerCase();if(!n||have.has(k)||GEN.test(T(n))||!ok(n,k))return;if(!out.has(k))out.set(k,{singer_name:n,singer_img:img||''});else if(img&&!out.get(k).singer_img)out.get(k).singer_img=img});
+  const byName=(n,k)=>k.replace(/\s+/g,'').includes(w);
+  try{
+    if(!zy){const l=await pullAll('/wechat_service/search',{_query:'',singer_name:r0,song_lib_id:lib},200);l.forEach(x=>put(x.singer_name,x.singer_name.split(/[,，]/).length===1?x.album_img:'',byName))}
+    await ensureHotData();const pool=[...await locals(),...((chartData||{}).songs||[]),...['zh','tw','tw_top','tw_nat','newrel'].flatMap(k=>(seedData||{})[k]||[])];
+    if(!zy)pool.forEach(x=>put(x.singer_name,'',byName));
+    if(!cjk&&!filtered){const k0=toQuery(r0).replace(/\s+/g,'').toLowerCase();if(k0){await loadPy();if(window.pinyinPro)pool.forEach(x=>put(x.singer_name,'',n=>initials(n).startsWith(k0)))}}
+  }catch(e){}
+  return [...out.values()].sort((a,b)=>a.singer_name.length-b.singer_name.length).slice(0,60);
+}
 async function runSearch(){
   if(!dev){renderSearchRight();return}
   if(blankNow()){sTok++;sLoading='';sItems=[];renderSearchLeft();renderSearchRight();return}
@@ -1413,6 +1426,7 @@ async function runSearch(){
       if(tok!==sTok)return;
       const seen=new Set();sItems=[];
       for(const r of res)for(const s of r)if(!seen.has(s.singer_name)){seen.add(s.singer_name);sItems.push(s)}
+      if(q){const more=await extraSingers(raw,sItems,!!(sCat||sReg||sSex));if(tok!==sTok)return;sItems=sItems.concat(more)}
       sCapped=false;
       if(!phSingers){try{phSingers=await rankedSingers()}catch(e){}}
     }else if(sMode==='singers'&&!q&&!sReg&&!sSex){
@@ -1435,6 +1449,7 @@ async function runSearch(){
       if(tok!==sTok)return;
       const seen=new Set();sItems=[];
       for(const r of res)for(const s of r)if(!seen.has(s.singer_name)){seen.add(s.singer_name);sItems.push(s)}
+      if(q){const more=await extraSingers(raw,sItems,!!(sCat||sReg||sSex));if(tok!==sTok)return;sItems=sItems.concat(more)}
       sCapped=false;
       if(!phSingers){try{phSingers=await rankedSingers()}catch(e){}}
       {const rk=new Map((phSingers||[]).filter(x=>x._rk).map(x=>[x.singer_name,x]));sItems=sItems.map(x=>rk.has(x.singer_name)?{...x,_rk:rk.get(x.singer_name)._rk,singer_img:x.singer_img||rk.get(x.singer_name).singer_img}:x);
@@ -1449,6 +1464,9 @@ let sShow=60,sSgQ='',sVer='',lastLen=0;
 let pyLib=null;
 function sgFilterPrep(){
   if(pyLib||!/[\u3105-\u3129]/.test(sSgQ))return Promise.resolve();
+  return loadPy();
+}
+function loadPy(){
   return pyLib=pyLib||new Promise(ok=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/pinyin-pro@3.26.0/dist/index.js';sc.onload=()=>ok();sc.onerror=()=>{pyLib=null;ok()};document.head.appendChild(sc)});
 }
 const pyCache=new Map();
@@ -1933,7 +1951,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261225235245';
+const BUILD='20261226000112';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(k!=='ktv-lib')await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
