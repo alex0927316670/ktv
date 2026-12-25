@@ -1773,7 +1773,22 @@ async function singerDefault(){
 }
 /* ---------- 設定：歌曲排行／歌手排行／點播記錄 編輯器 ---------- */
 let srLg='zh',srRows=[],sgRows=[];
-async function ensureHotData(){if(!chartData)chartData=await (await fetch('charts.json',{cache:'no-cache'})).json();if(!seedData){seedData=await (await fetch('seed.json',{cache:'no-cache'})).json();try{swapNos(seedData.swap||{})}catch(e){}}}
+async function ensureHotData(){if(!chartData)chartData=await (await fetch('charts.json',{cache:'no-cache'})).json();if(!seedData){seedData=await (await fetch('seed.json',{cache:'no-cache'})).json();try{swapNos(seedData.swap||{});rerank()}catch(e){}}}
+/* 預設排名改版時：自己調過名次的歌留在原本的名次，其他的套用新排名 */
+function rerank(){
+  const v=seedData.rankV;if(!v||store.get('ktv.rankV',0)===v)return;
+  const R=store.get('ktv.rkOrder',{}),ord=R.zh;
+  if(ord&&ord.length&&seedData.zh_prev){
+    const now=seedData.zh,ix=new Map(seedData.zh_prev.map((n,i)=>[n,i]));
+    seedData.zh=now.slice().sort((a,b)=>(ix.get(a.song_no)??9999)-(ix.get(b.song_no)??9999));
+    const old=new Map(buildBase('zh',[]).map((x,i)=>[x.song_no,i]));seedData.zh=now;
+    const a=ord.filter(n=>old.has(n)),t=[],p=[],pre=new Array(a.length).fill(-1); /* 最長遞增子序列＝沒被手動移動的歌 */
+    a.forEach((n,i)=>{const x=old.get(n);let lo=0,hi=t.length;while(lo<hi){const m=(lo+hi)>>1;if(t[m]<x)lo=m+1;else hi=m}t[lo]=x;p[lo]=i;pre[i]=lo?p[lo-1]:-1});
+    const keep=new Set();for(let i=p[t.length-1];i>=0;i=pre[i])keep.add(a[i]);
+    const mv=a.map((n,i)=>[n,i]).filter(([n])=>!keep.has(n)),ms=new Set(mv.map(x=>x[0]));
+    if(mv.length){const o=buildBase('zh',[]).map(x=>x.song_no).filter(n=>!ms.has(n));mv.forEach(([n,i])=>o.splice(Math.min(i,o.length),0,n));R.zh=o}else delete R.zh;
+    store.set('ktv.rkOrder',R)}
+  store.set('ktv.rankV',v)}
 /* 歌單換成較好的版本時，把手機裡自訂的排名、移出、點播次數、加進排行一起搬到新歌號 */
 function swapNos(m){
   const sig=Object.keys(m).length+'|'+Object.keys(m).join('').length;if(store.get('ktv.swapSig','')===sig)return;
@@ -1951,7 +1966,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261226000112';
+const BUILD='20261226001128';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(k!=='ktv-lib')await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
