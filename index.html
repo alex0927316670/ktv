@@ -1512,7 +1512,7 @@ async function runSearch(){
       if(q){const more=await extraSingers(raw,sItems,!!(sCat||sReg||sSex));if(tok!==sTok)return;sItems=sItems.concat(more)}
       sCapped=false;
       if(!phSingers){try{phSingers=await rankedSingers()}catch(e){}}
-      {const rk=new Map((phSingers||[]).filter(x=>x._rk).map(x=>[x.singer_name,x]));sItems=sItems.map(x=>rk.has(x.singer_name)?{...x,_rk:rk.get(x.singer_name)._rk,singer_img:x.singer_img||rk.get(x.singer_name).singer_img}:x);
+      {const rk=new Map((phSingers||[]).filter(x=>x._rk).map(x=>[pKey(x.singer_name),x]));sItems=sItems.map(x=>{const r=rk.get(pKey(x.singer_name));if(!r)return x;rk.delete(pKey(x.singer_name));return {...x,singer_name:r.singer_name,_rk:r._rk,singer_img:x.singer_img||r.singer_img}});
        const hot=sItems.filter(x=>x._rk).sort((a,b)=>a._rk-b._rk),rest=sItems.filter(x=>!x._rk);sItems=[...hot,...rest]}
     }
   }catch(e){if(tok===sTok){sLoading='讀取失敗，請檢查網路';renderSearchRight()}return}
@@ -1796,7 +1796,7 @@ async function rankedSingers(){
 }
 async function singerBase(){
   const def=await singerDefault(),ord=store.get('ktv.sgOrder',null);
-  {const have=new Set(def.map(r=>r.singer_name));Object.values(store.get('ktv.sgAdd',{})).forEach(a=>{if(!have.has(a.singer_name)){have.add(a.singer_name);def.push({singer_name:a.singer_name,singer_img:a.singer_img||'',g:'zh',_add:1})}})}
+  {const have=new Set(def.map(r=>pKey(r.singer_name)));Object.values(store.get('ktv.sgAdd',{})).forEach(a=>{const k=pKey(a.singer_name);if(!have.has(k)){have.add(k);def.push({singer_name:a.singer_name,singer_img:a.singer_img||'',g:'zh',_add:1})}})}
   if(!ord||!ord.length)return def;
   const m=new Map(def.map(r=>[r.singer_name,r])),inn=new Set(ord.filter(n=>m.has(n)));
   const out=ord.filter(n=>m.has(n)).map(n=>m.get(n));
@@ -2029,7 +2029,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261226023527';
+const BUILD='20261226032425';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(k!=='ktv-lib'&&k!=='ktv-pics')await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
@@ -2091,7 +2091,7 @@ let lpSg=null;
 async function openSgLp(g,home){
   lpSong=null;lpSg=g;try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}
   let list=[];try{list=phSingers||(phSingers=await rankedSingers())}catch(e){}
-  const rk=(list.find(x=>x.singer_name===g.singer_name)||{})._rk||0;g._rk=rk;g._n=list.length;
+  const rk=(()=>{const k=pKey(g.singer_name),f=list.find(x=>pKey(x.singer_name)===k);if(f){g.singer_name=f.singer_name;g.singer_img=g.singer_img||f.singer_img;return f._rk||0}return 0})();g._rk=rk; /* 歌曲上的歌手是繁體、名單是簡體，要用同一把鑰匙比對 */g._n=list.length;
   $('lpmT').textContent=T(g.singer_name);
   $('lpmS').textContent=rk?`目前是熱門歌手第 ${rk} 名`:'不在熱門歌手';
   $('lpmAdd').textContent='加入熱門歌手';$('lpmDel').textContent='移出熱門歌手';
@@ -2108,8 +2108,8 @@ async function sgMoveTo(name,idx){
   return Math.min(idx+1,inc.length+1);
 }
 async function sgAdd(){
-  const g=lpSg;if(!g)return;const n=g.singer_name,h=store.get('ktv.sgHide',{});
-  const inBase=(await singerBase()).some(r=>r.singer_name===n);
+  const g=lpSg;if(!g)return;let n=g.singer_name;const h=store.get('ktv.sgHide',{}),k=pKey(n),b=(await singerBase()).find(r=>pKey(r.singer_name)===k),inBase=!!b;
+  if(b)n=b.singer_name;else try{const f=await findSinger(n);if(f&&pKey(f.singer_name)===k){n=f.singer_name;g.singer_img=g.singer_img||f.singer_img}}catch(e){}
   if(h[n]){delete h[n];store.set('ktv.sgHide',h)}
   if(!inBase){const a=store.get('ktv.sgAdd',{});a[n]={singer_name:n,singer_img:g.singer_img||'',t:Date.now()};store.set('ktv.sgAdd',a);const r=await sgMoveTo(n,30);return sgChanged(`已加入熱門歌手，排第 ${r} 名`)}
   sgChanged('已加入熱門歌手');
