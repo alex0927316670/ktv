@@ -682,7 +682,9 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let tw=s=>s;
 try{if(window.OpenCC)tw=OpenCC.Converter({from:'cn',to:'tw'})}catch(e){}
 const tMemo=new Map();
-const T=s=>{s=String(s??'');let r=tMemo.get(s);if(r===undefined){if(tMemo.size>20000)tMemo.clear();r=tw(s);tMemo.set(s,r)}return r};
+/* 歌手名轉繁體時容易轉錯的字 */
+const NMAP={林俊杰:'林俊傑',鬱可唯:'郁可唯',王豔薇:'王艷薇',謝和絃:'謝和弦',丁當:'丁噹'},NFIX=new RegExp(Object.keys(NMAP).join('|'),'g');
+const T=s=>{s=String(s??'');let r=tMemo.get(s);if(r===undefined){if(tMemo.size>20000)tMemo.clear();r=tw(s).replace(NFIX,m=>NMAP[m]);tMemo.set(s,r)}return r};
 /* ---- 同一首歌的多個版本：每組只顯示一個（你指定的 → 已下載 → 主曲庫 MTV → 主曲庫其他 → 其他來源） ---- */
 const isLive=s=>LIVE.test(s.song_name||s.songname||'')||String(s.picture_type)==='2';
 const ROM=/romani[sz]e/i;
@@ -1399,8 +1401,12 @@ async function ensureSexMap(progress){
 
 const blankNow=()=>swipe()&&sBlank&&sMode!=='singerSongs'&&!$('sQ').value.trim();
 /* 歌手照片：自己換過的優先；沒有照片時用名字第一個字當頭像 */
-let sgPic=store.get('ktv.sgPic',{});
-const pKey=n=>T(n).trim().toLowerCase(),picOf=n=>sgPic[pKey(n)]??pubPic[pKey(n)]??'';let pubPic={};
+/* 照片對應：空格、標點、大小寫、異體字都不影響（高爾宣 OSN、S.H.E、F.I.R.飛兒樂團…） */
+const VAR={傑:'杰',遊:'游',範:'范',於:'于',噹:'當',雲:'云',嶽:'岳',絃:'弦',豔:'艷',郁:'鬱',臺:'台',彥:'彦',峯:'峰',羣:'群',啓:'啟'},PALIAS={滅火器樂團:'滅火器',高爾宣:'高爾宣osn'};
+const pKey=n=>{const t=T(n).normalize('NFC').trim().toLowerCase(),k=[...t].map(c=>VAR[c]||c).join('').replace(/[^\p{L}\p{N}]/gu,'')||t;return PALIAS[k]||k};
+const pNorm=o=>{const r={};for(const k in o||{})r[pKey(k)]=o[k];return r};
+let sgPic=pNorm(store.get('ktv.sgPic',{}));
+const picOf=n=>sgPic[pKey(n)]??pubPic[pKey(n)]??'';let pubPic={};
 const avHue=n=>[...pKey(n)].reduce((a,c)=>(a*31+c.codePointAt(0))%360,7);
 const avText=n=>`<span class="av" style="background:hsl(${avHue(n)} 45% 34%);color:#fff;font-weight:700">${esc((T(n).trim()[0]||'♪').toUpperCase())}</span>`;
 function avatar(n,url){const u=picOf(n)||url;return u?`<img loading="lazy" alt="" src="${esc(u)}" data-avn="${esc(n)}">`:avText(n)}
@@ -1409,7 +1415,7 @@ document.addEventListener('error',e=>{const i=e.target;if(i&&i.tagName==='IMG'&&
 async function toPic(blob){
   const u=URL.createObjectURL(blob);try{const im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u});
     const w=im.naturalWidth,h=im.naturalHeight,d=Math.min(w,h),c=document.createElement('canvas');c.width=c.height=200;
-    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,200,200);x.drawImage(im,(w-d)/2,(h-d)*.2,d,d,0,0,200,200);return c.toDataURL('image/jpeg',.8)}
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,200,200);x.drawImage(im,(w-d)/2,(h-d)*.2,d,d,0,0,200,200);return c.toDataURL('image/jpeg',.72)}
   finally{URL.revokeObjectURL(u)}
 }
 function savePics(add){const nx={...sgPic,...add};localStorage.setItem('ktv.sgPic',JSON.stringify(nx));sgPic=nx}
@@ -1420,8 +1426,6 @@ function pickPic(name){
   f.click();
 }
 /* 批次匯入：選多張照片或一個 zip，檔名＝歌手名 */
-const VAR={傑:'杰',遊:'游',範:'范',於:'于',噹:'當',雲:'云',嶽:'岳',絃:'弦',豔:'艷',郁:'鬱',臺:'台',彥:'彦',峯:'峰',羣:'群'};
-const looseN=n=>[...pKey(n)].map(c=>VAR[c]||c).join('').replace(/[^\p{L}\p{N}]/gu,'');
 async function importPics(files){
   const items=[];let bad=[],other=[];
   for(const f of files){
@@ -1430,8 +1434,8 @@ async function importPics(files){
       const z=await JSZip.loadAsync(f,{decodeFileName:b=>{for(const c of ['utf-8','big5','gb18030'])try{return new TextDecoder(c,{fatal:true}).decode(b)}catch(e){}return new TextDecoder().decode(b)}});for(const e of Object.values(z.files))if(!e.dir&&!/__MACOSX|\/\./.test(e.name)&&/\.(jpe?g|png|webp)$/i.test(e.name))items.push([e.name.split('/').pop(),()=>e.async('blob')]);
     }else if(/^image\//.test(f.type)||/\.(jpe?g|png|webp)$/i.test(f.name))items.push([f.name,async()=>f])}
   if(!items.length){alert('沒有找到照片（支援 jpg、png、webp 或 zip）');return}
-  const names=new Map((await singerBase()).map(r=>[looseN(r.singer_name),pKey(r.singer_name)])),add={};let n=0;
-  for(const [fn,get] of items){const nm=fn.replace(/\.[^.]+$/,'').normalize('NFC').trim(),k=names.get(looseN(nm));toast(`匯入中 ${++n}/${items.length}`);
+  const names=new Map((await singerBase()).map(r=>[pKey(r.singer_name),pKey(r.singer_name)])),add={};let n=0;
+  for(const [fn,get] of items){const nm=fn.replace(/\.[^.]+$/,'').normalize('NFC').trim(),k=names.get(pKey(nm));toast(`匯入中 ${++n}/${items.length}`);
     try{const d=await toPic(await get());add[k||pKey(nm)]=d;if(!k)other.push(nm)}catch(e){bad.push(nm)}}
   try{savePics(add)}catch(e){alert('手機空間不足，請分批匯入');return}
   picDone(`已匯入 ${Object.keys(add).length} 張`);
@@ -1558,10 +1562,12 @@ async function openSingerSongs(name,img){
   sMode='singerSongs';sTitle=name;sPage=0;sSgQ='';sVer='';$('sQ').value='';$('sPager').dataset.sg='';if(!swipe()){sIme='zy';renderSearchLeft()}const tok=++sTok;
   sLoading='讀取中…';renderSearchLeft();renderSearchRight();
   try{
-    const it=await pullAll('/wechat_service/search',{_query:'',singer_name:name,song_lib_id:lib},800);
+    const sq=((phSingers||[]).find(x=>x.singer_name===name)||{}).q||{'瘦子 E.SO':'瘦子E.SO','高尔宣 OSN':'高尔宣'}[name]||name;
+    const it=await pullAll('/wechat_service/search',{_query:'',singer_name:sq,song_lib_id:lib},[...sq].length===1?2000:800);
     if(tok!==sTok)return;
-    const nT=T(name).toLowerCase();let hit=it.filter(s=>T(s.singer_name||'').toLowerCase().includes(nT));if(!hit.length)hit=it;
-    hit=await addLocals(hit,x=>singersOf(x).includes(nT));if(tok!==sTok)return;sItems=hit;
+    const nT=T(sq).toLowerCase(),pk=pKey(name),whole=[...sq].length===1||/^[a-z]+$/i.test(sq); /* 「信」「Tank」這種短名要整個名字相同，才不會混進張信哲 */
+    let hit=it.filter(s=>{const f=T(s.singer_name||'').toLowerCase();return whole?f.split(/[,，、&\/]/).some(x=>x.trim().replace(/\s*[(（].*$/,'')===nT):f.includes(nT)});if(!hit.length)hit=it;
+    hit=await addLocals(hit,x=>singersOf(x).some(y=>y===nT||pKey(y)===pk));if(tok!==sTok)return;sItems=hit;
     /* 先依字數、再依筆畫排序 */
     sItems.sort((a,b)=>nameLen(a.song_name)-nameLen(b.song_name)||strokeC.compare(cleanName(a.song_name),cleanName(b.song_name)));
     sLoading='';renderSearchRight();
@@ -1780,7 +1786,7 @@ async function findSinger(name){
   }
   return null;
 }
-/* 熱門歌手：預設用 singers.json（華語 100、台語 40、英語 10，按年代分組，固定 150 位），再加上這支手機的真實點播（每點一次 +2 分） */
+/* 熱門歌手：用 singers.json 的固定名單與順序（2026-12-26 起 176 位） */
 let singerData=null;
 /* 2026-12-20 熱門歌手改版：清掉舊的自訂排行一次，改用新的 150 位名單 */
 try{if(!localStorage.getItem('ktv.rankMig150')){localStorage.removeItem('ktv.rank');localStorage.removeItem('ktv.rankmap2');localStorage.setItem('ktv.rankMig150','1')}}catch(e){}
@@ -1802,6 +1808,7 @@ async function singerDefault(){
   if(!(u&&u.names&&u.names.length)){
     try{
       if(!singerData)singerData=await (await fetch('singers.json',{cache:'no-cache'})).json();
+      if(singerData.fixed)return singerData.rows.map((r,i)=>({...r,_rk:i+1}));
       const Q=singerData.quota||{zh:90,tw:10,en:10},PER=2;
       const bonus={},plays=store.get('ktv.plays',{});
       for(const p of Object.values(plays)){const ps=String(p.singer_name||'').split(/[,，]/).filter(Boolean),f=ps.length>1?0.7:1;for(const x of ps)bonus[x]=(bonus[x]||0)+p.n*PER*f}
@@ -1856,7 +1863,7 @@ function swapNos(m){
 async function fillMenuRanks(){
   const o=store.get('ktv.rkOrder',{}),d=Object.keys(store.get('ktv.rkDel',{})).length;
   $('srState').textContent=(o.zh||o.tw?'自訂順序':'預設')+(d?`・剔除 ${d} 首`:'');
-  $('rkState').textContent=store.get('ktv.sgOrder',null)?'自訂順序':'預設 150 位';
+  $('rkState').textContent=store.get('ktv.sgOrder',null)?'自訂順序':'預設順序';
   const p=Object.keys(store.get('ktv.plays',{})).length;$('pxState').textContent=p?`${p} 首`:'尚無記錄';
 }
 /* 共用：清單列、拖曳排序、長按指定名次 */
@@ -1922,7 +1929,7 @@ $('srReset').onclick=()=>{if(!confirm(`把${srLg==='tw'?'台語':'國語'}歌曲
 async function openSingerEd(){$('sgList').innerHTML='<div class="lempty">讀取中…</div>';try{sgRows=await singerBase()}catch(e){$('sgList').innerHTML='<div class="lempty">讀取失敗</div>';return}drawSingerEd()}
 function drawSingerEd(){
   const hide=store.get('ktv.sgHide',{}),q=norm($('sgQ').value);let no=0;
-  const G={zh:'華語',tw:'台語',en:'英語'};
+  const G={zh:'華語',tw:'台語',en:'外語'};
   $('sgList').innerHTML=sgRows.map(r=>{const on=!hide[r.singer_name];if(on)no++;if(q&&!norm(r.singer_name).includes(q))return '';return edRow(r.singer_name,on,no,T(r.singer_name),G[r.g]||'',r._add?'點播加入':'')}).join('')||'<div class="lempty">找不到</div>';
   $('sgList').classList.toggle('q',!!q);$('sgCnt').textContent=`（顯示 ${no} 位）`;
 }
@@ -1935,7 +1942,7 @@ bindEd($('sgList'),{
     store.set('ktv.sgOrder',ks);cfgDirty=true;const m=new Map(sgRows.map(r=>[r.singer_name,r]));sgRows=ks.map(n=>m.get(n)).filter(Boolean);drawSingerEd()}
 });
 $('sgQ').oninput=()=>drawSingerEd();
-$('sgReset').onclick=()=>{if(!confirm('把歌手排行恢復成預設 150 位？'))return;try{localStorage.removeItem('ktv.sgOrder');localStorage.removeItem('ktv.sgHide');localStorage.removeItem('ktv.sgAdd')}catch(e){}cfgDirty=true;phSingers=null;openSingerEd();toast('已恢復預設')};
+$('sgReset').onclick=()=>{if(!confirm('把歌手排行恢復成預設名單？'))return;try{localStorage.removeItem('ktv.sgOrder');localStorage.removeItem('ktv.sgHide');localStorage.removeItem('ktv.sgAdd')}catch(e){}cfgDirty=true;phSingers=null;openSingerEd();toast('已恢復預設')};
 /* 點播記錄 */
 function fillPlays(){
   const p=Object.values(store.get('ktv.plays',{})).sort((a,b)=>b.n-a.n||b.last-a.last),tot=p.reduce((a,x)=>a+x.n,0);
@@ -2022,7 +2029,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261226011035';
+const BUILD='20261226023527';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(k!=='ktv-lib'&&k!=='ktv-pics')await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
@@ -2156,9 +2163,11 @@ function pubApply(P){
 /* 公版照片檔較大：每個版本只下載一次 */
 async function picFile(v){const u='public-pics.json?t='+v;try{const c=await caches.open('ktv-pics'),h=await c.match(u);if(h)return h;const r=await fetch(u);if(r.ok){for(const k of await c.keys())await c.delete(k);await c.put(u,r.clone())}return r}catch(e){return fetch(u)}}
 let pubBusy=false,pubSeen='',pubErr='';
+/* 已經在公版上的照片就不必再佔這支手機的空間 */
+function picTrim(){const was=picSig(),clean=was===store.get('ktv.picSig','');let n=0;for(const k in sgPic)if(sgPic[k]&&sgPic[k]===pubPic[k]){delete sgPic[k];n++}if(n){store.set('ktv.sgPic',sgPic);if(clean)store.set('ktv.picSig',picSig())}}
 async function pubLoad(){try{const r=await fetch('public.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const P=await r.json();
   if(pubApply(P)){clearHot();phSingers=null;pubSeen='';try{refreshHot()}catch(e){}if(lv==='phome')renderPHome()}
-  if(P.pics&&store.get('ktv.pubPicV',0)!==P.pics||P.pics&&!Object.keys(pubPic).length){const q=await picFile(P.pics);if(q.ok){pubPic=await q.json();store.set('ktv.pubPicV',P.pics);if(lv==='phome')renderPHome()}}}catch(e){}}
+  if(P.pics&&(store.get('ktv.pubPicV',0)<P.pics||!Object.keys(pubPic).length)){const q=await picFile(P.pics);if(q.ok){pubPic=pNorm(await q.json());store.set('ktv.pubPicV',P.pics);picTrim();if(lv==='phome')renderPHome()}}}catch(e){}}
 const b64=t=>{const u=new TextEncoder().encode(t);let o='';for(let i=0;i<u.length;i+=8192)o+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(o)};
 async function ghPut(name,text,tok){
   const h={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
@@ -2168,9 +2177,10 @@ async function ghPut(name,text,tok){
 const picSig=()=>JSON.stringify(Object.keys(sgPic).sort().map(k=>[k,sgPic[k].length]));
 async function pubSend(){
   const tok=localStorage.getItem('ktv.ghTok');if(!tok||pubBusy)return false;pubBusy=true;pubErr='';
-  try{const L=store.get('ktv.pubLast',null)||{},m=pubMine(),P={...m,v:Date.now(),rankV:store.get('ktv.rankV',0),pics:L.pics||0},ps=picSig();
-    if(ps!=='[]'&&ps!==store.get('ktv.picSig','')){const a={...pubPic,...sgPic};for(const k in a)if(!a[k])delete a[k];await ghPut('public-pics.json',JSON.stringify(a),tok);P.pics=P.v;pubPic=a;store.set('ktv.pubPicV',P.pics);store.set('ktv.picSig',ps)}
-    await ghPut('public.json',JSON.stringify(P),tok);store.set('ktv.pubLast',P);toast('已發佈到公版，約一分鐘後大家都會看到');return true}
+  try{await pubLoad();if((store.get('ktv.pubLast',null)||{}).pics&&!Object.keys(pubPic).length)throw 0; /* 先接上最新公版，避免蓋掉別人的照片 */
+    const L=store.get('ktv.pubLast',null)||{},m=pubMine(),P={...m,v:Date.now(),rankV:store.get('ktv.rankV',0),pics:L.pics||0},ps=picSig();
+    if(ps!=='[]'&&ps!==store.get('ktv.picSig','')){const a={...pubPic,...sgPic};for(const k in a)if(!a[k])delete a[k];await ghPut('public-pics.json',JSON.stringify(a),tok);P.pics=P.v;pubPic=a}
+    await ghPut('public.json',JSON.stringify(P),tok);store.set('ktv.pubLast',P);if(P.pics===P.v){store.set('ktv.pubPicV',P.pics);store.set('ktv.picSig',ps)}toast('已發佈到公版，約一分鐘後大家都會看到');return true}
   catch(e){pubErr=e===401?'金鑰無效或過期，請重新設定':e===403||e===404?'金鑰沒有 ktv 的 Contents 寫入權限':'發佈失敗，請檢查網路';toast(pubErr);return false}
   finally{pubBusy=false;if(cfgPg==='pub')fillPub()}
 }
