@@ -195,10 +195,11 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .srow .b-add{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
 .srow .lg.rl{background:#3b1530;color:var(--acc)}
 .srow .valt{font:inherit;font-size:.78em;margin-left:.4em;white-space:nowrap;padding:0 .55em;border-radius:99px;border:1px solid #6c5a86;background:transparent;color:#cdb8ef;vertical-align:.05em;line-height:1.5}
-.srow .valt{padding:0 .45em}@media (orientation:portrait){.srow .valt .vlo{display:none}}
+.srow .valt{padding:.05em .6em;height:auto!important;min-height:0!important;width:auto!important;font-size:.72em!important;line-height:1.45;border-radius:.6em}
 .srow .mvi{font-style:normal;font-size:.55em;font-weight:800;letter-spacing:.02em;margin-left:.4em;padding:.05em .4em;border-radius:.35em;background:#ff4f8b;color:#fff;vertical-align:.25em}
 .srow .t .s{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}.srow .t .s .sgn{white-space:normal}
 .scroll:not(.fit)>.srow{height:auto;min-height:var(--row);padding:.35rem 0}
+.scroll:not(.fit)>.srow .n{white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}
 .srow .t .s:has(.valt){display:flex;flex-wrap:wrap;align-items:center;gap:.25em .4em}.srow .t .s:has(.valt)>.dl1,.srow .valt{flex:none;margin-left:0}
 .srow.alt{background:#ffffff08}.srow.alt .t{padding-left:1.1em}.srow.alt .n{font-size:.92em;opacity:.9}
 .srow .dl1{display:inline-block;font-size:.78em;padding:0 .35em;margin-left:.4em;border-radius:.35em;background:#173a2a;color:#5fe0a0;vertical-align:.05em}
@@ -256,6 +257,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 #lpSearch #sRecent img,#lpSearch #sRecent .ph{flex:none;width:3.6rem;height:3.6rem;border-radius:50%;object-fit:cover;background:var(--line);display:grid;place-items:center;font-size:1.4rem;font-weight:700}
 #sRecent span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #lpSearch .sbox2 #sBack2{align-self:stretch;height:auto!important;font-size:1.1rem!important;flex:none;width:auto;min-width:4.8rem;white-space:nowrap;display:block;height:3rem;padding:0 1rem;border-radius:999px;border:0;background:var(--acc2);color:#000;font:inherit;font-weight:700;font-size:1.05rem;margin-left:.4rem}
+.pager .verp{display:flex;gap:.4rem;margin-left:auto}.pager .verp button{height:2.4rem;padding:0 .9rem;border-radius:999px;border:1px solid var(--line);background:var(--line);color:var(--ink);font:inherit;font-size:1rem}.pager .verp button.on{background:var(--acc2);border-color:var(--acc2);color:#000;font-weight:700}
 .pager.sgp .ver{display:flex;gap:.3rem;margin-left:auto}.pager.sgp .ver button{width:auto;padding:0 .8rem}.pager.sgp .ver button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .pager .sgh{display:flex;align-items:center;gap:.5rem;margin-right:2.5rem;min-width:0;color:var(--acc2);font-weight:700}
 .pager .sgh img{width:2.2rem;height:2.2rem;border-radius:50%;object-fit:cover;background:var(--line);flex:none}
@@ -1103,7 +1105,7 @@ function scrStep(box,d){const max=box.scrollHeight-box.clientHeight;let t=box.sc
 
 function songRowL(s,i){
   const tag=langTag(s.lang),f=isFav(s);
-  return `<div class="srow${s._alt?' alt':''}" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="in"><div class="t"><div class="n">${esc(String(s.picture_type)==='1'?T(s.song_name||s.songname).replace(/\s*[（(]MTV[)）]/i,''):T(s.song_name||s.songname))}${tag?`<span class="lg">${tag}</span>`:''}${String(s.picture_type)==='1'?'<i class="mvi" title="原版MV">MV</i>':''}</div><div class="s"><span class="sgn">${esc(T(s.singer_name||s.singername))}</span>${isLocal(s)?'<span class="dl1">已下載</span>':''}${s._nAlt?`<button class="valt" data-alt="${esc(s._gk)}">${altOpen.has(s._gk)?'收起':`+${s._nAlt}<span class="vlo"> 版本</span>`}</button>`:''}</div></div>`+
+  return `<div class="srow${s._alt?' alt':''}" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="in"><div class="t"><div class="n">${esc(String(s.picture_type)==='1'?T(s.song_name||s.songname).replace(/\s*[（(]MTV[)）]/i,''):T(s.song_name||s.songname))}${tag?`<span class="lg">${tag}</span>`:''}${String(s.picture_type)==='1'?'<i class="mvi" title="原版MV">MV</i>':''}</div><div class="s"><span class="sgn">${esc(T(s.singer_name||s.singername))}</span>${isLocal(s)?'<span class="dl1">已下載</span>':''}${s._nAlt?`<button class="valt" data-alt="${esc(s._gk)}">${altOpen.has(s._gk)?'收起':'其他版本'}</button>`:''}</div></div>`+
     `<button class="b-alb" data-a="alb" data-i="${i}"><span class="lo">歷年專輯</span><span class="sh">歷年</span></button><button class="b-fav${f?' on':''}" data-a="fav" data-i="${i}">收藏</button>`+
     `<button data-a="top" data-i="${i}">插播</button><button class="b-add" data-a="add" data-i="${i}">點歌</button></div></div>`;
 }
@@ -1202,7 +1204,7 @@ function renderSearchLeft(){
   {const L=!swipe()&&sKind==='singer'&&lv==='singer'&&!detail(),f=$('sFilt'),sg=!swipe()&&sMode==='singerSongs';$('lpSearch').classList.toggle('sgk',L);
    if(L&&f.parentNode!==$('sPager').parentNode)$('sPager').before(f);else if(!L&&f.parentNode!==$('sKb').parentNode)$('sKb').after(f);
    f.classList.toggle('hide',L&&sMode!=='singers');
-   const pr=swipe()&&lv==='search';
+   const pr=swipe()&&lv==='singer'&&sMode==='singers';
    $('sBack2').classList.toggle('hide',!(sg||pr));
    {const R=store.get('ktv.recentSg',[]),el=$('sRecent'),show=pr&&sMode!=='singerSongs'&&R.length>0;el.classList.toggle('hide',!show);
     if(show)el.innerHTML=R.map((r,i)=>`<button data-r="${i}">${r.img?`<img alt="" src="${esc(r.img)}" onerror="this.outerHTML='<div class=ph>${esc(T(r.name)[0]||'')}</div>'">`:`<div class="ph">${esc(T(r.name)[0]||'')}</div>`}<span>${esc(T(r.name))}</span></button>`).join('')}
@@ -1426,7 +1428,7 @@ function renderSearchRight(){
   let list=sItems.filter(lenPass(sLen));
   if(sMode==='singerSongs'&&!swipe()&&sSgQ.trim())list=list.filter(sgMatch(sSgQ));
   if(sVer==='live')list=list.filter(isLive);
-  if(sMode==='singerSongs'&&sVer&&sVer!=='live')list=list.filter(x=>sVer==='mtv'?/MTV/i.test(x.song_name||''):/演唱[會会]|live/i.test(x.song_name||''));
+  if(sMode==='singerSongs'&&sVer&&sVer!=='live')list=list.filter(x=>String(x.picture_type)==='1'||/MTV/i.test(x.song_name||''));
   if(detail()){const q=$('sQ').value.trim().toLowerCase();if(q){const qt=T(q);list=list.filter(s=>{const a=(s.song_name||'').toLowerCase(),b=T(s.song_name||'').toLowerCase();return a.includes(q)||b.includes(qt)||b.includes(q)})}}
   list=dedupe(list);
   let rows=1;if(swipe())unfit(box);else rows=fitScroll(box,'--row',[sMode,sTitle,sLen,sSgQ,list.length,(list[0]||{}).song_no].join('|'));
@@ -1440,7 +1442,7 @@ function renderSearchRight(){
     const cnt=`共 <b>${list.length}${sCapped?'+':''}</b> 首　${list.length?sPage+1:0}/${pages}`;
     const VER=[['','全部'],['mtv','MTV'],['live','演唱會']];
     pg.innerHTML=`<span class="sgh">${sImg?`<img alt="" src="${esc(sImg)}" onerror="this.remove()">`:''}<span>${esc(T(sTitle))}</span></span><span class="cnt">${cnt}</span><span class="ver">${VER.map(([v,l])=>`<button data-ver="${v}" class="${sVer===v?'on':''}">${l}</button>`).join('')}</span><button data-p="-1" aria-label="上一頁">${IC.prev}</button><button data-p="1" aria-label="下一頁">${IC.next}</button>`;
-  }else{pg.dataset.sg='';pg.innerHTML=swipe()?`<span class="cnt">共 <b>${list.length}${sCapped?'+':''}</b> 首</span>`:pagerHTML(list.length,sPage,pages,sCapped)}
+  }else{pg.dataset.sg='';pg.innerHTML=swipe()?`<span class="cnt">共 <b>${list.length}${sCapped?'+':''}</b> 首</span>`+(sMode==='singerSongs'?`<span class="verp">${[['','全部'],['mtv','MV'],['live','演唱會']].map(([v,l])=>`<button data-ver="${v}" class="${sVer===v?'on':''}">${l}</button>`).join('')}</span>`:''):pagerHTML(list.length,sPage,pages,sCapped)}
   $('sLens').innerHTML=lensHTML(sLen);
 }
 $('sPager').onclick=e=>{const b=e.target.closest('button');if(!b)return;
@@ -1812,7 +1814,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261225225458';
+const BUILD='20261225230508';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
