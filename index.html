@@ -119,7 +119,6 @@ h2{font-size:16px;margin:14px 0 4px;color:var(--acc2)}
 </section>
 
 <section id="v-queue" class="hide">
-  <div class="hint">「置頂」把歌移到下一首；「刪除」從已點清單移除。</div>
   <div id="queue"></div>
   <h2>已唱</h2>
   <div id="sung"></div>
@@ -196,10 +195,15 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .srow .lg.rl{background:#3b1530;color:var(--acc)}
 .srow .valt{font:inherit;font-size:.78em;margin-left:.4em;white-space:nowrap;padding:0 .55em;border-radius:99px;border:1px solid #6c5a86;background:transparent;color:#cdb8ef;vertical-align:.05em;line-height:1.5}
 .srow .valt{padding:.05em .6em;height:auto!important;min-height:0!important;width:auto!important;font-size:.72em!important;line-height:1.45;border-radius:.6em}
-.srow .mvi{font-style:normal;font-size:.55em;font-weight:800;letter-spacing:.02em;margin-left:.4em;padding:.05em .4em;border-radius:.35em;background:#ff4f8b;color:#fff;vertical-align:.25em}
+.srow .n{display:flex;align-items:center}.srow .n>.nt{overflow:hidden;text-overflow:ellipsis;min-width:0}.srow .n>.lg,.srow .n>.mvi{flex:none}
+.srow.alt .mvi{font-size:.7em}
+.mvi.lv{background:#7b5cff!important}.mvi.no{background:#5a5068!important}
+.song .mvi,.srow .mvi{font-style:normal;font-size:.55em;font-weight:800;letter-spacing:.02em;margin-left:.4em;padding:.05em .4em;border-radius:.35em;background:#ff4f8b;color:#fff;vertical-align:.25em}
 .srow .t .s{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}.srow .t .s .sgn{white-space:normal}
 .scroll:not(.fit)>.srow{height:auto;min-height:var(--row);padding:.35rem 0}
-.scroll:not(.fit)>.srow .n{white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}
+.scroll:not(.fit)>.srow .in{height:auto}
+#sList.grid1.scroll:not(.fit){display:block}#sList.grid1.scroll:not(.fit)>.srow{box-sizing:border-box}
+.scroll:not(.fit)>.srow .n{white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;line-height:1.25}
 .srow .t .s:has(.valt){display:flex;flex-wrap:wrap;align-items:center;gap:.25em .4em}.srow .t .s:has(.valt)>.dl1,.srow .valt{flex:none;margin-left:0}
 .srow.alt{background:#ffffff08}.srow.alt .t{padding-left:1.1em}.srow.alt .n{font-size:.92em;opacity:.9}
 .srow .dl1{display:inline-block;font-size:.78em;padding:0 .35em;margin-left:.4em;border-radius:.35em;background:#173a2a;color:#5fe0a0;vertical-align:.05em}
@@ -252,6 +256,10 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .sgrid button{position:relative}.sgrid .rkb{position:absolute;top:.15rem;left:.15rem;min-width:1.5rem;height:1.5rem;border-radius:1rem;background:var(--line);color:var(--ink);font-style:normal;font-size:.85rem;font-weight:700;display:grid;place-items:center;padding:0 .3rem}.sgrid .rkb.t3{background:var(--acc2);color:#000}
 #lpSearch.sgk #sKind{display:none}
 .sr>#sFilt{display:flex;flex-wrap:nowrap;gap:.4rem;margin-bottom:.4rem}.sr>#sFilt button{flex:1;background:var(--line);border-color:var(--line);font-size:1.25rem;color:var(--ink)}.sr>#sFilt button.on{background:var(--acc2);border-color:var(--acc2);color:#000;font-weight:700}
+#sHist .hh{display:flex;align-items:center;justify-content:space-between;color:var(--mute);font-size:1rem;padding:.3rem .1rem .5rem}
+#sHist .hl{display:flex;flex-wrap:wrap;gap:.5rem}
+#lpSearch #sHist button{height:2.6rem;padding:0 1rem;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:1.1rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lpSearch #sHist .hh button{height:2rem;padding:0 .8rem;font-size:.95rem;color:var(--mute)}
 #sRecent{display:flex;gap:.7rem;overflow-x:auto;padding:.2rem .1rem .5rem;scrollbar-width:none}#sRecent::-webkit-scrollbar{display:none}
 #lpSearch #sRecent button{height:auto;min-height:0;border-radius:0;flex:none;display:flex;flex-direction:column;align-items:center;gap:.2rem;width:4.6rem;border:0;background:none;color:var(--ink);font:inherit;font-size:.9rem;padding:0}
 #lpSearch #sRecent img,#lpSearch #sRecent .ph{flex:none;width:3.6rem;height:3.6rem;border-radius:50%;object-fit:cover;background:var(--line);display:grid;place-items:center;font-size:1.4rem;font-weight:700}
@@ -452,6 +460,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
             <button id="sBack2" class="hide">返回</button>
           </div>
           <div id="sRecent" class="hide"></div>
+          <div id="sHist" class="hide"></div>
           <div class="seg" id="sKind">
             <button data-k="song" class="on">歌名</button><button data-k="singer">歌手</button>
             <span class="sep"></span>
@@ -643,7 +652,8 @@ try{if(window.OpenCC)tw=OpenCC.Converter({from:'cn',to:'tw'})}catch(e){}
 const T=s=>tw(String(s??''));
 /* ---- 同一首歌的多個版本：每組只顯示一個（你指定的 → 已下載 → 主曲庫 MTV → 主曲庫其他 → 其他來源） ---- */
 const isLive=s=>LIVE.test(s.song_name||s.songname||'')||String(s.picture_type)==='2';
-const JUNK=/romanise|\bDJ|DJ[^a-z]|rmx|remix|mix\b|仿|伴奏|視頻版|视频版|純音樂|纯音乐/i,LIVE=/演唱[會会]|\blive\b|live版|現場|现场|跨年|春晚/i;
+const ROM=/romani[sz]e/i;
+const JUNK=/romani[sz]e|\bDJ|DJ[^a-z]|rmx|remix|mix\b|仿|伴奏|視頻版|视频版|純音樂|纯音乐/i,LIVE=/演唱[會会]|\d\d演|\blive\b|live版|現場|现场|跨年|春晚/i;
 function verKey(s){const n=s.song_name||s.songname||'',g=s.singer_name||s.singername||'';
   return T(n).replace(/[（(\[【].*?[)）\]】]/g,'').replace(/\s+/g,'').toLowerCase()+'|'+T(g.split(/[,，、&＆\/]/)[0]).trim().toLowerCase()+'|'+(isLive(s)?'L':'')}
 /* picture_type：1＝原版 MV 畫面、2＝演唱會／現場、5＝背景畫面（非原版）、6＝DJ */
@@ -651,17 +661,33 @@ const PT={1:'原版MV',2:'現場',4:'背景畫面',5:'背景畫面',6:'DJ'};
 function verScore(s){const n=s.song_name||'',pt=String(s.picture_type||'');let v=0;
   if(isLocal(s))v+=100;if(pt==='1')v+=60;else if(pt==='5'||pt==='4')v-=40;else if(pt==='6')v-=200;
   if(/MTV/i.test(n))v+=10;if(JUNK.test(n))v-=300;return v}
+/* 歌名：把 (MTV)、(演唱會)、(04演) 收成小圖示，不佔標題 */
+const nameOf=s=>T(s.song_name||s.songname);
+const isMV=s=>{const n=s.song_name||s.songname||'';return !isLive(s)&&!/DJ/i.test(n)&&(String(s.picture_type)==='1'||/MTV/i.test(n))};
+const cleanT=s=>{const n=nameOf(s),c=n.replace(/\s*[（(]\s*(MTV|演唱會版?|\d\d演|live版?|現場版?)\s*[)）]/gi,'').trim();return c||n};
+function titleHTML(s,mid=''){
+  const n=nameOf(s),live=isLive(s),yr=(n.match(/(\d\d)演/)||[])[1],pt=String(s.picture_type||'');let b='';
+  if(live)b=`<i class="mvi lv">${(s._alt||altOpen.has(s._gk))&&yr?yr:''}${/演唱|\d\d演/.test(n)?'演唱會':'現場'}</i>`;
+  else if(isMV(s))b=`<i class="mvi">MV${s._mvn>1?' '+s._mvn:''}</i>`;
+  else if(s._alt&&(pt==='4'||pt==='5'))b='<i class="mvi no">非MV</i>';
+  return `<span class="nt">${esc(cleanT(s))}</span>${mid}${b}`}
+/* 拼音字幕版（romanise）：同一首歌只要有別的版本就不顯示；只有拼音版時留一個 */
+function dropRoman(list){
+  const base=s=>verKey(s).replace(/\|L?$/,''),has=new Set(),one=new Set();
+  list.forEach(s=>{if(!ROM.test(s.song_name||''))has.add(base(s))});
+  return list.filter(s=>{if(!ROM.test(s.song_name||''))return true;const k=base(s);if(has.has(k)||one.has(k))return false;one.add(k);return true})}
 let verSize={};const altOpen=new Set();
 function dedupe(list){
+  list=dropRoman(list);
   const pick=store.get('ktv.verPick',{}),g=new Map(),order=[];
   list.forEach((x,i)=>{const k=verKey(x);if(!g.has(k)){g.set(k,[]);order.push(k)}g.get(k).push(x)});
   const out=[];
   order.forEach(k=>{const m=g.get(k);verSize[k]=m.length;
     let rep=m.find(x=>x.song_no===pick[k]);
     if(!rep){rep=m[0];let b=verScore(rep);m.forEach(x=>{const v=verScore(x);if(v>b){b=v;rep=x}})}
-    const alts=m.filter(x=>x!==rep);
+    const alts=m.filter(x=>x!==rep).sort((a,b)=>verScore(b)-verScore(a));let mv=isMV(rep)?1:0;
     out.push({...rep,_gk:k,_nAlt:alts.length});
-    if(alts.length&&altOpen.has(k))alts.forEach(a=>out.push({...a,_gk:k,_alt:1}));
+    if(alts.length&&altOpen.has(k))alts.forEach(a=>out.push({...a,_gk:k,_alt:1,_mvn:isMV(a)?++mv:0}));
   });
   return out;
 }
@@ -869,7 +895,7 @@ $('singers').onclick=e=>{
 };
 function songRow(s,extra){
   const tag=s.lang==='2'?'粵':s.lang==='3'?'台':s.lang==='4'?'英':s.lang==='5'?'日':s.lang==='6'?'韓':'';
-  return `<div class="song" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="t"><div class="n">${esc(T(s.song_name||s.songname))}${tag?`<span class="tag">${tag}</span>`:''}</div><div class="s">${esc(T(s.singer_name||s.singername))}${'localexist' in s&&!isLocal(s)?'<span class="tag dw">下載中</span>':isLocal(s)?'<span class="tag dl">已下載</span>':''}</div></div>${extra}</div>`;
+  return `<div class="song" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="t"><div class="n">${titleHTML(s,tag?`<span class="tag">${tag}</span>`:'')}</div><div class="s">${esc(T(s.singer_name||s.singername))}${'localexist' in s&&!isLocal(s)?'<span class="tag dw">下載中</span>':isLocal(s)?'<span class="tag dl">已下載</span>':''}</div></div>${extra}</div>`;
 }
 function renderResults(){
   const vis=items.map((s,i)=>[s,i]).filter(([s])=>passLen(s));
@@ -894,7 +920,7 @@ async function order(s,top){
     if(top){
       await new Promise(r=>setTimeout(r,700));
       const k=await post('/wechat_client/areadysong',{mac:dev.mac,roomid:dev.id,msgtype:'order_insert',songid:sid(s)});
-      toast(k.status===200?'已插播：'+T(s.song_name):'已點歌，但置頂失敗');
+      toast(k.status===200?'已插播：'+T(s.song_name):'已點歌，但插播失敗');
     }else toast('已點：'+T(s.song_name));
     refreshCount();
   }catch(e){toast('連不到點歌伺服器')}
@@ -957,8 +983,8 @@ async function loadQueue(){
 let sungList=[];
 function renderQueue(){
   const ex=(i,arr)=>`<button class="sec" data-alb="${i}" data-l="${arr}">專輯</button><button class="sec${isFav(arr==='q'?queue[i]:sungList[i])?' fv':''}" data-fav="${i}" data-l="${arr}">收藏</button>`;
-  $('queue').innerHTML=queue.length?queue.map((s,i)=>`<div class="${i===0?'playing':''}">`+songRow(s,ex(i,'q')+(i===0?'<span class="tag">播放中</span>':`<button class="sec" data-ins="${i}">置頂</button><button class="del" data-del="${i}">刪除</button>`))+'</div>').join(''):'<div class="empty">還沒有點歌</div>';
-  $('sung').innerHTML=sungList.length?sungList.slice(0,30).map((s,i)=>songRow(s,ex(i,'s')+`<button class="add" data-re="${i}">再點</button>`)).join(''):'<div class="empty">還沒有唱過的歌</div>';
+  $('queue').innerHTML=queue.length?queue.map((s,i)=>`<div class="${i===0?'playing':''}">`+songRow(s,ex(i,'q')+(i===0?'<span class="tag">播放中</span>':`<button class="sec" data-ins="${i}">插播</button><button class="del" data-del="${i}">刪除</button>`))+'</div>').join(''):'<div class="empty">還沒有點歌</div>';
+  $('sung').innerHTML=sungList.length?sungList.slice(0,30).map((s,i)=>songRow(s,ex(i,'s')+`<button class="sec" data-reins="${i}">插播</button><button class="add" data-re="${i}">再點</button>`)).join(''):'<div class="empty">還沒有唱過的歌</div>';
 }
 function queueExtra(b){
   const arr=b.dataset.l==='s'?sungList:queue;
@@ -972,11 +998,11 @@ $('queue').onclick=async e=>{
   const msgtype=b.dataset.ins!==undefined?'order_insert':'order_del';
   try{
     const j=await post('/wechat_client/areadysong',{mac:dev.mac,roomid:dev.id,msgtype,songid:sid(s)});
-    toast(j.status===200?(msgtype==='order_insert'?'已置頂':'已刪除'):(j.message||'操作失敗'));
+    toast(j.status===200?(msgtype==='order_insert'?'已插播':'已刪除'):(j.message||'操作失敗'));
     setTimeout(loadQueue,600);
   }catch(e){toast('連不到點歌伺服器')}
 };
-$('sung').onclick=e=>{const b=e.target.closest('button');if(!b||queueExtra(b))return;if(b.dataset.re!==undefined)order(sungList[+b.dataset.re],false)};
+$('sung').onclick=e=>{const b=e.target.closest('button');if(!b||queueExtra(b))return;if(b.dataset.reins!==undefined)order(sungList[+b.dataset.reins],true);else if(b.dataset.re!==undefined)order(sungList[+b.dataset.re],false)};
 
 /* ---------- 歌單 ---------- */
 let listsLoaded=false,lists=[],curList=null,lpage=1,lsongs=[],lmore=false;
@@ -1105,7 +1131,7 @@ function scrStep(box,d){const max=box.scrollHeight-box.clientHeight;let t=box.sc
 
 function songRowL(s,i){
   const tag=langTag(s.lang),f=isFav(s);
-  return `<div class="srow${s._alt?' alt':''}" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="in"><div class="t"><div class="n">${esc(String(s.picture_type)==='1'?T(s.song_name||s.songname).replace(/\s*[（(]MTV[)）]/i,''):T(s.song_name||s.songname))}${tag?`<span class="lg">${tag}</span>`:''}${String(s.picture_type)==='1'?'<i class="mvi" title="原版MV">MV</i>':''}</div><div class="s"><span class="sgn">${esc(T(s.singer_name||s.singername))}</span>${isLocal(s)?'<span class="dl1">已下載</span>':''}${s._nAlt?`<button class="valt" data-alt="${esc(s._gk)}">${altOpen.has(s._gk)?'收起':'其他版本'}</button>`:''}</div></div>`+
+  return `<div class="srow${s._alt?' alt':''}" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="in"><div class="t"><div class="n">${titleHTML(s,tag?`<span class="lg">${tag}</span>`:'')}</div><div class="s"><span class="sgn">${esc(T(s.singer_name||s.singername))}</span>${isLocal(s)?'<span class="dl1">已下載</span>':''}${s._nAlt?`<button class="valt" data-alt="${esc(s._gk)}">${altOpen.has(s._gk)?'收起':'其他版本'}</button>`:''}</div></div>`+
     `<button class="b-alb" data-a="alb" data-i="${i}"><span class="lo">歷年專輯</span><span class="sh">歷年</span></button><button class="b-fav${f?' on':''}" data-a="fav" data-i="${i}">收藏</button>`+
     `<button data-a="top" data-i="${i}">插播</button><button class="b-add" data-a="add" data-i="${i}">點歌</button></div></div>`;
 }
@@ -1115,6 +1141,7 @@ function lensHTML(cur){
 }
 function songAction(a,s,rerender){
   if(!s)return;
+  saveHist();
   if(a==='add')order(s,false);
   else if(a==='top')order(s,true);
   else if(a==='fav'){toggleFav(s);rerender()}
@@ -1187,6 +1214,11 @@ function openSearch(kind,sex,blank){
   renderSearchLeft();runSearch();
 }
 function fixIme(){if(swipe())sIme='txt';else if(sIme==='txt'&&!$('sQ').value)sIme='zy'}
+/* 直式搜尋歌名：搜尋紀錄 */
+const songPg=()=>swipe()&&lv==='search'&&sKind==='song'&&sMode==='songs';
+function updHist(){const H=store.get('ktv.hist',[]),el=$('sHist'),show=songPg()&&!$('sQ').value.trim()&&H.length>0;el.classList.toggle('hide',!show);
+  if(show)el.innerHTML=`<div class="hh"><span>搜尋紀錄</span><button data-hc="1">清除紀錄</button></div><div class="hl">${H.map((h,i)=>`<button data-h="${i}">${esc(h)}</button>`).join('')}</div>`}
+function saveHist(){if(!songPg())return;const q=$('sQ').value.trim();if(!q)return;store.set('ktv.hist',[q,...store.get('ktv.hist',[]).filter(h=>h!==q)].slice(0,12))}
 function renderSearchLeft(){
   $('lpSearch').classList.toggle('sd',detail());
   $('lpSearch').classList.toggle('sg',swipe()&&sKind==='singer'&&!detail());
@@ -1205,7 +1237,7 @@ function renderSearchLeft(){
    if(L&&f.parentNode!==$('sPager').parentNode)$('sPager').before(f);else if(!L&&f.parentNode!==$('sKb').parentNode)$('sKb').after(f);
    f.classList.toggle('hide',L&&sMode!=='singers');
    const pr=swipe()&&lv==='singer'&&sMode==='singers';
-   $('sBack2').classList.toggle('hide',!(sg||pr));
+   $('sBack2').classList.toggle('hide',!(sg||pr||songPg()));updHist();
    {const R=store.get('ktv.recentSg',[]),el=$('sRecent'),show=pr&&sMode!=='singerSongs'&&R.length>0;el.classList.toggle('hide',!show);
     if(show)el.innerHTML=R.map((r,i)=>`<button data-r="${i}">${r.img?`<img alt="" src="${esc(r.img)}" onerror="this.outerHTML='<div class=ph>${esc(T(r.name)[0]||'')}</div>'">`:`<div class="ph">${esc(T(r.name)[0]||'')}</div>`}<span>${esc(T(r.name))}</span></button>`).join('')}
    if(sg){q.placeholder=`搜尋 ${T(sTitle)} 的歌...`;q.value=sSgQ}}
@@ -1231,8 +1263,12 @@ $('sKb').onclick=e=>{
   queueSearch();
 };
 $('sQ').addEventListener('input',e=>{if(sgTyping()){sSgQ=$('sQ').value;sPage=0;sgFilterPrep().then(renderSearchRight);return}queueSearch(e)});
-$('sClr').onclick=()=>{$('sQ').value='';if(sgTyping()){sSgQ='';renderSearchRight();return}queueSearch(0)};
-$('sBack2').onclick=()=>{if(sMode==='singerSongs')$('sTtl').onclick({target:$('sBack2')});else{$('sQ').blur();setLv(swipe()?'phome':'home')}};
+$('sQ').addEventListener('input',updHist);
+$('sQ').addEventListener('change',saveHist);
+$('sHist').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.hc){store.set('ktv.hist',[]);updHist();return}
+  const h=store.get('ktv.hist',[])[+b.dataset.h];if(h){$('sQ').value=h;saveHist();updHist();$('sQ').blur();queueSearch(0)}};
+$('sClr').onclick=()=>{saveHist();$('sQ').value='';if(sgTyping()){sSgQ='';renderSearchRight();return}queueSearch(0)};
+$('sBack2').onclick=()=>{if(sMode==='singerSongs')$('sTtl').onclick({target:$('sBack2')});else{saveHist();$('sQ').blur();setLv(swipe()?'phome':'home')}};
 $('sRecent').onclick=e=>{const b=e.target.closest('button[data-r]');if(!b)return;const r=store.get('ktv.recentSg',[])[+b.dataset.r];if(r){sPrevQ=$('sQ').value;openSingerSongs(r.name,r.img)}};
 $('sFilt').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.t==='c')sCat=sCat===b.dataset.v?'':b.dataset.v;
@@ -1427,8 +1463,8 @@ function renderSearchRight(){
   box.classList.remove('sgrid');box.classList.add('grid1');box.classList.toggle('scroll',swipe());
   let list=sItems.filter(lenPass(sLen));
   if(sMode==='singerSongs'&&!swipe()&&sSgQ.trim())list=list.filter(sgMatch(sSgQ));
-  if(sVer==='live')list=list.filter(isLive);
-  if(sMode==='singerSongs'&&sVer&&sVer!=='live')list=list.filter(x=>String(x.picture_type)==='1'||/MTV/i.test(x.song_name||''));
+  if(sMode==='singerSongs'&&sVer==='live')list=list.filter(isLive);
+  if(sMode==='singerSongs'&&sVer&&sVer!=='live')list=list.filter(isMV);
   if(detail()){const q=$('sQ').value.trim().toLowerCase();if(q){const qt=T(q);list=list.filter(s=>{const a=(s.song_name||'').toLowerCase(),b=T(s.song_name||'').toLowerCase();return a.includes(q)||b.includes(qt)||b.includes(q)})}}
   list=dedupe(list);
   let rows=1;if(swipe())unfit(box);else rows=fitScroll(box,'--row',[sMode,sTitle,sLen,sSgQ,list.length,(list[0]||{}).song_no].join('|'));
@@ -1519,7 +1555,7 @@ async function fetchCat(i){
     return out;
   }
   if(CATS[i][1]==='NEW'){await ensureHotData();return ((seedData||{}).newrel||[]).map(s=>({...s}))}
-  return await pullAll('/wechat_service/get_song_data',{play_list_id:CATS[i][1],song_lib_id:lib},300);
+  return dropRoman(await pullAll('/wechat_service/get_song_data',{play_list_id:CATS[i][1],song_lib_id:lib},300));
 }
 window.__cat=i=>fetchCat(i);
 const playX=()=>Math.max(1,+store.get('ktv.playX',3)||3);
@@ -1655,7 +1691,15 @@ async function singerDefault(){
 }
 /* ---------- 設定：歌曲排行／歌手排行／點播記錄 編輯器 ---------- */
 let srLg='zh',srRows=[],sgRows=[];
-async function ensureHotData(){if(!chartData)chartData=await (await fetch('charts.json',{cache:'no-cache'})).json();if(!seedData)seedData=await (await fetch('seed.json',{cache:'no-cache'})).json()}
+async function ensureHotData(){if(!chartData)chartData=await (await fetch('charts.json',{cache:'no-cache'})).json();if(!seedData){seedData=await (await fetch('seed.json',{cache:'no-cache'})).json();try{swapNos(seedData.swap||{})}catch(e){}}}
+/* 歌單換成較好的版本時，把手機裡自訂的排名、移出、點播次數、加進排行一起搬到新歌號 */
+function swapNos(m){
+  const sig=Object.keys(m).length+'|'+Object.keys(m).join('').length;if(store.get('ktv.swapSig','')===sig)return;
+  const o=store.get('ktv.rkOrder',{});for(const l in o)if(Array.isArray(o[l]))o[l]=[...new Set(o[l].map(n=>m[n]||n))];store.set('ktv.rkOrder',o);
+  const d=store.get('ktv.rkDel',{});for(const n in d)if(m[n]){d[m[n]]=d[n];delete d[n]}store.set('ktv.rkDel',d);
+  const p=store.get('ktv.plays',{});for(const n in p)if(m[n]){const x=p[n],y=p[m[n]];p[m[n]]={...x,song_no:m[n],n:(x.n||0)+((y||{}).n||0)};delete p[n]}store.set('ktv.plays',p);
+  const r=store.get('ktv.rkAdd',{});for(const n in r)if(m[n]){r[m[n]]={...r[n],song_no:m[n]};delete r[n]}store.set('ktv.rkAdd',r);
+  store.set('ktv.swapSig',sig)}
 async function fillMenuRanks(){
   const o=store.get('ktv.rkOrder',{}),d=Object.keys(store.get('ktv.rkDel',{})).length;
   $('srState').textContent=(o.zh||o.tw?'自訂順序':'預設')+(d?`・剔除 ${d} 首`:'');
@@ -1814,7 +1858,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261225230508';
+const BUILD='20261225232110';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
