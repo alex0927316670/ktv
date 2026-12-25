@@ -610,6 +610,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
       <button class="mi" data-go="songs"><span>歌曲排行</span><em id="srState"></em></button>
       <button class="mi" data-go="singers"><span>歌手排行</span><em id="rkState"></em></button>
       <button class="mi" data-go="plays"><span>點播記錄</span><em id="pxState"></em></button>
+      <button class="mi" data-go="pub"><span>公版同步</span><em id="pubState"></em></button>
       <button class="mi" data-go="app"><span>安裝成 APP</span><em id="appState"></em></button>
     </div>
     <div class="pg" data-pg="dev" hidden>
@@ -650,6 +651,19 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
       <p class="hint">用這支手機點過的歌。排行榜裡的歌每被點 1 次，就往前 1 名。<span id="pxInfo"></span></p>
       <div class="elist" id="pxList"></div>
       <div class="row"><button id="pxClear">清除全部記錄</button></div>
+    </div>
+    <div class="pg" data-pg="pub" hidden>
+      <p>把這支手機調過的歌曲排行、歌手排行、正確版本和歌手照片，變成所有人看到的公版。</p>
+      <p id="pubInfo"></p>
+      <div id="pubOn" hidden><div class="row"><button class="add" id="pubNow">立刻發佈</button><button id="pubOff">停用發佈</button></div></div>
+      <div id="pubSet">
+        <p class="big"><b>設定自動發佈（只做一次）</b><br>1. 按「取得金鑰」，登入 GitHub<br>2. Token name 隨便填；Expiration 選期限<br>3. Repository access 選 Only select repositories，挑 ktv<br>4. Permissions 加入 Contents，改成 Read and write<br>5. 按 Generate token，複製後貼到下面</p>
+        <div class="row"><button id="pubGet">取得金鑰</button></div>
+        <div class="row ix"><input id="pubTok" type="password" placeholder="貼上金鑰" autocomplete="off"></div>
+        <div class="row"><button class="add" id="pubSave">啟用</button></div>
+        <p>金鑰只存在這支手機，等於這個網站的修改權限，不要傳給別人，也不要貼到聊天裡。</p>
+      </div>
+      <div class="row"><button id="pubCopy">複製我的設定</button></div>
     </div>
     <div class="pg" data-pg="app" hidden>
       <p class="hint" id="appInfo"></p>
@@ -832,11 +846,11 @@ function devStateText(){const e=$('devState');if(!e)return;if(dev){e.textContent
 $('devCopy').onclick=async()=>{if(!dev)return;const t=inviteUrl();
   try{await navigator.clipboard.writeText(t);toast('已複製連結')}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('已複製連結')}catch(_){toast('複製失敗')}ta.remove()}};
 $('devShare').onclick=async()=>{if(!dev)return;const url=inviteUrl();if(navigator.share){try{await navigator.share({title:'KTV 點歌',text:'點這個連結就能用手機點歌：',url})}catch(e){}}else $('devCopy').click()};
-const PGT={app:'安裝成 APP',menu:'設定',dev:'點歌機連線',local:'已下載歌單',songs:'歌曲排行',singers:'歌手排行',plays:'點播記錄'};
+const PGT={pub:'公版同步',app:'安裝成 APP',menu:'設定',dev:'點歌機連線',local:'已下載歌單',songs:'歌曲排行',singers:'歌手排行',plays:'點播記錄'};
 let cfgPg='menu',cfgDirty=false;
 function cfgGo(p){cfgPg=p;document.querySelectorAll('#cfg .pg').forEach(x=>x.hidden=x.dataset.pg!==p);$('cfgTitle').textContent=PGT[p];$('cfgBack').hidden=p==='menu';
-  if(p==='dev')devStateText();if(p==='local')fillLocBox();if(p==='songs')openSongEd();if(p==='singers')openSingerEd();if(p==='plays')fillPlays();if(p==='app')fillApp();if(p==='menu')fillMenu()}
-function fillMenu(){$('appState').textContent=isApp()?'已是 APP':'';devStateText();fillLocBox();if(typeof fillMenuRanks==='function')fillMenuRanks()}
+  if(p==='dev')devStateText();if(p==='local')fillLocBox();if(p==='songs')openSongEd();if(p==='singers')openSingerEd();if(p==='plays')fillPlays();if(p==='app')fillApp();if(p==='pub')fillPub();if(p==='menu')fillMenu()}
+function fillMenu(){$('pubState').textContent=localStorage.getItem('ktv.ghTok')?'自動發佈中':'';$('appState').textContent=isApp()?'已是 APP':'';devStateText();fillLocBox();if(typeof fillMenuRanks==='function')fillMenuRanks()}
 function openCfg(page){if(typeof page!=='string')page=null;cfgShown=true;$('cfgUrl').value='';$('cfg').classList.remove('hide');cfgGo(page||(dev?'menu':'dev'))}
 $('btnCfg').onclick=openCfg;
 $('cfgCancel').onclick=closeCfg;$('cfgBack').onclick=()=>cfgGo('menu');document.querySelector('#cfg [data-pg=menu]').onclick=e=>{const b=e.target.closest('[data-go]');if(b)cfgGo(b.dataset.go)};$('cfg').addEventListener('click',e=>{if(e.target.id==='cfg')closeCfg()});
@@ -1386,7 +1400,7 @@ async function ensureSexMap(progress){
 const blankNow=()=>swipe()&&sBlank&&sMode!=='singerSongs'&&!$('sQ').value.trim();
 /* 歌手照片：自己換過的優先；沒有照片時用名字第一個字當頭像 */
 let sgPic=store.get('ktv.sgPic',{});
-const pKey=n=>T(n).trim().toLowerCase(),picOf=n=>sgPic[pKey(n)]||'';
+const pKey=n=>T(n).trim().toLowerCase(),picOf=n=>sgPic[pKey(n)]??pubPic[pKey(n)]??'';let pubPic={};
 const avHue=n=>[...pKey(n)].reduce((a,c)=>(a*31+c.codePointAt(0))%360,7);
 const avText=n=>`<span class="av" style="background:hsl(${avHue(n)} 45% 34%);color:#fff;font-weight:700">${esc((T(n).trim()[0]||'♪').toUpperCase())}</span>`;
 function avatar(n,url){const u=picOf(n)||url;return u?`<img loading="lazy" alt="" src="${esc(u)}" data-avn="${esc(n)}">`:avText(n)}
@@ -1986,7 +2000,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261226002356';
+const BUILD='20261226003044';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(k!=='ktv-lib')await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
@@ -2083,7 +2097,7 @@ function closeLp(){$('lpMenu').hidden=true;lpSong=null;lpSg=null;setTimeout(navC
 $('lpMenu').onclick=e=>{if(e.target.id==='lpMenu')closeLp()};
 $('lpmX').onclick=closeLp;
 $('lpmPic').onclick=()=>{if(lpSg)pickPic(lpSg.singer_name)};
-$('lpmPicX').onclick=()=>{if(!lpSg)return;const nx={...sgPic};delete nx[pKey(lpSg.singer_name)];sgPic=nx;store.set('ktv.sgPic',nx);picDone('已恢復原本照片')};
+$('lpmPicX').onclick=()=>{if(!lpSg)return;const nx={...sgPic},k=pKey(lpSg.singer_name);if(pubPic[k])nx[k]='';else delete nx[k];sgPic=nx;store.set('ktv.sgPic',nx);picDone('已恢復原本照片')};
 $('lpmRk').onclick=()=>{if(lpSg)sgRank();else if(lpSong)songRank()};
 $('lpmVer').onclick=()=>{const s=lpSong;if(!s)return;const no=String(s.song_no);store.set('ktv.verPicks',[no,...verPicks().filter(n=>n!==no)].slice(0,2000));closeLp();toast('之後這首歌都會用這個版本');if(lv==='search'||lv==='singer')renderSearchRight()};
 /* 歌曲排名：找出基本順序裡的位置，讓加上點播次數之後剛好排在指定名次 */
@@ -2100,6 +2114,55 @@ function songRank(){
 $('lpmAdd').onclick=()=>{if(lpSg)return sgAdd();const s=lpSong;if(!s)return;const a=store.get('ktv.rkAdd',{}),d=store.get('ktv.rkDel',{});delete d[s.song_no];a[s.song_no]={song_no:s.song_no,song_name:s.song_name,singer_name:s.singer_name,lang:s.lang||'1',t:Date.now()};store.set('ktv.rkAdd',a);store.set('ktv.rkDel',d);clearHot();closeLp();toast('已加進排行，排在本週排行之後');refreshHot()};
 $('lpmDel').onclick=()=>{if(lpSg)return sgDel();const s=lpSong;if(!s)return;const a=store.get('ktv.rkAdd',{}),d=store.get('ktv.rkDel',{});delete a[s.song_no];d[s.song_no]=Date.now();store.set('ktv.rkAdd',a);store.set('ktv.rkDel',d);clearHot();closeLp();toast('已移出排行');refreshHot()};
 function landInit(){loadCat(hCat);renderSearchLeft();setLv(lv)}
+
+/* ---------- 公版：public.json 是大家共用的排行與設定；有金鑰的手機改完會自動發佈 ---------- */
+const PUBK=['rkOrder','rkDel','rkAdd','sgOrder','sgHide','sgAdd','verPicks'],GH='https://api.github.com/repos/alex0927316670/ktv/contents/';
+const hasV=v=>v&&(Array.isArray(v)?v.length:Object.keys(v).length)?1:0;
+const pubMine=()=>{const o={};verPicks();PUBK.forEach(k=>{const v=store.get('ktv.'+k,null);if(hasV(v))o[k]=v});return o};
+const canon=o=>JSON.stringify(PUBK.map(k=>o&&hasV(o[k])?o[k]:0));
+/* 套用新的公版：順序以公版為準；移出、加入、正確版本則保留這支手機自己另外加的 */
+function pubApply(P){
+  const L=store.get('ktv.pubLast',null)||{};if(!P||!(P.v>(L.v||0)))return false;
+  for(const k of PUBK){const K='ktv.'+k,n=P[k],l=L[k],c=store.get(K,null);let r;
+    if(k==='rkOrder'){r={...(c||{})};for(const g of ['zh','tw']){if(n&&n[g])r[g]=n[g];else if(l&&l[g])delete r[g]}}
+    else if(k==='sgOrder')r=n||(l?null:c);
+    else if(k==='verPicks')r=[...(c||[]).filter(x=>!(l||[]).includes(x)&&!(n||[]).includes(x)),...(n||[])];
+    else{r={...(n||{})};for(const x in c||{})if(!(l&&x in l))r[x]=c[x]}
+    if(hasV(r))store.set(K,r);else localStorage.removeItem(K)}
+  store.set('ktv.pubLast',P);return true;
+}
+let pubBusy=false,pubSeen='',pubErr='';
+async function pubLoad(){try{const r=await fetch('public.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const P=await r.json();
+  if(pubApply(P)){clearHot();phSingers=null;pubSeen='';try{refreshHot()}catch(e){}if(lv==='phome')renderPHome()}
+  if(P.pics&&store.get('ktv.pubPicV',0)!==P.pics||P.pics&&!Object.keys(pubPic).length){const q=await fetch('public-pics.json?t='+P.pics);if(q.ok){pubPic=await q.json();store.set('ktv.pubPicV',P.pics);if(lv==='phome')renderPHome()}}}catch(e){}}
+const b64=t=>{const u=new TextEncoder().encode(t);let o='';for(let i=0;i<u.length;i+=8192)o+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(o)};
+async function ghPut(name,text,tok){
+  const h={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
+  const g=await fetch(GH+name+'?t='+Date.now(),{headers:h,cache:'no-store'});if(!g.ok&&g.status!==404)throw g.status;const sha=g.ok?(await g.json()).sha:undefined;
+  const r=await fetch(GH+name,{method:'PUT',headers:h,body:JSON.stringify({message:'從手機更新公版',content:b64(text),sha})});if(!r.ok)throw r.status;
+}
+const picSig=()=>JSON.stringify(Object.keys(sgPic).sort().map(k=>[k,sgPic[k].length]));
+async function pubSend(){
+  const tok=localStorage.getItem('ktv.ghTok');if(!tok||pubBusy)return false;pubBusy=true;pubErr='';
+  try{const L=store.get('ktv.pubLast',null)||{},m=pubMine(),P={...m,v:Date.now(),rankV:store.get('ktv.rankV',0),pics:L.pics||0},ps=picSig();
+    if(ps!=='[]'&&ps!==store.get('ktv.picSig','')){const a={...pubPic,...sgPic};for(const k in a)if(!a[k])delete a[k];await ghPut('public-pics.json',JSON.stringify(a),tok);P.pics=P.v;pubPic=a;store.set('ktv.pubPicV',P.pics);store.set('ktv.picSig',ps)}
+    await ghPut('public.json',JSON.stringify(P),tok);store.set('ktv.pubLast',P);toast('已發佈到公版，約一分鐘後大家都會看到');return true}
+  catch(e){pubErr=e===401?'金鑰無效或過期，請重新設定':e===403||e===404?'金鑰沒有 ktv 的 Contents 寫入權限':'發佈失敗，請檢查網路';toast(pubErr);return false}
+  finally{pubBusy=false;if(cfgPg==='pub')fillPub()}
+}
+const pubDirty=()=>canon(pubMine())!==canon(store.get('ktv.pubLast',null))||(picSig()!=='[]'&&picSig()!==store.get('ktv.picSig',''));
+/* 改完停 10 幾秒沒再動，就自動發佈 */
+setInterval(()=>{if(!localStorage.getItem('ktv.ghTok')||pubBusy||document.hidden||/^金鑰/.test(pubErr))return;
+  if(!pubDirty()){pubSeen='';return}const c=canon(pubMine())+picSig();if(c===pubSeen){pubSeen='';pubSend()}else pubSeen=c},8000);
+function fillPub(){const t=!!localStorage.getItem('ktv.ghTok'),L=store.get('ktv.pubLast',null);$('pubOn').hidden=!t;$('pubSet').hidden=t;
+  $('pubInfo').textContent=pubErr||((L?'目前公版：'+new Date(L.v).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'目前還沒有公版')+(t?(pubDirty()?'。有修改還沒發佈':'。這支手機改完會自動發佈'):''))}
+$('pubGet').onclick=()=>window.open('https://github.com/settings/personal-access-tokens/new','_blank','noopener');
+$('pubSave').onclick=async()=>{const v=$('pubTok').value.trim();if(!/^(github_pat_|ghp_)\w{20,}$/.test(v)){toast('金鑰格式不對，請重新複製');return}localStorage.setItem('ktv.ghTok',v);$('pubTok').value='';pubErr='';if(!await pubSend()&&/^金鑰/.test(pubErr)){localStorage.removeItem('ktv.ghTok');fillPub()}};
+$('pubNow').onclick=()=>pubSend();
+$('pubOff').onclick=()=>{localStorage.removeItem('ktv.ghTok');pubErr='';fillPub();toast('這支手機不再發佈')};
+$('pubCopy').onclick=async()=>{const t='KTV公版設定\n'+JSON.stringify({...pubMine(),rankV:store.get('ktv.rankV',0)});
+  try{await navigator.clipboard.writeText(t);toast('已複製，貼到聊天給 Claude 就能發佈')}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast('已複製')}catch(_){toast('複製失敗')}a.remove()}};
+setTimeout(pubLoad,1200);setInterval(()=>{if(!document.hidden)pubLoad()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pubLoad()});
 
 /* ---------- 上一頁：每換一個畫面就記一筆，手機的返回鍵／瀏覽器上一頁會回到前一個畫面 ---------- */
 let navP=[],navPre=null,navSkip=0,navG=0,navTk=0;
