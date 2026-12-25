@@ -645,7 +645,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
       <div class="edbar"><input id="sgQ" type="search" placeholder="搜尋歌手" autocomplete="off"></div>
       <p class="hint">打勾＝顯示在首頁熱門歌手。拖右邊 ≡ 調整順序，長按名字可直接指定名次。<span id="sgCnt"></span></p>
       <div class="elist" id="sgList"></div>
-      <div class="row"><button id="sgReset">恢復預設</button></div>
+      <div class="row"><button id="sgPics">批次匯入照片</button><button id="sgReset">恢復預設</button></div>
     </div>
     <div class="pg ed" data-pg="plays" hidden>
       <p class="hint">用這支手機點過的歌。排行榜裡的歌每被點 1 次，就往前 1 名。<span id="pxInfo"></span></p>
@@ -1406,16 +1406,38 @@ const avText=n=>`<span class="av" style="background:hsl(${avHue(n)} 45% 34%);col
 function avatar(n,url){const u=picOf(n)||url;return u?`<img loading="lazy" alt="" src="${esc(u)}" data-avn="${esc(n)}">`:avText(n)}
 document.addEventListener('error',e=>{const i=e.target;if(i&&i.tagName==='IMG'&&i.dataset.avn)i.outerHTML=avText(i.dataset.avn)},true);
 /* 從手機相簿挑一張，裁成正方形縮小後存在這支手機；直的照片偏上裁，臉比較不會被切掉 */
+async function toPic(blob){
+  const u=URL.createObjectURL(blob);try{const im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u});
+    const w=im.naturalWidth,h=im.naturalHeight,d=Math.min(w,h),c=document.createElement('canvas');c.width=c.height=200;
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,200,200);x.drawImage(im,(w-d)/2,(h-d)*.2,d,d,0,0,200,200);return c.toDataURL('image/jpeg',.8)}
+  finally{URL.revokeObjectURL(u)}
+}
+function savePics(add){const nx={...sgPic,...add};localStorage.setItem('ktv.sgPic',JSON.stringify(nx));sgPic=nx}
 function pickPic(name){
   const f=document.createElement('input');f.type='file';f.accept='image/*';
   f.onchange=async()=>{const file=f.files[0];if(!file)return;
-    try{const u=URL.createObjectURL(file),im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u});
-      const w=im.naturalWidth,h=im.naturalHeight,d=Math.min(w,h),c=document.createElement('canvas');c.width=c.height=240;
-      c.getContext('2d').drawImage(im,(w-d)/2,(h-d)*.2,d,d,0,0,240,240);URL.revokeObjectURL(u);
-      const nx={...sgPic,[pKey(name)]:c.toDataURL('image/jpeg',.82)};localStorage.setItem('ktv.sgPic',JSON.stringify(nx));sgPic=nx;picDone('已換好照片')}
-    catch(e){toast('這張照片讀不出來，請換一張')}};
+    try{savePics({[pKey(name)]:await toPic(file)});picDone('已換好照片')}catch(e){toast('這張照片讀不出來，請換一張')}};
   f.click();
 }
+/* 批次匯入：選多張照片或一個 zip，檔名＝歌手名 */
+const VAR={傑:'杰',遊:'游',範:'范',於:'于',噹:'當',雲:'云',嶽:'岳',絃:'弦',豔:'艷',郁:'鬱',臺:'台',彥:'彦',峯:'峰',羣:'群'};
+const looseN=n=>[...pKey(n)].map(c=>VAR[c]||c).join('').replace(/[^\p{L}\p{N}]/gu,'');
+async function importPics(files){
+  const items=[];let bad=[],other=[];
+  for(const f of files){
+    if(/\.zip$/i.test(f.name)||/zip/.test(f.type)){
+      if(!window.JSZip)await new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';x.onload=ok;x.onerror=no;document.head.appendChild(x)});
+      const z=await JSZip.loadAsync(f);for(const e of Object.values(z.files))if(!e.dir&&!/__MACOSX|\/\./.test(e.name)&&/\.(jpe?g|png|webp)$/i.test(e.name))items.push([e.name.split('/').pop(),()=>e.async('blob')]);
+    }else if(/^image\//.test(f.type)||/\.(jpe?g|png|webp)$/i.test(f.name))items.push([f.name,async()=>f])}
+  if(!items.length){alert('沒有找到照片（支援 jpg、png、webp 或 zip）');return}
+  const names=new Map((await singerBase()).map(r=>[looseN(r.singer_name),pKey(r.singer_name)])),add={};let n=0;
+  for(const [fn,get] of items){const nm=fn.replace(/\.[^.]+$/,'').normalize('NFC').trim(),k=names.get(looseN(nm));toast(`匯入中 ${++n}/${items.length}`);
+    try{const d=await toPic(await get());add[k||pKey(nm)]=d;if(!k)other.push(nm)}catch(e){bad.push(nm)}}
+  try{savePics(add)}catch(e){alert('手機空間不足，請分批匯入');return}
+  picDone(`已匯入 ${Object.keys(add).length} 張`);
+  if(bad.length||other.length)alert([`已匯入 ${Object.keys(add).length} 張`,other.length?'檔名對不到熱門歌手：'+other.join('、'):'',bad.length?'讀不出來：'+bad.join('、'):''].filter(Boolean).join('\n'));
+}
+$('sgPics').onclick=()=>{const f=document.createElement('input');f.type='file';f.multiple=true;f.accept='.zip,application/zip,image/*';f.onchange=()=>{if(f.files.length)importPics([...f.files]).catch(()=>alert('匯入失敗，請確認檔案沒有損壞'))};f.click()};
 function picDone(m){closeLp();toast(m);if(lv==='phome')renderPHome();else if(lv==='search'||lv==='singer'){renderSearchLeft();renderSearchRight()}}
 /* 雲端的歌手名冊有缺（例如邱軍、蕭煌奇）：改從歌曲、主機歌單和排行榜的演唱者補上 */
 async function extraSingers(raw,items,filtered){
@@ -2000,10 +2022,10 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261226003044';
+const BUILD='20261226004254';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
-    if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(k!=='ktv-lib')await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
+    if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(k!=='ktv-lib'&&k!=='ktv-pics')await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
 }
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});setInterval(()=>{if(!document.hidden)checkUpdate()},60000);
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>{if(kbOpen()){keepInput();return}sizeRoot();relayout()});
@@ -2131,10 +2153,12 @@ function pubApply(P){
     if(hasV(r))store.set(K,r);else localStorage.removeItem(K)}
   store.set('ktv.pubLast',P);return true;
 }
+/* 公版照片檔較大：每個版本只下載一次 */
+async function picFile(v){const u='public-pics.json?t='+v;try{const c=await caches.open('ktv-pics'),h=await c.match(u);if(h)return h;const r=await fetch(u);if(r.ok){for(const k of await c.keys())await c.delete(k);await c.put(u,r.clone())}return r}catch(e){return fetch(u)}}
 let pubBusy=false,pubSeen='',pubErr='';
 async function pubLoad(){try{const r=await fetch('public.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const P=await r.json();
   if(pubApply(P)){clearHot();phSingers=null;pubSeen='';try{refreshHot()}catch(e){}if(lv==='phome')renderPHome()}
-  if(P.pics&&store.get('ktv.pubPicV',0)!==P.pics||P.pics&&!Object.keys(pubPic).length){const q=await fetch('public-pics.json?t='+P.pics);if(q.ok){pubPic=await q.json();store.set('ktv.pubPicV',P.pics);if(lv==='phome')renderPHome()}}}catch(e){}}
+  if(P.pics&&store.get('ktv.pubPicV',0)!==P.pics||P.pics&&!Object.keys(pubPic).length){const q=await picFile(P.pics);if(q.ok){pubPic=await q.json();store.set('ktv.pubPicV',P.pics);if(lv==='phome')renderPHome()}}}catch(e){}}
 const b64=t=>{const u=new TextEncoder().encode(t);let o='';for(let i=0;i<u.length;i+=8192)o+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(o)};
 async function ghPut(name,text,tok){
   const h={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
