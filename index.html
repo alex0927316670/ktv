@@ -210,6 +210,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .srow .lg.dl,.song .tag.dl{background:#173a2a;color:#5fe0a0}
 .song .tag.dw{background:#3a3217;color:#ffcf33}
 .srow .b-fav.on{background:transparent!important;border:2px solid var(--acc)!important;color:var(--acc)!important;font-weight:700}
+#hList .srow.nil{border-color:transparent}
 #hList .rk{min-width:2.3rem;width:auto;font-variant-numeric:tabular-nums}
 .srow .in{display:flex;align-items:center;gap:.4rem;width:100%;min-width:0;height:100%}
 .srow .sh{display:none}
@@ -1218,6 +1219,10 @@ function songRowL(s,i){
 }
 /* 排行榜的歌前面加流水編號 */
 const rankRow=(s,i)=>songRowL(s,i).replace('<div class="in">',`<div class="in"><span class="rk${i<3?' t3':''}">${i+1}</span>`);
+/* 橫式兩欄：每個畫面先排滿左欄再排右欄（左 1–5、右 6–10） */
+function colFirst(v,rows,cols){const o=[],size=rows*cols;
+  for(let p=0;p<v.length;p+=size)for(let r=0;r<rows&&p+r<v.length;r++)for(let c=0;c<cols;c++){const i=p+c*rows+r;o.push(i<v.length?rankRow(v[i],i):'<div class="srow nil"></div>')}
+  return o.join('')}
 function lensHTML(cur){
   return '<span>字數</span>'+[[0,'全部'],[1,'1'],[2,'2'],[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7+']]
     .map(([v,l])=>`<button data-l="${v}" class="${v===0?'wide':''}${v===cur?' on':''}">${l}</button>`).join('');
@@ -1263,7 +1268,7 @@ function renderHome(){
   }
   const rows=fitScroll(box,'--row',hCat+'|'+hLen),size=rows*hCols(),pages=Math.max(1,Math.ceil(all.length/size));
   hView=all;const st=box.scrollTop;
-  box.innerHTML=hView.length?hView.map(rankRow).join(''):`<div class="lempty">${dev?'沒有歌曲':'請先按右上角設定，連接點歌機'}</div>`;
+  box.innerHTML=hView.length?colFirst(hView,rows,hCols()):`<div class="lempty">${dev?'沒有歌曲':'請先按右上角設定，連接點歌機'}</div>`;
   box.scrollTop=st;hPage=Math.min(scrPage(box),pages-1);
   $('hPager').innerHTML=pagerHTML(all.length,hPage,pages,false);
   $('hLens').innerHTML=lensHTML(hLen);
@@ -2035,7 +2040,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261226212451';
+const BUILD='20261226212742';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(k!=='ktv-lib'&&k!=='ktv-pics')await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
