@@ -1612,7 +1612,7 @@ function renderSearchRight(){
   if(sMode==='singerSongs'&&sVer&&sVer!=='live')list=list.filter(isMV);
   if(detail()){const q=$('sQ').value.trim().toLowerCase();if(q){const qt=T(q);list=list.filter(s=>{const a=(s.song_name||'').toLowerCase(),b=T(s.song_name||'').toLowerCase();return a.includes(q)||b.includes(qt)||b.includes(q)})}}
   list=sgP&&sVer?flatList(list,true):dedupe(list,sgP);const nMain=list.filter(x=>!x._alt).length;
-  let rows=1;if(swipe())unfit(box);else rows=fitScroll(box,'--row',[sMode,sTitle,sLen,sSgQ,list.length,(list[0]||{}).song_no].join('|'));
+  let rows=1;if(swipe())unfit(box);else rows=fitScroll(box,'--row',[sMode,sTitle,sLen,sSgQ,sVer,nMain,(list[0]||{}).song_no].join('|'));
   const pages=swipe()?1:Math.max(1,Math.ceil(list.length/rows));lastLen=list.length;
   sView=swipe()?list.slice(0,sShow):list;const st=box.scrollTop;if(swipe())box.style.gridTemplateRows='';
   box.innerHTML=sView.length?sView.map(songRowL).join(''):'<div class="lempty">找不到歌曲</div>';
@@ -1637,7 +1637,10 @@ $('sLens').onclick=e=>{const b=e.target.closest('button');if(!b)return;sLen=+b.d
 $('sTtl').onclick=e=>{if(e.target.closest('#sBack,#sBack2')){sSgQ='';sMode=sKind==='song'?'songs':'singers';sPage=0;$('sQ').value=sPrevQ;renderSearchLeft();runSearch()}};
 $('sList').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.alt!==undefined){const k=b.dataset.alt;altOpen.has(k)?altOpen.delete(k):altOpen.add(k);renderSearchRight();return}
+  if(b.dataset.alt!==undefined){const k=b.dataset.alt;const op=!altOpen.has(k);op?altOpen.add(k):altOpen.delete(k);renderSearchRight();
+    /* 位置不動；只有點到最後一列、展開的版本在畫面外時，才往上移一列 */
+    if(op){const L=$('sList'),r=[...L.querySelectorAll('[data-alt]')].find(x=>x.dataset.alt===k),n=r&&r.closest('.srow')&&r.closest('.srow').nextElementSibling;if(n){const d=n.getBoundingClientRect().bottom-L.getBoundingClientRect().bottom;if(d>4)L.scrollBy({top:d,behavior:'smooth'})}}
+    return}
   if(b.dataset.s!==undefined){const x=sView[+b.dataset.s];openSingerSongs(x.singer_name,x.singer_img||x.album_img);return}
   songAction(b.dataset.a,sView[+b.dataset.i],renderSearchRight);
 };
@@ -2029,7 +2032,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261226032425';
+const BUILD='20261226212323';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(k!=='ktv-lib'&&k!=='ktv-pics')await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
