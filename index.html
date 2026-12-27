@@ -603,20 +603,25 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 </style>
 <div class="toast" id="toast" style="opacity:0"></div>
 <div id="oToast" role="status"></div>
-<div id="lpMenu" class="lpm" hidden><div class="lpm-b"><div class="lpm-t" id="lpmT"></div><div class="lpm-s" id="lpmS"></div><button id="lpmAdd">加進排行</button><button id="lpmDel">移出排行</button><button id="lpmRk">編輯排名</button><button id="lpmVer">設為正確版本</button><button id="lpmPic" hidden>換照片</button><button id="lpmPicX" hidden>恢復原本照片</button><button id="lpmX" class="x">取消</button></div></div>
+<div id="lpMenu" class="lpm" hidden><div class="lpm-b" role="dialog" aria-label="功能選單">
+<section class="lpg" id="lpmSong"><div class="lpm-h"><em>歌名</em><div><div class="lpm-t" id="lpmT"></div><div class="lpm-s" id="lpmS"></div></div></div><div class="lpr"><button id="lpmFind" class="vi">查詢其他版本</button><button id="lpmAdd">加進排行</button><button id="lpmRk" class="gr">編輯排名</button><button id="lpmDel" class="dl">移出排行</button><button id="lpmVer" class="gr">設為正確版本</button></div></section>
+<section class="lpg" id="lpmSing"><div class="lpm-h"><em>歌手</em><div><div class="lpm-t" id="sgmT"></div><div class="lpm-s" id="sgmS"></div></div></div><div class="lpr"><button id="sgmAdd">加入熱門歌手</button><button id="sgmRk" class="gr">編輯排名</button><button id="sgmDel" class="dl">移出熱門歌手</button><button id="sgmPic" class="vi">換照片</button><button id="sgmPicX" class="dk">恢復原本照片</button></div></section>
+<button id="lpmX" class="x">取消</button></div></div>
 <style>
 .srow .t:active:not(:has(button:active)),.song .t:active{opacity:.55}.srow .t,.song .t{cursor:pointer}#queue .song .t{cursor:default}
 .srow .t,.song .t{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .lpm{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
 .lpm[hidden]{display:none}
-.lpm-b{width:min(560px,100%);background:#241a2e;color:#fff;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
-.lpm-t{font-size:20px;font-weight:700}.lpm-t i{font-style:normal;font-size:14px;font-weight:400;color:#ffd166;margin-left:14px;padding:2px 8px;border:1px solid #ffd16680;border-radius:99px;vertical-align:3px}.lpm-s{font-size:15px;color:#cbbfd8;margin-top:-6px}
-.lpm-b button{height:56px;border-radius:14px;border:0;font:inherit;font-size:19px;font-weight:700;background:#ff3d8b;color:#fff;cursor:pointer}
-.lpm-b button#lpmPic{background:#7b5cff}.lpm-b button#lpmPicX{background:#3a2a4a}
-.lpm-b button#lpmRk,.lpm-b button#lpmVer{background:#1f8a5b}.lpm-b button[hidden]{display:none}
-.lpm-b button#lpmDel{background:#3a2a4a;color:#ffb3cf;border:2px solid #ff3d8b}
-.lpm-b button.x{background:transparent;color:#cbbfd8;font-weight:400}
-.lpm-b button:disabled{opacity:.35}
+.lpm-b{box-sizing:border-box;width:min(560px,100%);max-height:94dvh;overflow-y:auto;background:#241a2e;color:#fff;border-radius:18px 18px 0 0;padding:14px 16px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+.lpg{display:flex;flex-direction:column;gap:10px}.lpg[hidden]{display:none}.lpg:not([hidden])+.lpg:not([hidden]){border-top:1px solid #4a3a5c;padding-top:12px}
+.lpm-h{display:flex;align-items:flex-start;gap:10px}.lpm-h em{flex:none;font-style:normal;font-size:13px;font-weight:700;color:#000;background:var(--acc2);border-radius:8px;padding:3px 8px;margin-top:3px}.lpm-h>div{min-width:0;flex:1}
+.lpm-t{font-size:20px;font-weight:700;overflow-wrap:anywhere}.lpm-t i{font-style:normal;font-size:14px;font-weight:400;color:#ffd166;margin-left:10px;padding:2px 8px;border:1px solid #ffd16680;border-radius:99px;vertical-align:3px;white-space:nowrap}.lpm-s{font-size:14px;color:#cbbfd8}
+.lpm-t button{height:auto;padding:4px 12px;margin:0 8px 4px 0;border:1px solid #5a4870;border-radius:99px;background:transparent;color:#cbbfd8;font:inherit;font-size:17px}.lpm-t button.on{background:#fff;color:#241a2e;border-color:#fff}
+.lpr{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lpr button{min-height:50px;border-radius:14px;border:2px solid transparent;font:inherit;font-size:17px;font-weight:700;background:#ff3d8b;color:#fff;cursor:pointer;padding:0 6px}.lpr button[hidden]{display:none}
+.lpr button.vi{background:#7b5cff}.lpr button.gr{background:#1f8a5b}.lpr button.dk{background:#3a2a4a}.lpr button.dl{background:#3a2a4a;color:#ffb3cf;border-color:#ff3d8b}
+.lpm-b button.x{height:46px;border:0;background:transparent;color:#cbbfd8;font:inherit;font-size:18px;cursor:pointer}
+@media (orientation:landscape) and (max-height:520px){.lpm-b{width:min(860px,100%);gap:8px;padding-top:10px}.lpr{grid-template-columns:repeat(4,1fr)}.lpr button{min-height:44px;font-size:16px}.lpm-b button.x{height:38px}}
 .big{font-size:1.05em;line-height:1.5}
 .qrbox{display:flex;justify-content:center;margin:8px 0}#devQr{background:#fff;padding:12px;border-radius:12px;line-height:0}#devQr img,#devQr svg{width:220px;height:220px;display:block}
 .adv{margin-top:10px}.adv summary{cursor:pointer;opacity:.75;font-size:.95em;padding:6px 0}
@@ -755,7 +760,7 @@ const noRom=m=>{const a=m.filter(x=>!ROM.test(x.song_name||''));return a.length?
 function dropRoman(list,byTitle){if(!list.some(x=>ROM.test(x.song_name||'')))return list;const ok=new Set();groupSongs(list,byTitle).forEach(m=>noRom(m).forEach(x=>ok.add(x)));return list.filter(x=>ok.has(x))}
 /* 指定的正確版本：最新指定的排前面 */
 function verPicks(){let a=store.get('ktv.verPicks',null);if(!a){a=Object.values(store.get('ktv.verPick',{})).map(String).reverse();store.set('ktv.verPicks',a)}return a}
-const verSize=new Map(),altOpen=new Set();
+const verSize=new Map(),altOpen=new Set();let expNo='',expQ='',expKey='';
 function dedupe(list,byTitle){
   const picks=verPicks(),out=[];
   groupSongs(list,byTitle).forEach(m=>{m=noRom(m);m.forEach(x=>verSize.set(String(x.song_no),m.length));
@@ -763,9 +768,11 @@ function dedupe(list,byTitle){
     let rep=m.find(x=>String(x.song_no)===pk);
     if(!rep){rep=m[0];let b=verScore(rep);m.forEach(x=>{const v=verScore(x);if(v>b){b=v;rep=x}})}
     const k=normT(m[0].song_name||'')+'|'+(byTitle?'':[...new Set(m.flatMap(singersOf))].sort()[0]||''),alts=m.filter(x=>x!==rep).sort((a,b)=>verScore(b)-verScore(a));let mv=isMV(rep)?1:0;
+    if(expNo&&!byTitle&&m.some(x=>String(sid(x))===expNo)){altOpen.add(k);expKey=k}
     out.push({...rep,_gk:k,_nAlt:alts.length});
     if(alts.length&&altOpen.has(k))alts.forEach(a=>out.push({...a,_gk:k,_alt:1,_mvn:isMV(a)?++mv:0}));
   });
+  if(expKey){const a=out.filter(x=>x._gk===expKey);if(a.length&&!byTitle)return a.concat(out.filter(x=>x._gk!==expKey))}
   return out;
 }
 /* 選了 MV／演唱會：不折疊，全部列出；同一首有好幾個 MV 時加編號 */
@@ -1579,7 +1586,7 @@ $('sList').addEventListener('click',e=>{if(Date.now()-mergeAt<400){e.stopImmedia
 async function runSearch(){
   if(!dev){renderSearchRight();return}
   if(blankNow()){sTok++;sLoading='';sItems=[];renderSearchLeft();renderSearchRight();return}
-  const tok=++sTok,raw=$('sQ').value,q=toQuery(raw);
+  const tok=++sTok,raw=$('sQ').value,q=toQuery(raw);if(raw!==expQ)expNo=expQ=expKey='';
   sLoading='讀取中…';renderSearchRight();
   try{
     if(sMode==='songs'){
@@ -2193,7 +2200,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261227203541';
+const BUILD='20261227205341';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
@@ -2218,18 +2225,13 @@ matchMedia('(orientation:landscape)').addEventListener('change',relayout);
 let lpT=null,lpX=0,lpY=0,lpFired=false,lpSong=null;
 function lpCancel(){clearTimeout(lpT);lpT=null}
 document.addEventListener('pointerdown',e=>{
-  const g=e.target.closest('button[data-sgn],.srow .t .s,.song .t .s');
-  if(g){
-    const home=!!g.closest('#phSing'),row=g.closest('[data-sg]');
-    const name=g.dataset.sgn||String((row&&row.dataset.sg)||'').split(/[,，、&＆]/)[0].trim();if(!name)return;
-    lpFired=false;lpX=e.clientX;lpY=e.clientY;lpCancel();
-    lpT=setTimeout(()=>{lpT=null;lpFired=true;openSgLp({singer_name:name,singer_img:g.dataset.img||''},home)},550);
-    return;
-  }
-  const t=e.target.closest('.srow .t,.song .t');if(!t)return;
-  const row=t.closest('[data-sno]');if(!row||!row.dataset.sno)return;
+  /* 歌曲列（歌名或歌手都一樣）→ 歌名＋歌手一起的選單；歌手按鈕 → 只有歌手 */
+  const g=e.target.closest('button[data-sgn]'),t=g?null:e.target.closest('.srow .t,.song .t'),row=t&&t.closest('[data-sno]');
+  if(!g&&!(row&&row.dataset.sno))return;
   lpFired=false;lpX=e.clientX;lpY=e.clientY;lpCancel();
-  lpT=setTimeout(()=>{lpT=null;lpFired=true;openLp({song_no:row.dataset.sno,song_name:row.dataset.sn,singer_name:row.dataset.sg,lang:row.dataset.lg})},550);
+  lpT=setTimeout(()=>{lpT=null;lpFired=true;
+    if(g)openMenu(null,[g.dataset.sgn],g.dataset.img||'');
+    else openMenu({song_no:row.dataset.sno,song_name:row.dataset.sn,singer_name:row.dataset.sg,lang:row.dataset.lg},String(row.dataset.sg||'').split(/[,，、&＆]/).map(x=>x.trim()).filter(x=>x&&!GEN.test(T(x))))},550);
 },{passive:true});
 document.addEventListener('pointermove',e=>{if(lpT&&Math.hypot(e.clientX-lpX,e.clientY-lpY)>10)lpCancel()},{passive:true});
 ['pointerup','pointercancel','scroll'].forEach(ev=>document.addEventListener(ev,lpCancel,{passive:true,capture:true}));
@@ -2245,33 +2247,38 @@ document.addEventListener('click',e=>{
   if(tapId===r.dataset.sno&&Date.now()-tapAt<2000)return;tapId=r.dataset.sno;tapAt=Date.now();
   if(r.closest('#sList'))saveHist();
   order({song_no:r.dataset.sno,song_name:r.dataset.sn,singer_name:r.dataset.sg,lang:r.dataset.lg},false)});
-async function openLp(s){
-  lpSong=s;try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}
+let lpSg=null,lpTk=0;
+/* 長按選單：上半是這首歌、下半是歌手；合唱有好幾位歌手時可以切換 */
+async function openMenu(song,singers,img){
+  const tk=++lpTk;try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}
+  lpSong=song;lpSg=null;
+  if(song)await fillSongMenu(song);
+  if(singers.length)await fillSgMenu(singers,0,img);
+  if(tk!==lpTk)return;
+  $('lpmSong').hidden=!song;$('lpmSing').hidden=!singers.length;$('lpMenu').hidden=false;$('lpMenu').firstElementChild.scrollTop=0;navCheck();
+}
+async function fillSongMenu(s){
   const lg=lgOf(s),ci=CATS.findIndex(c=>c[1]==='HOT'&&c[2]===lg);
   try{await catData(ci)}catch(e){}
   const rk=hotRank(s),del=!!store.get('ktv.rkDel',{})[s.song_no],nm=lg==='tw'?'台語':'國語';
   const pn=((store.get('ktv.plays',{})[s.song_no])||{}).n||0;
   $('lpmT').innerHTML=esc(T(s.song_name))+(pn?`<i>點過 ${pn} 次</i>`:'');
-  $('lpmS').textContent=T(s.singer_name)+'．'+(rk?`目前在${nm}排行第 ${rk} 名`:del?`已移出${nm}排行`:`不在${nm}排行榜`);
-  lpSg=null;s._rk=rk;s._lg=lg;$('lpmAdd').textContent='加進排行';$('lpmDel').textContent='移出排行';$('lpmRk').textContent='編輯排名';
-  $('lpmAdd').hidden=!!rk;$('lpmRk').hidden=!rk;$('lpmPic').hidden=$('lpmPicX').hidden=true;$('lpmVer').hidden=!((verSize.get(String(s.song_no))||0)>1);
-  $('lpmAdd').disabled=!!rk;$('lpmDel').disabled=!rk;$('lpmRk').disabled=!rk;
-  $('lpMenu').hidden=false;navCheck();
+  $('lpmS').textContent=rk?`目前在${nm}排行第 ${rk} 名`:del?`已移出${nm}排行`:`不在${nm}排行榜`;
+  s._rk=rk;s._lg=lg;
+  $('lpmAdd').hidden=!!rk;$('lpmRk').hidden=$('lpmDel').hidden=!rk;$('lpmVer').hidden=!((verSize.get(String(s.song_no))||0)>1);
 }
-/* ---- 長按歌手名：加入／移出熱門歌手；首頁：移出熱門歌手、編輯排名 ---- */
-let lpSg=null;
-async function openSgLp(g,home){
-  lpSong=null;lpSg=g;try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}
+async function fillSgMenu(names,at,img){
+  const g={singer_name:names[at],singer_img:img||''};
   let list=[];try{list=phSingers||(phSingers=await rankedSingers())}catch(e){}
-  const rk=(()=>{const k=pKey(g.singer_name),f=list.find(x=>pKey(x.singer_name)===k);if(f){g.singer_name=f.singer_name;g.singer_img=g.singer_img||f.singer_img;return f._rk||0}return 0})();g._rk=rk; /* 歌曲上的歌手是繁體、名單是簡體，要用同一把鑰匙比對 */g._n=list.length;
-  $('lpmT').textContent=T(g.singer_name);
-  $('lpmS').textContent=rk?`目前是熱門歌手第 ${rk} 名`:'不在熱門歌手';
-  $('lpmAdd').textContent='加入熱門歌手';$('lpmDel').textContent='移出熱門歌手';
-  $('lpmAdd').hidden=home||!!rk;$('lpmRk').hidden=!rk;$('lpmVer').hidden=true;$('lpmPic').hidden=false;$('lpmPicX').hidden=!picOf(g.singer_name);
-  $('lpmAdd').disabled=!!rk;$('lpmDel').disabled=!rk;$('lpmRk').disabled=!rk;
-  $('lpMenu').hidden=false;navCheck();
+  const k=pKey(g.singer_name),f=list.find(x=>pKey(x.singer_name)===k);let rk=0; /* 歌曲上的歌手是繁體、名單是簡體，要用同一把鑰匙比對 */
+  if(f){g.singer_name=f.singer_name;g.singer_img=g.singer_img||f.singer_img;rk=f._rk||0}
+  g._rk=rk;g._n=list.length;lpSg=g;
+  $('sgmT').innerHTML=names.length>1?names.map((n,i)=>`<button data-si="${i}" class="${i===at?'on':''}">${esc(T(n))}</button>`).join(''):esc(T(g.singer_name));
+  $('sgmT').onclick=e=>{const b=e.target.closest('button');if(b)fillSgMenu(names,+b.dataset.si)};
+  $('sgmS').textContent=rk?`目前是熱門歌手第 ${rk} 名`:'不在熱門歌手';
+  $('sgmAdd').hidden=!!rk;$('sgmRk').hidden=$('sgmDel').hidden=!rk;$('sgmPicX').hidden=!picOf(g.singer_name);
 }
-window.__openSgLp=openSgLp;
+window.__openSgLp=g=>openMenu(null,[g.singer_name],g.singer_img);
 async function sgChanged(msg){closeLp();phSingers=null;try{phSingers=await rankedSingers()}catch(e){}toast(msg);if(lv==='phome')renderPHome();else if(sMode==='singers'){if(swipe())renderSearchRight();else runSearch()}}
 async function sgMoveTo(name,idx){
   const base=(await singerBase()).map(r=>r.singer_name),h=store.get('ktv.sgHide',{});
@@ -2293,13 +2300,15 @@ async function sgRank(){
   const k=parseInt(v,10);if(!(k>=1)){toast('請輸入數字');return}
   const r=await sgMoveTo(g.singer_name,k-1);sgChanged(`已移到第 ${r} 名`);
 }
-window.__openLp=openLp;
 function closeLp(){$('lpMenu').hidden=true;lpSong=null;lpSg=null;setTimeout(navCheck)}
 $('lpMenu').onclick=e=>{if(e.target.id==='lpMenu')closeLp()};
 $('lpmX').onclick=closeLp;
-$('lpmPic').onclick=()=>{if(lpSg)pickPic(lpSg.singer_name)};
-$('lpmPicX').onclick=()=>{if(!lpSg)return;const nx={...sgPic},k=pKey(lpSg.singer_name);if(pubPic[k])nx[k]='';else delete nx[k];sgPic=nx;store.set('ktv.sgPic',nx);picDone('已恢復原本照片')};
-$('lpmRk').onclick=()=>{if(lpSg)sgRank();else if(lpSong)songRank()};
+$('sgmPic').onclick=()=>{if(lpSg)pickPic(lpSg.singer_name)};
+$('sgmPicX').onclick=()=>{if(!lpSg)return;const nx={...sgPic},k=pKey(lpSg.singer_name);if(pubPic[k])nx[k]='';else delete nx[k];sgPic=nx;store.set('ktv.sgPic',nx);picDone('已恢復原本照片')};
+$('lpmRk').onclick=()=>{if(lpSong)songRank()};$('sgmRk').onclick=sgRank;$('sgmAdd').onclick=sgAdd;$('sgmDel').onclick=sgDel;
+/* 查詢其他版本：到歌名搜尋、填入歌名，並把這首的各個版本直接展開在最前面 */
+$('lpmFind').onclick=()=>{const s=lpSong;if(!s)return;const n=T(s.song_name),q=n.replace(/[（(\[【].*$/,'').trim()||n;
+  $('lpMenu').hidden=true;lpSong=null;lpSg=null;openSearch('song','',true);sLen=0;$('sQ').value=q;expNo=String(s.song_no);expQ=q;saveHist();updHist();renderSearchLeft();queueSearch(0)};
 $('lpmVer').onclick=()=>{const s=lpSong;if(!s)return;const no=String(s.song_no);store.set('ktv.verPicks',[no,...verPicks().filter(n=>n!==no)].slice(0,2000));closeLp();toast('之後這首歌都會用這個版本');if(lv==='search'||lv==='singer')renderSearchRight()};
 /* 歌曲排名：找出基本順序裡的位置，讓加上點播次數之後剛好排在指定名次 */
 function songRank(){
@@ -2312,8 +2321,8 @@ function songRank(){
   const [o,at]=pos(lo),R=store.get('ktv.rkOrder',{});R[lg]=o;store.set('ktv.rkOrder',R);
   clearHot();closeLp();toast(`已移到第 ${at+1} 名`);refreshHot();
 }
-$('lpmAdd').onclick=()=>{if(lpSg)return sgAdd();const s=lpSong;if(!s)return;const a=store.get('ktv.rkAdd',{}),d=store.get('ktv.rkDel',{});delete d[s.song_no];a[s.song_no]={song_no:s.song_no,song_name:s.song_name,singer_name:s.singer_name,lang:s.lang||'1',t:Date.now()};store.set('ktv.rkAdd',a);store.set('ktv.rkDel',d);clearHot();closeLp();toast('已加進排行，排在本週排行之後');refreshHot()};
-$('lpmDel').onclick=()=>{if(lpSg)return sgDel();const s=lpSong;if(!s)return;const a=store.get('ktv.rkAdd',{}),d=store.get('ktv.rkDel',{});delete a[s.song_no];d[s.song_no]=Date.now();store.set('ktv.rkAdd',a);store.set('ktv.rkDel',d);clearHot();closeLp();toast('已移出排行');refreshHot()};
+$('lpmAdd').onclick=()=>{const s=lpSong;if(!s)return;const a=store.get('ktv.rkAdd',{}),d=store.get('ktv.rkDel',{});delete d[s.song_no];a[s.song_no]={song_no:s.song_no,song_name:s.song_name,singer_name:s.singer_name,lang:s.lang||'1',t:Date.now()};store.set('ktv.rkAdd',a);store.set('ktv.rkDel',d);clearHot();closeLp();toast('已加進排行，排在本週排行之後');refreshHot()};
+$('lpmDel').onclick=()=>{const s=lpSong;if(!s)return;const a=store.get('ktv.rkAdd',{}),d=store.get('ktv.rkDel',{});delete a[s.song_no];d[s.song_no]=Date.now();store.set('ktv.rkAdd',a);store.set('ktv.rkDel',d);clearHot();closeLp();toast('已移出排行');refreshHot()};
 function landInit(){loadCat(hCat);renderSearchLeft();setLv(lv)}
 
 /* ---------- 公版：public.json 是大家共用的排行與設定；有金鑰的手機改完會自動發佈 ---------- */
