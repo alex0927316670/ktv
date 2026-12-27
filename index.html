@@ -288,8 +288,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .lb .grp{display:flex;flex-direction:column;gap:.15rem;flex:var(--n) 1 0;min-width:0;max-width:calc(var(--n)*5.2rem)}
 .lb .grp>small{color:var(--mute);font-size:.85rem;padding-left:.3rem}
 .lb .row{display:flex;gap:.4rem;min-width:0}
-.lb button{position:relative}.lb .tn{position:absolute;top:.25rem;right:.3rem;min-width:1.7em;padding:0 .35em;border-radius:99px;background:var(--acc2);color:#000;font-style:normal;font-weight:800;font-size:1rem;line-height:1.5;text-align:center}
-@media (orientation:landscape){.lb .tn{top:-.55rem;right:-.2rem;font-size:.85rem}}
+.lb button.tuned{border:2px solid var(--acc2);color:var(--acc2)}.lb button.tuned span{font-weight:800;white-space:nowrap}
 #cToast{white-space:nowrap}
 .lb .gap{flex:.6 1 0;min-width:0}
 .lb button{border-radius:1rem!important;flex:1 1 0;min-width:0;height:4.4rem;overflow:hidden;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25rem;background:var(--card);border:1px solid var(--line);font-size:.85rem!important;color:var(--ink)}
@@ -525,6 +524,10 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 <div class="ctoast" id="cToast"></div>
 
 <style>
+#oToast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.94);box-sizing:border-box;width:max-content;max-width:min(88vw,900px);max-height:80vh;overflow:hidden;padding:clamp(16px,4.5vmin,40px) clamp(24px,7vmin,64px);border-radius:26px;background:#12061bf2;border:2px solid var(--acc);color:#fff;text-align:center;z-index:60;opacity:0;visibility:hidden;transition:opacity .18s,transform .18s,visibility .18s;pointer-events:none;box-shadow:0 12px 50px #000b}
+#oToast.on{opacity:1;visibility:visible;transform:translate(-50%,-50%)}
+#oToast small{display:block;font-size:clamp(18px,5vmin,34px);color:var(--acc2);font-weight:700;margin-bottom:.25em}
+#oToast b{display:block;font-size:clamp(28px,8.5vmin,60px);line-height:1.25;font-weight:800;overflow-wrap:anywhere}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000c;color:#fff;padding:10px 18px;border-radius:24px;font-size:15px;z-index:20;max-width:90vw;text-align:center;transition:opacity .2s;pointer-events:none}
 .dlg{position:fixed;inset:0;background:#000b;z-index:30;display:flex;align-items:center;justify-content:center;padding:max(28px,env(safe-area-inset-top)) 18px max(28px,env(safe-area-inset-bottom))}
 .dlg .box{width:100%;max-width:460px;max-height:100%;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 14px 14px;font-size:15px;line-height:1.5}
@@ -578,8 +581,10 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .er .tx b .tg{display:inline-block;vertical-align:2px;font-weight:400;font-size:11px;padding:0 5px;border-radius:5px;background:#3b1530;color:var(--acc);margin-left:4px;font-style:normal}
 </style>
 <div class="toast" id="toast" style="opacity:0"></div>
+<div id="oToast" role="status"></div>
 <div id="lpMenu" class="lpm" hidden><div class="lpm-b"><div class="lpm-t" id="lpmT"></div><div class="lpm-s" id="lpmS"></div><button id="lpmAdd">加進排行</button><button id="lpmDel">移出排行</button><button id="lpmRk">編輯排名</button><button id="lpmVer">設為正確版本</button><button id="lpmPic" hidden>換照片</button><button id="lpmPicX" hidden>恢復原本照片</button><button id="lpmX" class="x">取消</button></div></div>
 <style>
+.srow .t:active:not(:has(button:active)),.song .t:active{opacity:.55}.srow .t,.song .t{cursor:pointer}#queue .song .t{cursor:default}
 .srow .t,.song .t{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .lpm{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
 .lpm[hidden]{display:none}
@@ -831,6 +836,8 @@ async function post(path,body){
 }
 
 let tt;
+/* 點歌成功：畫面正中央的大字訊息 */
+let otT;function otoast(label,name){const t=$('oToast');$('toast').style.opacity=0;t.innerHTML=`<small>${esc(label)}</small><b>${esc(name)}</b>`;t.classList.add('on');clearTimeout(otT);otT=setTimeout(()=>t.classList.remove('on'),2000)}
 function toast(m){const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,1800)}
 
 /* 未設定時只在第一次自動跳出；之後只顯示提示列，不再一直跳視窗 */
@@ -983,8 +990,8 @@ async function order(s,top){
     if(top){
       await new Promise(r=>setTimeout(r,700));
       const k=await post('/wechat_client/areadysong',{mac:dev.mac,roomid:dev.id,msgtype:'order_insert',songid:sid(s)});
-      toast(k.status===200?'已插播：'+T(s.song_name):'已點歌，但插播失敗');
-    }else toast('已點：'+T(s.song_name));
+      k.status===200?otoast('已插播',T(cleanT(s))):toast('已點歌，但插播失敗');
+    }else otoast('已點歌',T(cleanT(s)));
     refreshCount();
   }catch(e){toast('連不到點歌伺服器')}
 }
@@ -1996,19 +2003,19 @@ function navGo(n){
 }
 $('lQuick').innerHTML=NAV.map(([k,i,l])=>`<button data-n="${k}">${i}<span>${l}</span></button>`).join('');
 $('lQuick').onclick=e=>{const b=e.target.closest('button');if(b)navGo(b.dataset.n)};
-/* 升降調、音量：點歌機不會回報目前數值，這裡記這支手機按了幾次。換歌或按原調時，升降調歸零 */
-let tune={p:0,v:0};try{tune=JSON.parse(sessionStorage.getItem('ktv.tune'))||tune}catch(e){}
-const sgn=n=>n>0?'+'+n:n<0?'−'+(-n):'0';
+/* 升降調：點歌機不會回報目前數值，這裡記這支手機按了幾次。換歌或按原調時，升降調歸零 */
+let tune={p:0};try{tune={p:+(JSON.parse(sessionStorage.getItem('ktv.tune'))||tune).p||0}}catch(e){}
+const pTxt=n=>n?(n>0?'升 ':'降 ')+Math.abs(n)+' 調':'原調';
 function paintTune(){try{sessionStorage.setItem('ktv.tune',JSON.stringify(tune))}catch(e){}
-  [['13',tune.p>0,tune.p],['11',tune.p<0,tune.p],['3',tune.v>0,tune.v],['4',tune.v<0,tune.v]].forEach(([n,on,v])=>{const b=$('lBar').querySelector(`[data-r="${n}"]`);if(!b)return;let x=b.querySelector('.tn');if(!on){if(x)x.remove();return}if(!x){x=document.createElement('i');x.className='tn';b.appendChild(x)}x.textContent=sgn(v)})}
-function bump(n,d){if(n==='13')tune.p+=d;else if(n==='11')tune.p-=d;else if(n==='3')tune.v+=d;else if(n==='4')tune.v-=d;else return '';paintTune();return n==='11'||n==='13'?'升降調 '+sgn(tune.p):'音量 '+sgn(tune.v)}
+  [['13',tune.p>0,'升調'],['11',tune.p<0,'降調']].forEach(([n,on,l])=>{const b=$('lBar').querySelector(`[data-r="${n}"]`);if(!b)return;b.classList.toggle('tuned',on);b.querySelector('span').textContent=on?pTxt(tune.p):l})}
+function bump(n,d){if(n==='13')tune.p+=d;else if(n==='11')tune.p-=d;else return '';paintTune();return pTxt(tune.p)}
 paintTune();
 $('lBar').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.n){navGo(b.dataset.n);return}
   const n=b.dataset.r,[icon,label]=RC[n];
   if(needDev())return;
-  const p0=tune.p;let ex='';if(n==='12'){tune.p=0;paintTune();ex='原調 0'}else ex=bump(n,1);
+  const p0=tune.p;let ex='';if(n==='12'){tune.p=0;paintTune();ex='原調'}else ex=bump(n,1);
   const undo=()=>{if(n==='12')tune.p=p0;bump(n,-1);paintTune()};
   ctoast(icon,ex||label);
   try{
@@ -2040,7 +2047,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261226212742';
+const BUILD='20261227153530';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(k!=='ktv-lib'&&k!=='ktv-pics')await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
@@ -2084,6 +2091,14 @@ document.addEventListener('contextmenu',e=>{if(e.target.closest('.srow .t,.song 
 let lpEat=false;
 document.addEventListener('pointerup',()=>{if(lpFired){lpFired=false;lpEat=true;setTimeout(()=>lpEat=false,400)}},true);
 document.addEventListener('click',e=>{if(lpEat){lpEat=false;e.stopPropagation();e.preventDefault()}},true);
+/* 點歌名直接點歌（已點清單裡的歌除外）；同一首 2 秒內連點只算一次 */
+let tapId='',tapAt=0;
+document.addEventListener('click',e=>{
+  if(e.target.closest('button,a,input'))return;const t=e.target.closest('.srow .t,.song .t');if(!t||t.closest('#queue'))return;
+  const r=t.closest('[data-sno]');if(!r||!r.dataset.sno)return;
+  if(tapId===r.dataset.sno&&Date.now()-tapAt<2000)return;tapId=r.dataset.sno;tapAt=Date.now();
+  if(r.closest('#sList'))saveHist();
+  order({song_no:r.dataset.sno,song_name:r.dataset.sn,singer_name:r.dataset.sg,lang:r.dataset.lg},false)});
 async function openLp(s){
   lpSong=s;try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}
   const lg=lgOf(s),ci=CATS.findIndex(c=>c[1]==='HOT'&&c[2]===lg);
