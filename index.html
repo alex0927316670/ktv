@@ -196,6 +196,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .srow .valt{padding:.05em .6em;height:auto!important;min-height:0!important;width:auto!important;font-size:.72em!important;line-height:1.45;border-radius:.6em}
 .srow .n{display:flex;align-items:center}.srow .n>.nt{overflow:hidden;text-overflow:ellipsis;min-width:0}.srow .n>.lg,.srow .n>.mvi{flex:none}
 .srow.alt .mvi{font-size:.7em}
+.hmic{flex:none;width:.95em;height:.95em;margin-left:.25em;color:#ffcf3f;vertical-align:-.1em}
 .mvi.lv{background:#7b5cff!important}.mvi.no{background:#5a5068!important}
 .song .mvi,.srow .mvi{font-style:normal;font-size:.55em;font-weight:800;letter-spacing:.02em;margin-left:.4em;padding:.05em .4em;border-radius:.35em;background:#ff4f8b;color:#fff;vertical-align:.25em}
 .srow .t .s{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}.srow .t .s .sgn{white-space:normal}
@@ -363,7 +364,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
   .phs button{border-radius:1rem;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;gap:.6rem;padding:0 .6rem;text-align:left;min-width:0}
   .phs img,.phs .av{flex:none;width:4.8rem;height:4.8rem;border-radius:50%;object-fit:cover;background:var(--line);display:grid;place-items:center;color:var(--mute);font-size:1.6rem}
   .phs span{font-size:1.6rem;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .srow .rk{width:2.4rem;flex:none;text-align:center;font-size:1.4rem;font-weight:700;color:var(--mute)}
+  .srow .rk{width:2.4rem;flex:none;text-align:center;font-size:1.2rem;font-weight:700;color:var(--mute)}
   .srow .rk.t3{color:var(--acc2)}
   .phs button{position:relative}
   .rkb{position:absolute;top:.2rem;left:.2rem;min-width:1.9rem;height:1.9rem;border-radius:1rem;background:var(--line);color:var(--ink);font-style:normal;font-size:1.1rem;font-weight:700;display:grid;place-items:center;padding:0 .4rem}
@@ -381,7 +382,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
   .srow .n{font-size:1.6rem}
   .srow .s{font-size:1.25rem}
   .srow button{font-size:1.3rem!important;height:3.4rem}
-  .srow .rk{font-size:1.5rem}
+  .srow .rk{font-size:1.25rem}
   .phh b{font-size:1.7rem}
   .phh>.phq{font-size:1.35rem!important;height:3.2rem}
   .phh>button{font-size:1.3rem!important}
@@ -400,7 +401,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
   .lb .grp,.lb .row{display:contents}
   .lb .grp>small,.lb .gap{display:none}
   #land{--row:4.9rem;--srowv:6.2rem}
-  .srow .n{font-size:1.55rem}
+  .srow .n{font-size:1.55rem}.srow .n.lng{font-size:1.25rem}.srow .n.xl{font-size:1.08rem;line-height:1.1}
   .srow .s{font-size:1.15rem}
   .srow button{height:3.3rem;font-size:1.2rem;padding:0 .8rem}
   .srow .lo{display:none}.srow .sh{display:inline}
@@ -434,7 +435,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
   .phs img,.phs .av{flex:none;width:3.4rem;height:3.4rem;border-radius:50%;object-fit:cover;background:var(--line);display:grid;place-items:center;color:var(--mute)}
   .phs span{font-size:1.2rem;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .phs .rkb{position:absolute;top:.15rem;left:.15rem;min-width:1.4rem;height:1.4rem;border-radius:1rem;background:var(--line);color:var(--ink);font-style:normal;font-size:.8rem;font-weight:700;display:grid;place-items:center;padding:0 .3rem}.phs .rkb.t3{background:var(--acc2);color:#000}
-  .srow .rk{width:2rem;flex:none;text-align:center;font-size:1.15rem;font-weight:700;color:var(--mute)}.srow .rk.t3{color:var(--acc2)}
+  .srow .rk{width:2rem;flex:none;text-align:center;font-size:1rem;font-weight:700;color:var(--mute)}.srow .rk.t3{color:var(--acc2)}
 }
 @media (orientation:landscape){
   .lt .tab{font-size:1.55rem;height:3.4rem}
@@ -726,7 +727,7 @@ let tw=s=>s;
 try{if(window.OpenCC)tw=OpenCC.Converter({from:'cn',to:'tw'})}catch(e){}
 const tMemo=new Map();
 /* 歌手名轉繁體時容易轉錯的字 */
-const NMAP={林俊杰:'林俊傑',鬱可唯:'郁可唯',王豔薇:'王艷薇',謝和絃:'謝和弦',丁當:'丁噹',懷唸:'懷念',範瑋琪:'范瑋琪',郭採潔:'郭采潔',遊鴻明:'游鴻明',楊採妮:'楊采妮',萬裡長城:'萬里長城',林峯:'林峰',菸鬥:'菸斗',麼妹:'么妹',老麼:'老么',阿麼的背影:'阿么的背影'},NFIX=new RegExp(Object.keys(NMAP).join('|'),'g');
+const NMAP={林俊杰:'林俊傑',鬱可唯:'郁可唯',王豔薇:'王艷薇',謝和絃:'謝和弦',丁當:'丁噹',於文文:'于文文',於冬然:'于冬然',懷唸:'懷念',範瑋琪:'范瑋琪',郭採潔:'郭采潔',遊鴻明:'游鴻明',楊採妮:'楊采妮',萬裡長城:'萬里長城',林峯:'林峰',菸鬥:'菸斗',麼妹:'么妹',老麼:'老么',阿麼的背影:'阿么的背影'},NFIX=new RegExp(Object.keys(NMAP).join('|'),'g');
 /* 已經是繁體的字串不能再轉一次：「我懷念的」會變「我懷唸的」、「范瑋琪」會變「範瑋琪」 */
 let onlyT=null,onlyS=null;
 function isTrad(s){
@@ -765,6 +766,9 @@ function groupSongs(list,byTitle){
 const PT={1:'原版MV',2:'現場',4:'背景畫面',5:'背景畫面',6:'DJ'};
 /* 曲庫沒有標示字幕是繁體還是簡體，用歌號區段推測（以使用者確認過的歌歸納）：100～109、9 開頭、110 開頭多半是台灣原版 MV，113～174、3 開頭多半是後來重製的簡體版 */
 const twTier=n=>{n=String(n||'');return /^(10\d{5}|9\d{6}|110\d{5})$/.test(n)?150:0};
+/* 粵語版：歌名寫粵語，或曲庫標示為粵語 */
+const isCan=s=>/[粵粤]/.test(s.song_name||s.songname||'')||String(s.vl||s.lang)==='2';
+const lgTag=s=>langTag(isCan(s)?'2':String(s.vl||s.lang||''));
 function verScore(s){const n=s.song_name||'',pt=String(s.picture_type||'');let v=0;
   if(isLocal(s))v+=100;if(isMV(s))v+=200+twTier(sid(s));else if(pt==='5'||pt==='4')v-=60;else if(pt==='6')v-=200;
   if(/MTV/i.test(n))v+=10;if(isLive(s))v-=200;if(JUNK.test(n))v-=300;return v-5*(singersOf(s).length-1)}
@@ -788,9 +792,11 @@ function dedupe(list,byTitle){
   const picks=verPicks(),out=[];
   groupSongs(list,byTitle).forEach(m=>{m=noRom(m);m.forEach(x=>verSize.set(String(x.song_no),m.length));
     const pk=picks.find(n=>m.some(x=>String(x.song_no)===n));
+    /* 國語、粵語都有時，粵語版排在國語 MV 後面 */
+    const zhMv=m.some(x=>isMV(x)&&!isCan(x)),vs=x=>verScore(x)-(zhMv&&isCan(x)?260:0);
     let rep=m.find(x=>String(x.song_no)===pk);
-    if(!rep){rep=m[0];let b=verScore(rep);m.forEach(x=>{const v=verScore(x);if(v>b){b=v;rep=x}})}
-    const k=normT(m[0].song_name||'')+'|'+(byTitle?'':[...new Set(m.flatMap(singersOf).map(sgKey))].sort()[0]||''),alts=m.filter(x=>x!==rep).sort((a,b)=>verScore(b)-verScore(a));let mv=isMV(rep)?1:0;
+    if(!rep){rep=m[0];let b=vs(rep);m.forEach(x=>{const v=vs(x);if(v>b){b=v;rep=x}})}
+    const k=normT(m[0].song_name||'')+'|'+(byTitle?'':[...new Set(m.flatMap(singersOf).map(sgKey))].sort()[0]||''),alts=m.filter(x=>x!==rep).sort((a,b)=>vs(b)-vs(a));let mv=isMV(rep)?1:0;
     if(expNo&&!byTitle&&m.some(x=>String(sid(x))===expNo)){altOpen.add(k);expKey=k}
     out.push({...rep,_gk:k,_nAlt:alts.length});
     if(alts.length&&altOpen.has(k))alts.forEach(a=>out.push({...a,_gk:k,_alt:1,_mvn:isMV(a)?++mv:0}));
@@ -1018,8 +1024,8 @@ $('singers').onclick=e=>{
   $('q').value=T(b.dataset.n);search(true);
 };
 function songRow(s,extra){
-  const tag=s.lang==='2'?'粵':s.lang==='3'?'台':s.lang==='4'?'英':s.lang==='5'?'日':s.lang==='6'?'韓':'';
-  return `<div class="song" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="t"><div class="n">${titleHTML(s,tag?`<span class="tag">${tag}</span>`:'')}</div><div class="s">${esc(T(s.singer_name||s.singername))}${'localexist' in s&&!isLocal(s)?'<span class="tag dw">下載中</span>':isLocal(s)?'<span class="tag dl">已下載</span>':''}</div></div>${extra}</div>`;
+  const tag=lgTag(s);
+  return `<div class="song" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="t"><div class="n">${titleHTML(s,micTag(s)+(tag?`<span class="tag">${tag}</span>`:''))}</div><div class="s">${esc(T(s.singer_name||s.singername))}${'localexist' in s&&!isLocal(s)?'<span class="tag dw">下載中</span>':isLocal(s)?'<span class="tag dl">已下載</span>':''}</div></div>${extra}</div>`;
 }
 function renderResults(){
   const vis=items.map((s,i)=>[s,i]).filter(([s])=>passLen(s));
@@ -1047,7 +1053,7 @@ async function order(s,top){
   try{
     const j=await post('/wechat_client/send_song',{mac:dev.mac,roomid:dev.id,songid:sid(s),stop:0,song_lib_id:lib,openid:'',singer_name:s.singer_name||s.singername,song_name:s.song_name||s.songname,model:dev.model,type:0});
     if(j.status!==200){toast(boxErr(j.message,'點歌失敗'));return}
-    try{logPlay(s);const h=store.get('ktv.qh',{});delete qDel[sid(s)];qNote(h,s,Date.now());h[sid(s)].o=1;store.set('ktv.qh',h)}catch(e){}
+    try{if(!(view==='search'&&lv==='rank'&&CATS[hCat][1]==='VT'))logPlay(s);const h=store.get('ktv.qh',{});delete qDel[sid(s)];qNote(h,s,Date.now());h[sid(s)].o=1;store.set('ktv.qh',h)}catch(e){}
     if(top){
       await new Promise(r=>setTimeout(r,700));
       const k=await post('/wechat_client/areadysong',{mac:dev.mac,roomid:dev.id,msgtype:'order_insert',songid:sid(s)});
@@ -1136,14 +1142,14 @@ async function addLocals(items,test){const L=await locals(),have=new Set(items.m
 async function bestVers(list){
   const L=await locals();await ensureHotData();const fix=(seedData||{}).fix||{},ptx=(seedData||{}).ptx||{};
   if(!locIdx){const ix=new Map(),pt=new Map();let t=performance.now();
-    for(const x of L){pt.set(x.song_no,x.picture_type);if(isMV(x)&&!JUNK.test(x.song_name)){const k=normT(x.song_name)+'|'+sgKey(singersOf(x)[0]||''),y=ix.get(k);if(!y||verScore(x)>verScore(y))ix.set(k,x)}
+    for(const x of L){pt.set(x.song_no,x.picture_type);if(isMV(x)&&!JUNK.test(x.song_name)){const k=normT(x.song_name)+'|'+sgKey(singersOf(x)[0]||'')+(isCan(x)?'|粵':''),y=ix.get(k);if(!y||verScore(x)>verScore(y))ix.set(k,x)}
       if(performance.now()-t>8){await new Promise(r=>setTimeout(r));t=performance.now()}}
     ix.pt=pt;locIdx=ix}
   const seen=new Set();
   return list.map(s=>{const no=String(sid(s)),o={...s,song_no:no,picture_type:locIdx.pt.get(no)||ptx[no]||(/MTV/i.test(s.song_name||'')?'1':'')},mv=isMV(o),g=singersOf(o);
-    let h=g.length===1&&!JUNK.test(o.song_name||'')&&locIdx.get(normT(o.song_name||'')+'|'+sgKey(g[0]));
+    let h=g.length===1&&!JUNK.test(o.song_name||'')&&locIdx.get(normT(o.song_name||'')+'|'+sgKey(g[0])+(isCan(o)?'|粵':''));
     if(pack&&g.length===1&&!JUNK.test(o.song_name||'')){const e=packIx.get(o.singer_name||o.singername||''),w=normT(o.song_name||'');
-      if(e)for(const i of e.r){if(!packN[i].startsWith(w.slice(0,1)))continue;const x=packRow(pack[i]);if(isMV(x)&&!JUNK.test(x.song_name)&&normT(x.song_name)===w&&(!h||verScore(x)>verScore(h)))h=x}}
+      if(e)for(const i of e.r){if(!packN[i].startsWith(w.slice(0,1)))continue;const x=packRow(pack[i]);if(isMV(x)&&isCan(x)===isCan(o)&&!JUNK.test(x.song_name)&&normT(x.song_name)===w&&(!h||verScore(x)>verScore(h)))h=x}}
     if(h&&mv&&verScore(h)<=verScore(o))h=null;
     if(h)return {...o,song_no:h.song_no,song_name:h.song_name,picture_type:'1'};
     if(!mv&&fix[no])return {...o,song_no:fix[no],picture_type:'1'};
@@ -1169,7 +1175,11 @@ async function fetchQueue(){
   if(n<qDone&&qLast)return qLast; /* 較慢回來的舊資料不要蓋掉新的 */
   qDone=n;
   learnLocal(r.sung.map(sid).concat(r.list.filter(x=>+x.localexist===1).map(sid)));
-  r.sung=r.sung.concat(qPast(r));
+  /* 主機的「唱過」不收被切掉的歌：這次點過的（6 小時內）依時間插回去，更早的才算上次點播 */
+  const P=qPast(r),H=store.get('ktv.qh',{}),A=r.sung.slice();let lim=Infinity;
+  for(const x of A)x._t=lim=Math.min(lim,(H[sid(x)]||{}).t||lim);
+  for(const x of P.filter(x=>!x._past)){let i=A.findIndex(y=>y._t<x._t);if(i<0)i=A.length;A.splice(i,0,x)}
+  r.sung=A.concat(P.filter(x=>x._past));
   return qLast=r;
 }
 /* 這支手機記住 30 天內看過、點過的歌（同一首只留最近一次，最多 500 首）；主機清掉了，已點頁往上還是看得到 */
@@ -1180,7 +1190,7 @@ function qPast(r){
   r.sung.forEach((x,i)=>{if(!h[sid(x)])qNote(h,x,now-(i+1)*1000)});
   const ks=Object.keys(h).sort((a,b)=>h[b].t-h[a].t);ks.forEach((k,i)=>{if(i>=500||now-h[k].t>30*24*3600e3)delete h[k]});
   try{store.set('ktv.qh',h)}catch(e){}
-  return ks.filter(k=>h[k]&&!on.has(k)&&now-h[k].t>(h[k].o?60000:0)).map(k=>({song_no:k,song_name:h[k].n,singer_name:h[k].s,lang:h[k].l,_past:1}));
+  return ks.filter(k=>h[k]&&!on.has(k)&&now-h[k].t>(h[k].o?15000:0)).map(k=>({song_no:k,song_name:h[k].n,singer_name:h[k].s,lang:h[k].l,_t:h[k].t,_past:now-h[k].t>6*3600e3?1:0}));
 }
 function showNow(list){
   $('qcnt').textContent=Math.max(0,list.length);
@@ -1358,14 +1368,19 @@ const scrPage=box=>Math.round(box.scrollTop/Math.max(1,box.clientHeight));
 function scrStep(box,d){const max=box.scrollHeight-box.clientHeight;let t=box.scrollTop+d*box.clientHeight;
   if(d>0&&box.scrollTop>=max-2)t=0;else if(d<0&&box.scrollTop<=2)t=max;box.scrollTo({top:t,behavior:'smooth'})}
 
-function songRowL(s,i){
-  const tag=langTag(s.lang),f=isFav(s);
-  return `<div class="srow${s._alt?' alt':''}" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="in"><div class="t"><div class="n">${titleHTML(s,tag?`<span class="lg">${tag}</span>`:'')}</div><div class="s"><span class="sgn">${esc(T(s.singer_name||s.singername))}</span>${isLocal(s)?'<span class="dl1">已下載</span>':''}${s._nAlt?`<button class="valt" data-alt="${esc(s._gk)}">${altOpen.has(s._gk)?'收起':'其他版本'}</button>`:''}</div></div>`+
+/* 在排行榜裡的歌，在其他地方顯示時歌名旁加金色小麥克風 */
+let hotKs=null;
+const inHot=s=>{if(!seedData||!chartData)return false;if(!hotKs){hotKs=new Set();for(const lg of ['zh','tw'])buildHot(lg).forEach(x=>hotKs.add(hotKey(x)))}return hotKs.has(hotKey({song_name:s.song_name||s.songname,singer_name:s.singer_name||s.singername}))};
+const MIC='<svg class="hmic" viewBox="0 0 24 24" role="img" aria-label="排行榜歌曲"><path d="M12 2.5a3.8 3.8 0 0 0-3.8 3.8v5a3.8 3.8 0 0 0 7.6 0v-5A3.8 3.8 0 0 0 12 2.5z" fill="currentColor"/><path d="M5.5 11.2a6.5 6.5 0 0 0 13 0M12 17.7v3.8M8.5 21.5h7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const micTag=s=>!s._alt&&inHot(s)?MIC:'';
+function songRowL(s,i,inRk){
+  const tag=lgTag(s),f=isFav(s),ln=[...cleanT(s)].length,lng=ln>7?' lng xl':ln>5?' lng':'';
+  return `<div class="srow${s._alt?' alt':''}" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="in"><div class="t"><div class="n${lng}">${titleHTML(s,(inRk?'':micTag(s))+(tag?`<span class="lg">${tag}</span>`:''))}</div><div class="s"><span class="sgn">${esc(T(s.singer_name||s.singername))}</span>${isLocal(s)?'<span class="dl1">已下載</span>':''}${s._nAlt?`<button class="valt" data-alt="${esc(s._gk)}">${altOpen.has(s._gk)?'收起':'其他版本'}</button>`:''}</div></div>`+
     `<button class="b-alb" data-a="alb" data-i="${i}"><span class="lo">歷年專輯</span><span class="sh">歷年</span></button><button class="b-fav${f?' on':''}" data-a="fav" data-i="${i}">收藏</button>`+
     `<button data-a="top" data-i="${i}">插播</button><button class="b-add" data-a="add" data-i="${i}">點歌</button></div></div>`;
 }
 /* 排行榜的歌前面加流水編號 */
-const rankRow=(s,i)=>songRowL(s,i).replace('<div class="in">',`<div class="in"><span class="rk${i<3?' t3':''}">${i+1}</span>`);
+const rankRow=(s,i)=>songRowL(s,i,1).replace('<div class="in">',`<div class="in"><span class="rk${i<3?' t3':''}">${i+1}</span>`);
 /* 橫式兩欄：每個畫面先排滿左欄再排右欄（左 1–5、右 6–10） */
 function colFirst(v,rows,cols){const o=[],size=rows*cols;
   for(let p=0;p<v.length;p+=size)for(let r=0;r<rows&&p+r<v.length;r++)for(let c=0;c<cols;c++){const i=p+c*rows+r;o.push(i<v.length?rankRow(v[i],i):'<div class="srow nil"></div>')}
@@ -1384,14 +1399,14 @@ function songAction(a,s,rerender){
 }
 
 /* ================= 首頁 ================= */
-const CATS=[['熱門國語','HOT','zh'],['熱門台語','HOT','tw'],['國語合唱','DUET','zh'],['台語合唱','DUET','tw'],['新歌推薦','NEW'],['抖音神曲',112],['金曲必點',113],['公播歌單',111],['粵語排行',118],['英語排行',124]];
+const CATS=[['熱門國語','HOT','zh'],['熱門台語','HOT','tw'],['國語合唱','DUET','zh'],['台語合唱','DUET','tw'],['新歌推薦','NEW'],['抖音神曲',112],['金曲必點',113],['公播歌單',111],['粵語排行',118],['英語排行',124],['繁簡測試','VT']],CATV=[0,1,10,2,3,4,5,6,7,8,9];
 const catCache={};
 let hCat=0,hPage=0,hLen=0,hView=[];
-$('lCats').innerHTML=CATS.map(([n],i)=>`<button data-c="${i}">${n}</button>`).join('');
+$('lCats').innerHTML=CATV.map(i=>`<button data-c="${i}">${CATS[i][0]}</button>`).join('');
 $('lCats').onclick=e=>{const b=e.target.closest('button');if(b)loadCat(+b.dataset.c)};
 async function loadCat(i){
   hCat=i;hPage=0;hShow=60;$('hList').scrollTop=0;
-  [...$('lCats').children].forEach((b,k)=>b.classList.toggle('on',k===i));
+  [...$('lCats').children].forEach(b=>b.classList.toggle('on',+b.dataset.c===i));
   if(!catCache[i]){
     if(!dev){renderHome();return}
     $('hList').innerHTML='<div class="lempty">讀取中…</div>';
@@ -1880,6 +1895,7 @@ async function fetchCat(i){
     const VR=store.get('ktv.rkVer',{});((seedData||{})[lg+'_duet']||[]).forEach(s=>{s=verRow(s,VR);if(del[s.song_no]||ids.has(s.song_no)||ks.has(hotKey(s)))return;ids.add(s.song_no);ks.add(hotKey(s));out.push({...s})});
     return out;
   }
+  if(CATS[i][1]==='VT'){await ensureHotData();return ((seedData||{}).vtest||[]).map(s=>({...s}))}
   if(CATS[i][1]==='NEW'){await ensureHotData();return ((seedData||{}).newrel||[]).map(s=>({...s}))}
   return dropRoman(await bestVers(await pullAll('/wechat_service/get_song_data',{play_list_id:CATS[i][1],song_lib_id:lib},300)));
 }
@@ -1889,13 +1905,13 @@ setTimeout(async()=>{if(!dev)return;for(let i=0;i<CATS.length;i++){await calm(50
 const playX=()=>Math.max(1,+store.get('ktv.playX',3)||3);
 const lgOf=s=>String(s.lang)==='3'?'tw':'zh';
 const hotKey=s=>T(s.song_name||'').replace(/\(.*?\)|（.*?）/g,'').replace(/\s/g,'').toLowerCase()+'|'+sgKey(T(s.singer_name||'')).slice(0,2);
-function clearHot(){CATS.forEach((c,i)=>{if(c[1]==='HOT'||c[1]==='DUET')delete catCache[i]})}
+function clearHot(){hotKs=null;CATS.forEach((c,i)=>{if(c[1]==='HOT'||c[1]==='DUET')delete catCache[i]})}
 const isDuet=s=>/[,，、&＆+＋\/]|合唱|對唱|feat/i.test(String(s.singer_name||'')+String(s.song_name||'').replace(/^[^(（]*/,''));
 /* 指定的正確版本也套用到排行榜：rkVer＝{榜上原本的歌號: 換成哪一首}，名次、移出、點播次數都跟著走 */
 const verRow=(s,VR)=>{const v=VR[s.song_no];return v?{...s,...v,_o:s.song_no}:s};
 const sameSong=(a,b)=>{if(normT(a.song_name||'')!==normT(b.song_name||''))return false;const f=x=>singersOf(x).filter(y=>!GEN.test(y)).map(sgKey),k=f(a);return f(b).some(y=>k.includes(y))};
 function rankVer(s){
-  const no=String(s.song_no),v={song_no:no,song_name:s.song_name,singer_name:s.singer_name,picture_type:s.picture_type||((pack||[]).find(l=>l.startsWith(no+'|'))||'').split('|')[4]||''},VR=store.get('ktv.rkVer',{}),m={};let hit=false;
+  const no=String(s.song_no),v={song_no:no,song_name:s.song_name,singer_name:s.singer_name,vl:isCan(s)?'2':'',picture_type:s.picture_type||((pack||[]).find(l=>l.startsWith(no+'|'))||'').split('|')[4]||''},VR=store.get('ktv.rkVer',{}),m={};let hit=false;
   for(const lg of ['zh','tw'])for(const x of buildBase(lg)){if(!sameSong(x,s))continue;hit=true;const o=x._o||x.song_no;
     if(x.song_no!==no)m[x.song_no]=no;if(o===no)delete VR[o];else VR[o]=v}
   if(!Object.keys(m).length)return hit;
@@ -2295,7 +2311,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261228013148';
+const BUILD='20261228015251';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
