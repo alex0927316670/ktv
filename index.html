@@ -2205,7 +2205,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261227210916';
+const BUILD='20261227211223';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
@@ -2258,6 +2258,8 @@ async function openMenu(song,singers,img){
   const tk=++lpTk;try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}
   lpSong=song;lpSg=null;
   if(song)await fillSongMenu(song);
+  /* 在某位歌手的頁面長按合唱歌：預設選這位歌手，並排在最前面 */
+  if(song&&sMode==='singerSongs'&&(lv==='search'||lv==='singer')){const k=pKey(sTitle),i=singers.findIndex(n=>pKey(n)===k);if(i>0)singers=[singers[i],...singers.filter((n,j)=>j!==i)]}
   if(singers.length)await fillSgMenu(singers,0,img);
   if(tk!==lpTk)return;
   $('lpmSong').hidden=!song;$('lpmSing').hidden=!singers.length;$('lpMenu').hidden=false;$('lpMenu').firstElementChild.scrollTop=0;navCheck();
