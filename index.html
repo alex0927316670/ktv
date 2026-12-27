@@ -1860,7 +1860,7 @@ async function fetchCat(i){
     if(CATS[i][1]==='HOT')return l;
     /* 合唱 = 熱門榜裡的合唱歌 → 再接合唱歌單 */
     const del=store.get('ktv.rkDel',{}),out=l.filter(s=>isDuet(s)),ids=new Set(out.map(s=>s.song_no)),ks=new Set(out.map(hotKey));
-    ((seedData||{})[lg+'_duet']||[]).forEach(s=>{if(del[s.song_no]||ids.has(s.song_no)||ks.has(hotKey(s)))return;ids.add(s.song_no);ks.add(hotKey(s));out.push({...s})});
+    const VR=store.get('ktv.rkVer',{});((seedData||{})[lg+'_duet']||[]).forEach(s=>{s=verRow(s,VR);if(del[s.song_no]||ids.has(s.song_no)||ks.has(hotKey(s)))return;ids.add(s.song_no);ks.add(hotKey(s));out.push({...s})});
     return out;
   }
   if(CATS[i][1]==='NEW'){await ensureHotData();return ((seedData||{}).newrel||[]).map(s=>({...s}))}
@@ -1871,9 +1871,23 @@ window.__cat=i=>fetchCat(i);
 setTimeout(async()=>{if(!dev)return;for(let i=0;i<CATS.length;i++){await calm(5000);try{await catData(i)}catch(e){delete catCache[i]}await new Promise(r=>setTimeout(r,1500))}},12000);
 const playX=()=>Math.max(1,+store.get('ktv.playX',3)||3);
 const lgOf=s=>String(s.lang)==='3'?'tw':'zh';
-const hotKey=s=>T(s.song_name||'').replace(/\(.*?\)|（.*?）/g,'').replace(/\s/g,'').toLowerCase()+'|'+T(s.singer_name||'').replace(/\s/g,'').slice(0,2);
+const hotKey=s=>T(s.song_name||'').replace(/\(.*?\)|（.*?）/g,'').replace(/\s/g,'').toLowerCase()+'|'+sgKey(T(s.singer_name||'')).slice(0,2);
 function clearHot(){CATS.forEach((c,i)=>{if(c[1]==='HOT'||c[1]==='DUET')delete catCache[i]})}
 const isDuet=s=>/[,，、&＆+＋\/]|合唱|對唱|feat/i.test(String(s.singer_name||'')+String(s.song_name||'').replace(/^[^(（]*/,''));
+/* 指定的正確版本也套用到排行榜：rkVer＝{榜上原本的歌號: 換成哪一首}，名次、移出、點播次數都跟著走 */
+const verRow=(s,VR)=>{const v=VR[s.song_no];return v?{...s,...v,_o:s.song_no}:s};
+const sameSong=(a,b)=>{if(normT(a.song_name||'')!==normT(b.song_name||''))return false;const f=x=>singersOf(x).filter(y=>!GEN.test(y)).map(sgKey),k=f(a);return f(b).some(y=>k.includes(y))};
+function rankVer(s){
+  const no=String(s.song_no),v={song_no:no,song_name:s.song_name,singer_name:s.singer_name,picture_type:s.picture_type||((pack||[]).find(l=>l.startsWith(no+'|'))||'').split('|')[4]||''},VR=store.get('ktv.rkVer',{}),m={};let hit=false;
+  for(const lg of ['zh','tw'])for(const x of buildBase(lg)){if(!sameSong(x,s))continue;hit=true;const o=x._o||x.song_no;
+    if(x.song_no!==no)m[x.song_no]=no;if(o===no)delete VR[o];else VR[o]=v}
+  if(!Object.keys(m).length)return hit;
+  store.set('ktv.rkVer',VR);moveNos(m);const A=store.get('ktv.rkAdd',{});if(A[no]){Object.assign(A[no],v);store.set('ktv.rkAdd',A)}
+  clearHot();return hit}
+/* 以前指定過的正確版本，補套用到排行榜（每支手機只做一次） */
+const verOld=setInterval(async()=>{if(!pack)return;clearInterval(verOld);if(store.get('ktv.rkVerInit',0))return;
+  try{await ensureHotData();const P=verPicks().slice().reverse(),w=new Set(P),m=new Map();for(const l of pack){const n=l.slice(0,l.indexOf('|'));if(w.has(n))m.set(n,packRow(l))}
+    P.forEach(n=>{if(m.has(n))rankVer(m.get(n))});store.set('ktv.rkVerInit',1);refreshHot()}catch(e){}},4000);
 /* 基本順序（不含點播加權）：本週榜 → 你加的 → 種子歌單；有自訂順序就照自訂，新出現的歌插回預設位置 */
 function buildBase(lg,ordX){
   const want=lg==='tw'?'3':'1';
@@ -1881,9 +1895,9 @@ function buildBase(lg,ordX){
   const seed=(lg==='tw'?((seedData||{}).tw_nat||[]):[]).concat((seedData||{})[lg]||[]);
   const add=Object.values(store.get('ktv.rkAdd',{})).filter(a=>lgOf(a)===lg).sort((a,b)=>b.t-a.t);
   const ids=new Set(),keys=new Set(),def=[];
-  const push=(s,f)=>{const k=hotKey(s);if(ids.has(s.song_no)||keys.has(k))return;ids.add(s.song_no);keys.add(k);def.push({...s,[f]:1})};
+  const VR=store.get('ktv.rkVer',{}),push=(s,f)=>{s=verRow(s,VR);const k=hotKey(s);if(ids.has(s.song_no)||keys.has(k))return;ids.add(s.song_no);keys.add(k);def.push({...s,[f]:1})};
   top.forEach(s=>push(s,'_top'));add.forEach(s=>push(s,'_add'));seed.forEach(s=>push(s,'_seed'));
-  const ord=ordX||(store.get('ktv.rkOrder',{})||{})[lg];
+  let ord=ordX||(store.get('ktv.rkOrder',{})||{})[lg];if(ord)ord=[...new Set(ord.map(n=>(VR[n]||{}).song_no||n))];
   if(!ord||!ord.length)return def;
   const m=new Map(def.map(s=>[s.song_no,s])),inn=new Set(ord.filter(n=>m.has(n)));
   const out=ord.filter(n=>m.has(n)).map(n=>m.get(n));
@@ -2035,11 +2049,12 @@ function rerank(){
 /* 歌單換成較好的版本時，把手機裡自訂的排名、移出、點播次數、加進排行一起搬到新歌號 */
 function swapNos(m){
   const sig=Object.keys(m).length+'|'+Object.keys(m).join('').length;if(store.get('ktv.swapSig','')===sig)return;
+  moveNos(m);store.set('ktv.swapSig',sig)}
+function moveNos(m){
   const o=store.get('ktv.rkOrder',{});for(const l in o)if(Array.isArray(o[l]))o[l]=[...new Set(o[l].map(n=>m[n]||n))];store.set('ktv.rkOrder',o);
   const d=store.get('ktv.rkDel',{});for(const n in d)if(m[n]){d[m[n]]=d[n];delete d[n]}store.set('ktv.rkDel',d);
   const p=store.get('ktv.plays',{});for(const n in p)if(m[n]){const x=p[n],y=p[m[n]];p[m[n]]={...x,song_no:m[n],n:(x.n||0)+((y||{}).n||0)};delete p[n]}store.set('ktv.plays',p);
-  const r=store.get('ktv.rkAdd',{});for(const n in r)if(m[n]){r[m[n]]={...r[n],song_no:m[n]};delete r[n]}store.set('ktv.rkAdd',r);
-  store.set('ktv.swapSig',sig)}
+  const r=store.get('ktv.rkAdd',{});for(const n in r)if(m[n]){r[m[n]]={...r[n],song_no:m[n]};delete r[n]}store.set('ktv.rkAdd',r)}
 async function fillMenuRanks(){
   const o=store.get('ktv.rkOrder',{}),d=Object.keys(store.get('ktv.rkDel',{})).length;
   $('srState').textContent=(o.zh||o.tw?'自訂順序':'預設')+(d?`・剔除 ${d} 首`:'');
@@ -2236,7 +2251,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261228005144';
+const BUILD='20261228005917';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
@@ -2303,7 +2318,7 @@ async function fillSongMenu(s){
   $('lpmT').innerHTML=esc(T(s.song_name))+(pn?`<i>點過 ${pn} 次</i>`:'');
   $('lpmS').textContent=rk?`目前在${nm}排行第 ${rk} 名`:del?`已移出${nm}排行`:`不在${nm}排行榜`;
   s._rk=rk;s._lg=lg;
-  $('lpmAdd').hidden=!!rk;$('lpmRk').hidden=$('lpmDel').hidden=!rk;$('lpmVer').hidden=!((verSize.get(String(s.song_no))||0)>1);
+  $('lpmAdd').hidden=!!rk;$('lpmRk').hidden=$('lpmDel').hidden=!rk;$('lpmVer').hidden=!((verSize.get(String(s.song_no))||0)>1)||(rk>0&&view==='search'&&lv!=='search'&&lv!=='singer'); /* 在排行榜上長按時不顯示：榜上用的就是這個版本 */
 }
 async function fillSgMenu(names,at,img){
   const g={singer_name:names[at],singer_img:img||''};
@@ -2347,7 +2362,7 @@ $('lpmRk').onclick=()=>{if(lpSong)songRank()};$('sgmRk').onclick=sgRank;$('sgmAd
 /* 查詢其他版本：到歌名搜尋、填入歌名，並把這首的各個版本直接展開在最前面 */
 $('lpmFind').onclick=()=>{const s=lpSong;if(!s)return;const n=T(s.song_name),q=n.replace(/[（(\[【].*$/,'').trim()||n;
   $('lpMenu').hidden=true;lpSong=null;lpSg=null;openSearch('song','',true);sLen=0;$('sQ').value=q;expNo=String(s.song_no);expQ=q;saveHist();updHist();renderSearchLeft();queueSearch(0)};
-$('lpmVer').onclick=()=>{const s=lpSong;if(!s)return;const no=String(s.song_no);store.set('ktv.verPicks',[no,...verPicks().filter(n=>n!==no)].slice(0,2000));closeLp();toast('之後這首歌都會用這個版本');if(lv==='search'||lv==='singer')renderSearchRight()};
+$('lpmVer').onclick=()=>{const s=lpSong;if(!s)return;const no=String(s.song_no);store.set('ktv.verPicks',[no,...verPicks().filter(n=>n!==no)].slice(0,2000));let hit=false;try{hit=rankVer(s)}catch(e){}closeLp();toast(hit?'已換成這個版本，排行榜也一起換了':'之後這首歌都會用這個版本');if(hit)refreshHot();if(lv==='search'||lv==='singer')renderSearchRight()};
 /* 歌曲排名：找出基本順序裡的位置，讓加上點播次數之後剛好排在指定名次 */
 function songRank(){
   const s=lpSong,lg=s._lg,cur=buildHot(lg);
@@ -2364,7 +2379,7 @@ $('lpmDel').onclick=()=>{const s=lpSong;if(!s)return;const a=store.get('ktv.rkAd
 function landInit(){loadCat(hCat);renderSearchLeft();setLv(lv)}
 
 /* ---------- 公版：public.json 是大家共用的排行與設定；有金鑰的手機改完會自動發佈 ---------- */
-const PUBK=['rkOrder','rkDel','rkAdd','sgOrder','sgHide','sgAdd','verPicks'],GH='https://api.github.com/repos/alex0927316670/ktv/contents/';
+const PUBK=['rkOrder','rkDel','rkAdd','sgOrder','sgHide','sgAdd','verPicks','rkVer'],GH='https://api.github.com/repos/alex0927316670/ktv/contents/';
 const hasV=v=>v&&(Array.isArray(v)?v.length:Object.keys(v).length)?1:0;
 const pubMine=()=>{const o={};verPicks();PUBK.forEach(k=>{const v=store.get('ktv.'+k,null);if(hasV(v))o[k]=v});return o};
 const canon=o=>JSON.stringify(PUBK.map(k=>o&&hasV(o[k])?o[k]:0));
