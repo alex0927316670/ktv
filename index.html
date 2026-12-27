@@ -544,6 +544,9 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 <div class="ctoast" id="cToast"></div>
 
 <style>
+/* 看不到的列先不排版，長清單才不會卡 */
+#phRank .srow,#hList .srow,#sList .srow,#fList .srow{content-visibility:auto;contain-intrinsic-size:auto 3.9rem}
+.phs button,.sgrid button{content-visibility:auto;contain-intrinsic-size:auto 5rem}
 #oToast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.94);box-sizing:border-box;width:max-content;max-width:min(88vw,900px);max-height:80vh;overflow:hidden;padding:clamp(16px,4.5vmin,40px) clamp(24px,7vmin,64px);border-radius:26px;background:#12061bf2;border:2px solid var(--acc);color:#fff;text-align:center;z-index:60;opacity:0;visibility:hidden;transition:opacity .18s,transform .18s,visibility .18s;pointer-events:none;box-shadow:0 12px 50px #000b}
 #oToast.on{opacity:1;visibility:visible;transform:translate(-50%,-50%)}
 #oToast small{display:block;font-size:clamp(18px,5vmin,34px);color:var(--acc2);font-weight:700;margin-bottom:.25em}
@@ -718,7 +721,7 @@ try{if(window.OpenCC)tw=OpenCC.Converter({from:'cn',to:'tw'})}catch(e){}
 const tMemo=new Map();
 /* 歌手名轉繁體時容易轉錯的字 */
 const NMAP={林俊杰:'林俊傑',鬱可唯:'郁可唯',王豔薇:'王艷薇',謝和絃:'謝和弦',丁當:'丁噹'},NFIX=new RegExp(Object.keys(NMAP).join('|'),'g');
-const T=s=>{s=String(s??'');let r=tMemo.get(s);if(r===undefined){if(tMemo.size>20000)tMemo.clear();r=tw(s).replace(NFIX,m=>NMAP[m]);tMemo.set(s,r)}return r};
+const T=s=>{s=String(s??'');let r=tMemo.get(s);if(r===undefined){if(tMemo.size>40000)tMemo.clear();r=tw(s).replace(NFIX,m=>NMAP[m]);tMemo.set(s,r)}return r};
 /* ---- 同一首歌的多個版本：每組只顯示一個（你指定的 → 已下載 → 主曲庫 MTV → 主曲庫其他 → 其他來源） ---- */
 const isLive=s=>LIVE.test(s.song_name||s.songname||'')||String(s.picture_type)==='2';
 const ROM=/romani[sz]e/i;
@@ -1065,31 +1068,38 @@ function locals(){return locP||(locP=fetch('locals.json',{cache:'no-cache'}).the
 let localRows=[],locIdx=null;
 /* ---------- 常用歌單（pack.txt）：存在手機裡，搜尋時先顯示；雲端照樣每次都問，多出來的再補上 ----------
    每行：歌號|歌名|歌手|語言|畫面類型|拼音首字母 */
-let pack=null,packMeta=null,packSg=null,packN=null;
+let pack=null,packMeta=null,packSg=null,packN=null,packIx=null;
+/* 使用者剛操作過就先等一下，背景工作一律排在後面 */
+let lastTap=0;['pointerdown','keydown','scroll','input'].forEach(v=>document.addEventListener(v,()=>{lastTap=Date.now()},{capture:true,passive:true}));
+const calm=async(ms=3000)=>{while(document.hidden||Date.now()-lastTap<ms)await new Promise(r=>setTimeout(r,500))};
 /* 歌名先轉成繁體備用，分批做才不會卡住畫面 */
-async function packPrep(L){const o=new Array(L.length);for(let i=0;i<L.length;i++){const l=L[i],a=l.indexOf('|')+1;o[i]=tw(l.slice(a,l.indexOf('|',a))).toLowerCase().replace(/\s+/g,'');if(i%800===799)await new Promise(r=>setTimeout(r,8))}return o}
+async function packPrep(L){const o=new Array(L.length),ix=new Map();let t=performance.now();
+  for(let i=0;i<L.length;i++){const l=L[i],a=l.indexOf('|')+1,b=l.indexOf('|',a),c=l.indexOf('|',b+1),g=l.slice(b+1,c);o[i]=tw(l.slice(a,b)).toLowerCase().replace(/\s+/g,'');
+    let e=ix.get(g);if(!e)ix.set(g,e={f:tw(g).replace(NFIX,m=>NMAP[m]).toLowerCase(),r:[]});e.r.push(i);
+    if(performance.now()-t>6){await new Promise(r=>setTimeout(r,12));await calm(700);t=performance.now()}}
+  return [o,ix]}
 const noC={match:async()=>null,put:async()=>{},keys:async()=>[],delete:async()=>{}},cOpen=async n=>{try{return await caches.open(n)}catch(e){return noC}};
 async function packLoad(){
   try{
-    const old=store.get('ktv.packV',0),c=await cOpen('ktv-pack'),use=async(m,r)=>{const t=await r.text(),L=t.split('\n').filter(Boolean);if(L.length<1000)throw 0;const N=await packPrep(L);pack=L;packN=N;packMeta=m;packSg=null};
+    await calm(1500);const old=store.get('ktv.packV',0),c=await cOpen('ktv-pack'),use=async(m,r)=>{const t=await r.text(),L=t.split('\n').filter(Boolean);if(L.length<1000)throw 0;const [N,X]=await packPrep(L);pack=L;packN=N;packIx=X;packMeta=m;packSg=null};
     if(old&&!pack){const h=await c.match('pack.txt?v='+old.v);if(h)await use(old,h)}
     const m=await (await fetch('pack.json?t='+Date.now(),{cache:'no-store'})).json();
     if(pack&&packMeta.v===m.v)return;
-    const u='pack.txt?v='+m.v,r=await fetch(u);if(!r.ok)return;
+    await calm(3000);const u='pack.txt?v='+m.v,r=await fetch(u);if(!r.ok)return;
     await use(m,r.clone());for(const k of await c.keys())await c.delete(k);try{await c.put(u,r);if(c!==noC)store.set('ktv.packV',m)}catch(e){}
   }catch(e){}
 }
 const packRow=l=>{const f=l.split('|');return {song_no:f[0],song_name:f[1],singer_name:f[2],lang:f[3],picture_type:f[4]}};
 function packName(raw,q){ /* 歌名：打字比對繁體歌名，注音／英文字母比對首字母 */
   if(!pack)return [];const cjk=/[\u3400-\u9fff]/.test(raw),w=(cjk?T(raw):q).replace(/\s+/g,'').toLowerCase(),o=[];if(!w)return o;
-  for(let i=0;i<pack.length;i++){const l=pack[i];if(packN[i].includes(w)||(!cjk&&l.slice(l.lastIndexOf('|')+1).startsWith(w)))o.push(packRow(l))}
+  for(let i=0;i<pack.length;i++){const l=pack[i];if(packN[i].includes(w)||(!cjk&&l.slice(l.lastIndexOf('|')+1).startsWith(w))){const r=packRow(l);r._t=packN[i];o.push(r)}}
   return o}
-function packSinger(test){return pack?pack.map(l=>{const f=l.split('|',3);return test(f[2])?packRow(l):null}).filter(Boolean):[]}
-function packSingers(){if(!pack)return [];if(!packSg){const st=new Set();pack.forEach(l=>l.split('|',3)[2].split(/[,，]/).forEach(n=>st.add(n.trim())));packSg=[...st].map(n=>({singer_name:n}))}return packSg}
+function packSinger(test){const o=[];if(pack)for(const e of packIx.values())if(test(e.f))e.r.forEach(i=>o.push(packRow(pack[i])));return o}
+function packSingers(){if(!pack)return [];if(!packSg){const st=new Set();for(const g of packIx.keys())g.split(/[,，]/).forEach(n=>st.add(n.trim()));packSg=[...st].map(n=>({singer_name:n}))}return packSg}
 /* 完全同名的排最前面，其次開頭相同；同一級裡維持原本順序 */
 function rankQ(list,raw,q){const cjk=/[\u3400-\u9fff]/.test(raw),w=cjk?normT(raw):q.replace(/\s+/g,'').toLowerCase();
-  const k=s=>{const n=normT(s.song_name||'');if(!cjk)return n===w?0:[...n].length===w.length?0:1;return n===w?0:n.startsWith(w)?1:2};
-  return list.map((s,i)=>[k(s),(verScore(s)<-90?1:0),i,s]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]).map(x=>x[3])}
+  const k=s=>{const n=s._t!==undefined?s._t.replace(/[（(].*$/,'')||s._t:normT(s.song_name||'');if(!cjk)return n===w?0:[...n].length===w.length?0:1;return n===w?0:n.startsWith(w)?1:2};
+  return list.map((s,i)=>[k(s),(String(s.picture_type)==='6'||JUNK.test(s.song_name||'')||isLive(s)?1:0),i,s]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]).map(x=>x[3])}
 const addNew=(a,b)=>{const h=new Set(a.map(x=>String(sid(x))));return a.concat(b.filter(x=>!h.has(String(sid(x)))))};
 try{caches.delete('ktv-build')}catch(e){}
 setTimeout(packLoad,2500);setInterval(()=>{if(!document.hidden)packLoad()},3600e3);
@@ -1098,7 +1108,10 @@ async function addLocals(items,test){const L=await locals(),have=new Set(items.m
 /* 排行榜用：同一首歌優先「已下載的原版MV」→「原版MV」 */
 async function bestVers(list){
   const L=await locals();await ensureHotData();const fix=(seedData||{}).fix||{},ptx=(seedData||{}).ptx||{};
-  if(!locIdx){locIdx=new Map();const pt=new Map();L.forEach(x=>{pt.set(x.song_no,x.picture_type);if(isMV(x)&&!JUNK.test(x.song_name)){const k=normT(x.song_name)+'|'+singersOf(x)[0];if(!locIdx.has(k))locIdx.set(k,x)}});locIdx.pt=pt}
+  if(!locIdx){const ix=new Map(),pt=new Map();let t=performance.now();
+    for(const x of L){pt.set(x.song_no,x.picture_type);if(isMV(x)&&!JUNK.test(x.song_name)){const k=normT(x.song_name)+'|'+singersOf(x)[0];if(!ix.has(k))ix.set(k,x)}
+      if(performance.now()-t>8){await new Promise(r=>setTimeout(r));t=performance.now()}}
+    ix.pt=pt;locIdx=ix}
   const seen=new Set();
   return list.map(s=>{const no=String(sid(s)),o={...s,song_no:no,picture_type:locIdx.pt.get(no)||ptx[no]||(/MTV/i.test(s.song_name||'')?'1':'')},mv=isMV(o),g=singersOf(o);
     if(mv&&isLocal(o))return o;
@@ -1591,17 +1604,17 @@ async function runSearch(){
   try{
     if(sMode==='songs'){
       let items,first=[];sMore='';
-      if(q&&!sSex){first=rankQ(packName(raw,q),raw,q);if(first.length>1500)first=first.slice(0,1500);
-        if(first.length){sItems=first;sCapped=first.length>=1500;sLoading='';sMore='・雲端查詢中…';sShow=60;$('sList').scrollTop=0;renderSearchRight()}}
+      if(q&&!sSex){first=rankQ(packName(raw,q),raw,q);if(first.length>600)first=first.slice(0,600);
+        if(first.length){sItems=first;sCapped=first.length>=600;sLoading='';sMore='・雲端查詢中…';sShow=60;$('sList').scrollTop=0;renderSearchRight()}}
       if(!q){items=await getShortList();sCapped=false}
-      else items=await pullAll('/wechat_service/search',{_query:q,song_lib_id:lib},300,(o,last)=>{if(tok!==sTok)return false;if(last)sCapped=o.length>=300}).catch(e=>{if(!first.length)throw e;sMore='・雲端沒有回應';return []});
+      else items=await pullAll('/wechat_service/search',{_query:q,song_lib_id:lib},300,(o,last)=>{if(tok!==sTok)return false;if(last)sCapped=o.length>=300||first.length>=600}).catch(e=>{if(!first.length)throw e;sMore='・雲端沒有回應';return []});
       if(tok!==sTok)return;
       if(sSex){
         const m=await ensureSexMap(p=>{if(tok===sTok){sLoading=`第一次使用，建立歌手分類資料 ${p}%…`;renderSearchRight()}});
         if(tok!==sTok)return;
         items=items.filter(s=>m[(s.singer_name||'').split(/[,，]/)[0]]===sSex);
       }
-      if(q&&/[\u3400-\u9fff]/.test(raw)){const w=normT(raw);const more=await addLocals(items,x=>normT(x.song_name).includes(w));if(tok!==sTok)return;items=sSex?more.filter(s=>items.includes(s)||(sexMap||{})[(s.singer_name||'').split(/[,，]/)[0]]===sSex):more}
+      if(q&&!first.length&&/[\u3400-\u9fff]/.test(raw)){const w=normT(raw);const more=await addLocals(items,x=>normT(x.song_name).includes(w));if(tok!==sTok)return;items=sSex?more.filter(s=>items.includes(s)||(sexMap||{})[(s.singer_name||'').split(/[,，]/)[0]]===sSex):more}
       if(first.length){ /* 已經先顯示了：只補上雲端多出來的，畫面停在原位 */
         const all=addNew(first,items),n=all.length-first.length;if(sMore==='・雲端查詢中…')sMore='';
         if(n)mergeAt=Date.now();sItems=n?rankQ(all,raw,q):first;renderSearchRight();return}
@@ -1698,10 +1711,9 @@ async function openSingerSongs(name,img){
   try{
     const sq=((phSingers||[]).find(x=>x.singer_name===name)||{}).q||{'瘦子 E.SO':'瘦子E.SO','高尔宣 OSN':'高尔宣'}[name]||name;
     const nT=T(sq).toLowerCase(),pk=pKey(name),whole=[...sq].length===1||/^[a-z]+$/i.test(sq); /* 「信」「Tank」這種短名要整個名字相同，才不會混進張信哲 */
-    const okS=s=>{const f=T(s.singer_name||'').toLowerCase();return whole?f.split(/[,，、&\/]/).some(x=>x.trim().replace(/\s*[(（].*$/,'')===nT):f.includes(nT)};
+    const okF=f=>whole?f.split(/[,，、&\/]/).some(x=>x.trim().replace(/\s*[(（].*$/,'')===nT):f.includes(nT),okS=s=>okF(T(s.singer_name||'').toLowerCase());
     const srt=l=>l.sort((a,b)=>nameLen(a.song_name)-nameLen(b.song_name)||strokeC.compare(cleanName(a.song_name),cleanName(b.song_name)));
-    const mine=n=>okS({singer_name:n});
-    let first=packSinger(mine);if(first.length){first=await addLocals(first,x=>singersOf(x).some(y=>y===nT||pKey(y)===pk));if(tok!==sTok)return;sItems=srt(first.slice());sLoading='';sMore='・雲端查詢中…';renderSearchRight()}
+    let first=packSinger(okF);if(first.length){sItems=srt(first.slice());sLoading='';sMore='・雲端查詢中…';renderSearchRight()}
     let it;try{it=await pullAll('/wechat_service/search',{_query:'',singer_name:sq,song_lib_id:lib},3000,()=>tok===sTok)}catch(e){if(!first.length)throw e;if(tok===sTok){sMore='・雲端沒有回應';renderSearchRight()}return}
     if(tok!==sTok)return;sMore='';
     let hit=it.filter(okS);if(!hit.length&&!first.length)hit=it;
@@ -1844,8 +1856,7 @@ async function fetchCat(i){
 }
 window.__cat=i=>fetchCat(i);
 /* 背景先抓好各個排行榜：一次一個、間隔 1.5 秒；剛按過任何按鈕就先讓路 */
-let lastTap=0;document.addEventListener('pointerdown',()=>{lastTap=Date.now()},{capture:true,passive:true});
-setTimeout(async()=>{if(!dev)return;for(let i=0;i<CATS.length;i++){while(document.hidden||Date.now()-lastTap<4000)await new Promise(r=>setTimeout(r,2000));try{await catData(i)}catch(e){delete catCache[i]}await new Promise(r=>setTimeout(r,1500))}},12000);
+setTimeout(async()=>{if(!dev)return;for(let i=0;i<CATS.length;i++){await calm(5000);try{await catData(i)}catch(e){delete catCache[i]}await new Promise(r=>setTimeout(r,1500))}},12000);
 const playX=()=>Math.max(1,+store.get('ktv.playX',3)||3);
 const lgOf=s=>String(s.lang)==='3'?'tw':'zh';
 const hotKey=s=>T(s.song_name||'').replace(/\(.*?\)|（.*?）/g,'').replace(/\s/g,'').toLowerCase()+'|'+T(s.singer_name||'').replace(/\s/g,'').slice(0,2);
@@ -1884,17 +1895,25 @@ function logPlay(s){
   clearHot();
 }
 let phView=[];
+/* 首頁排行榜：先畫 60 首，往下滑再接著畫；內容沒變就完全不重畫 */
+let phN=0,phSig='',phSgSig='';
+function phFill(){const g=it=>it.map(s=>sid(s)+(isFav(s)?'f':'')+(isLocal(s)?'d':'')).join(),sig=phCat+'|'+g(phView),el=$('phRank');
+  if(sig===phSig&&el.querySelector('.srow'))return;
+  const st=el.scrollTop;phSig=sig;phN=Math.max(60,Math.min(phN,phView.length));
+  el.innerHTML=phView.slice(0,phN).map(rankRow).join('')||'<div class="lempty">沒有歌曲</div>';el.scrollTop=st}
+function phMore(to){if(phN>=phView.length)return;const a=phN;phN=Math.min(phView.length,Math.max(to||0,phN+60));$('phRank').insertAdjacentHTML('beforeend',phView.slice(a,phN).map((x,i)=>rankRow(x,a+i)).join(''))}
+$('phRank').addEventListener('scroll',e=>{const b=e.target;if(b.scrollTop+b.clientHeight>b.scrollHeight-900)phMore()},{passive:true});
 async function renderPHome(){
   if(!dev){$('phRank').innerHTML='<div class="lempty">請先按右上角設定，連接點歌機</div>';$('phSing').innerHTML='';return}
-  if(!catCache[phCat])$('phRank').innerHTML='<div class="lempty">讀取中…</div>';
+  if(!catCache[phCat]){phSig='';$('phRank').innerHTML='<div class="lempty">讀取中…</div>'}
   try{
     const c=phCat,it=await catData(c);if(c!==phCat)return;
-    phView=it;
-    $('phRank').innerHTML=phView.map(rankRow).join('')||'<div class="lempty">沒有歌曲</div>';
+    phView=it;phFill();
   }catch(e){$('phRank').innerHTML='<div class="lempty">讀取失敗</div>'}
   try{
     if(!phSingers)phSingers=await rankedSingers();
-    $('phSing').innerHTML=phSingers.map((s,i)=>`<button data-s="${i}" data-sgn="${esc(s.singer_name)}" data-img="${esc(s.singer_img||'')}">${s._rk?`<i class="rkb${s._rk<=3?' t3':''}">${s._rk}</i>`:''}${avatar(s.singer_name,s.singer_img)}<span>${esc(T(s.singer_name))}</span></button>`).join('');
+    const h=phSingers.map((s,i)=>`<button data-s="${i}" data-sgn="${esc(s.singer_name)}" data-img="${esc(s.singer_img||'')}">${s._rk?`<i class="rkb${s._rk<=3?' t3':''}">${s._rk}</i>`:''}${avatar(s.singer_name,s.singer_img)}<span>${esc(T(s.singer_name))}</span></button>`).join('');
+    if(h!==phSgSig||!$('phSing').firstChild){phSgSig=h;$('phSing').innerHTML=h}
   }catch(e){}
 }
 
@@ -1911,7 +1930,7 @@ $('lpPHome').onclick=e=>{
 };
 function paintLang(){[...$('phLang').children].forEach(b=>b.classList.toggle('on',(b.dataset.lg==='tw')===(phCat===1)))}
 paintLang();
-$('phLang').onclick=e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();phCat=b.dataset.lg==='tw'?1:0;store.set('ktv.rkLang',b.dataset.lg);paintLang();if(store.get('ktv.phFold','')==='rank'){store.set('ktv.phFold','');paintFold()}$('phRank').scrollTop=0;renderPHome()};
+$('phLang').onclick=e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();phCat=b.dataset.lg==='tw'?1:0;store.set('ktv.rkLang',b.dataset.lg);paintLang();if(store.get('ktv.phFold','')==='rank'){store.set('ktv.phFold','');paintFold()}phN=0;$('phRank').scrollTop=0;renderPHome()};
 $('phRank').onclick=e=>{const b=e.target.closest('button');if(b)songAction(b.dataset.a,phView[+b.dataset.i],renderPHome)};
 $('phSing').onclick=e=>{const b=e.target.closest('button');if(!b)return;sKind='singer';fixIme();openSingerSongs(phSingers[+b.dataset.s].singer_name,phSingers[+b.dataset.s].singer_img)};
 /* ---- 歌手排行：預設用 Spotify 熱門藝人（artists.json），可在設定裡手動更新 ---- */
@@ -2205,7 +2224,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261227211223';
+const BUILD='20261227213027';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
@@ -2425,7 +2444,7 @@ async function navBack(s){
     sShow=s.sh;renderSearchLeft();renderSearchRight();$('sList').scrollTop=s.sc;return}
   if(s.lv==='rank'){hLen=s.hl;if(hCat!==s.hc)await loadCat(s.hc);hShow=s.hsh}
   setLv(s.lv);
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(tk!==navTk)return;if(s.lv==='rank')$('hList').scrollTop=s.hs;if(s.lv==='phome')setTimeout(()=>$('phRank').scrollTop=s.ps,30)}));
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(tk!==navTk)return;if(s.lv==='rank')$('hList').scrollTop=s.hs;if(s.lv==='phome')setTimeout(()=>{const b=$('phRank');while(s.ps+b.clientHeight>b.scrollHeight&&phN<phView.length)phMore(phN+120);b.scrollTop=s.ps},30)}));
 }
 function navInit(){
   const st=history.state,nv=(performance.getEntriesByType('navigation')[0]||{}).type;
