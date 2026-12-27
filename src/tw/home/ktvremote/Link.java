@@ -75,18 +75,29 @@ public class Link {
     public static void move(String ip, String code, int dx, int dy) throws Exception { send(ip, code, "jlink:mousectl:0|" + dx + "|" + dy + "|"); }
     public static void click(String ip, String code) throws Exception { send(ip, code, "jlink:mousectl:1|0|0|"); }
 
-    static final int STEP = 100, GAP = 12;
+    /** 主機的游標像滑鼠一樣會隨速度加速；停超過 0.5 秒後的第一下不加速，會剛好走指定的距離。 */
+    static final int REST = 560;
+    static long lastMove;
 
-    /** 先推到左上角歸零，再走固定步伐到 (x, y)，所以每次都會落在同一點。 */
+    static void rest() throws Exception {
+        long w = lastMove + REST - System.currentTimeMillis();
+        if (w > 0) Thread.sleep(w);
+    }
+
+    /** 推到左上角歸零，停一下，再一步跳到 (x, y)，每次都落在同一點。 */
     public static void place(String ip, String code, int x, int y) throws Exception {
-        for (int i = 0; i < 8; i++) { move(ip, code, -500, -500); Thread.sleep(GAP); }
-        while (x > 0 || y > 0) {
-            int a = Math.min(STEP, x), c = Math.min(STEP, y);
-            move(ip, code, a, c);
-            x -= a; y -= c;
-            Thread.sleep(GAP);
-        }
-        Thread.sleep(60);
+        move(ip, code, -4000, -4000); Thread.sleep(30);
+        move(ip, code, -4000, -4000);
+        lastMove = System.currentTimeMillis();
+        nudge(ip, code, x, y);
+        Thread.sleep(80);
+    }
+
+    /** 從目前位置準確移動一小段。 */
+    public static void nudge(String ip, String code, int dx, int dy) throws Exception {
+        rest();
+        move(ip, code, dx, dy);
+        lastMove = System.currentTimeMillis();
     }
 
     /** p＝{小影片x,y, 快進x,y, 快退x,y, 縮小x,y}。放大 → 點 n 次 → 縮回原畫面。 */

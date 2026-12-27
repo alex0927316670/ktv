@@ -26,7 +26,7 @@ public class MainActivity extends Activity {
     boolean learning;
 
     int[] spots() {
-        String v = sp.getString("spots", "");
+        String v = sp.getString("spots2", "");
         if (v.isEmpty()) return null;
         String[] t = v.split(",");
         int[] r = new int[8];
@@ -124,72 +124,80 @@ public class MainActivity extends Activity {
     static final String[] TARGET = {"下方的小影片", "快進 ▷▷", "快退 ◁◁", "縮小（離開影片畫面）"};
     volatile int cx, cy;
 
-    /** 教 App 四個位置：拖曳觸控板，把主機上的游標移到目標，再按「記住」。 */
+    static final String[] CHECK = {"", "剛才影片有放大嗎？沒有就按「上一步」重來", "剛才歌有往前跳嗎？沒有就按「上一步」重來", "剛才歌有往回跳嗎？沒有就按「上一步」重來"};
+    static final int[][] SCREENS = {{1920, 1080}, {1280, 720}, {1366, 768}, {1024, 600}};
+
+    /** 教 App 四個位置：方塊就是主機螢幕的縮圖，點哪裡游標就跳到哪裡。記住時會真的點一下，當場確認。 */
     void learn(int step, int[] p) {
         learning = true;
-        LinearLayout root = page(false);
-        root.addView(text("第 " + (step + 1) + " 步，共 4 步", 15, 0xffcbbfd8), lp(-1, -2));
-        root.addView(text("把主機上的游標移到「" + TARGET[step] + "」", 21, 0xffffd166), lp(-1, -2));
-        TextView pad = text("在這裡滑動手指\n主機的游標會跟著動", 17, 0xff9b8bb0);
-        pad.setGravity(Gravity.CENTER);
+        final int[] scr = SCREENS[sp.getInt("scr", 0) % SCREENS.length];
+        LinearLayout root = page(true);
+        if (step > 0) root.addView(text(CHECK[step], 16, 0xff7ee0a8), lp(-1, -2));
+        root.addView(text("第 " + (step + 1) + " 步，共 4 步：游標移到「" + TARGET[step] + "」", 20, 0xffffd166), lp(-1, -2));
+        root.addView(text("下面方塊代表主機螢幕，點一下，等 1 秒，游標會跳過去", 15, 0xffcbbfd8), lp(-1, -2));
+
+        final FrameLayout pad = new FrameLayout(this);
         GradientDrawable d = new GradientDrawable();
-        d.setColor(0xff2a1c38); d.setCornerRadius(dp(18));
+        d.setColor(0xff2a1c38); d.setStroke(dp(2), 0xff7b5cff);
         pad.setBackground(d);
-        float[] last = new float[2]; int[] acc = new int[2]; long[] at = new long[1];
+        final View dot = new View(this);
+        GradientDrawable o = new GradientDrawable();
+        o.setShape(GradientDrawable.OVAL); o.setColor(0xffff3d8b);
+        dot.setBackground(o);
+        pad.addView(dot, new FrameLayout.LayoutParams(dp(14), dp(14)));
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        final int w = Math.min(dm.widthPixels - dp(32), Math.round(dm.heightPixels * 0.42f * scr[0] / scr[1])), h = w * scr[1] / scr[0];
+        final Runnable show = () -> { dot.setX(cx * (float) w / scr[0] - dp(7)); dot.setY(cy * (float) h / scr[1] - dp(7)); };
         pad.setOnTouchListener((v, e) -> {
-            int a = e.getActionMasked();
-            if (a == MotionEvent.ACTION_DOWN) { last[0] = e.getX(); last[1] = e.getY(); acc[0] = acc[1] = 0; return true; }
-            if (a == MotionEvent.ACTION_MOVE && e.getPointerCount() == 1) {
-                float k = 1.6f / getResources().getDisplayMetrics().density;
-                int dx = Math.round((e.getX() - last[0]) * k), dy = Math.round((e.getY() - last[1]) * k);
-                if ((dx != 0 || dy != 0) && e.getEventTime() - at[0] >= 20) {
-                    at[0] = e.getEventTime(); last[0] = e.getX(); last[1] = e.getY();
-                    nudge(dx, dy);
-                }
-            }
-            if (a == MotionEvent.ACTION_UP) settle();
+            v.getParent().requestDisallowInterceptTouchEvent(true);
+            cx = Math.max(0, Math.min(scr[0] - 1, Math.round(e.getX() * scr[0] / w)));
+            cy = Math.max(0, Math.min(scr[1] - 1, Math.round(e.getY() * scr[1] / h)));
+            show.run();
+            if (e.getActionMasked() == MotionEvent.ACTION_UP) settle();
             return true;
         });
-        root.addView(pad, weight());
-        LinearLayout n = row();
+        root.addView(pad, lp(w, h));
+
+        root.addView(text("微調（上排一小格，下排一大格）", 14, 0xffcbbfd8), lp(-1, -2));
         String[] t = {"◀", "▲", "▼", "▶"};
-        int[][] m = {{-6, 0}, {0, -6}, {0, 6}, {6, 0}};
-        for (int i = 0; i < 4; i++) { final int[] q = m[i]; n.addView(btn(t[i], 0xff3a2a4a, 20, v -> { nudge(q[0], q[1]); settle(); }), cell(56)); }
-        root.addView(text("微調", 14, 0xffcbbfd8), lp(-1, -2));
-        root.addView(n, lp(-1, -2));
-        LinearLayout r = row();
-        r.addView(btn("取消", 0xff3a2a4a, 18, v -> home()), cell(60));
-        r.addView(btn("對準了，記住", 0xffff3d8b, 18, v -> {
+        for (final int z : new int[]{8, 40}) {
+            LinearLayout n = row();
+            int[][] m = {{-z, 0}, {0, -z}, {0, z}, {z, 0}};
+            for (int i = 0; i < 4; i++) {
+                final int[] q = m[i];
+                n.addView(btn(t[i], 0xff3a2a4a, z == 8 ? 17 : 24, v -> {
+                    cx = Math.max(0, Math.min(scr[0] - 1, cx + q[0])); cy = Math.max(0, Math.min(scr[1] - 1, cy + q[1]));
+                    show.run(); settle();
+                }), cell(52));
+            }
+            root.addView(n, lp(-1, -2));
+        }
+
+        root.addView(btn("對準了，點下去並記住", 0xffff3d8b, 19, v -> {
             p[step * 2] = cx; p[step * 2 + 1] = cy;
             final int x = cx, y = cy;
-            // 第 1 步記住後順便點開影片；第 4 步記住後順便縮回去
-            if (step == 0 || step == 3) work(false, (i, c) -> { Link.place(i, c, x, y); Link.click(i, c); });
+            work(false, (i, c) -> { Link.place(i, c, x, y); Link.click(i, c); });
             if (step < 3) { learn(step + 1, p); return; }
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < 8; i++) sb.append(i > 0 ? "," : "").append(p[i]);
-            sp.edit().putString("spots", sb.toString()).apply();
-            say("設定好了，試試看快進 10 秒");
+            sp.edit().putString("spots2", sb.toString()).apply();
+            say("設定好了，等主機縮回去再試快進 10 秒");
             home();
-        }), cell(60));
+        }), lp(-1, dp(60)));
+        LinearLayout r = row();
+        r.addView(btn("取消", 0xff3a2a4a, 16, v -> home()), cell(52));
+        if (step > 0) r.addView(btn("上一步", 0xff3a2a4a, 16, v -> { cx = p[step * 2 - 2]; cy = p[step * 2 - 1]; learn(step - 1, p); }), cell(52));
+        r.addView(btn("螢幕 " + scr[0] + "×" + scr[1], 0xff3a2a4a, 14, v -> { sp.edit().putInt("scr", (sp.getInt("scr", 0) + 1) % SCREENS.length).apply(); learn(step, p); }), cell(52));
         root.addView(r, lp(-1, -2));
-        if (step == 0) { cx = 300; cy = 300; settle(); }
+        root.addView(text("游標比你點的位置跑得更遠時，按「螢幕」換另一個大小", 14, 0xff9b8bb0), lp(-1, -2));
+        if (step == 0 && cx == 0 && cy == 0) { cx = scr[0] / 2; cy = scr[1] / 2; settle(); }
+        show.run();
     }
 
-    void nudge(int dx, int dy) {
-        final int nx = Math.max(0, cx + dx), ny = Math.max(0, cy + dy), mx = nx - cx, my = ny - cy;
-        cx = nx; cy = ny;
-        if (mx != 0 || my != 0) work(false, (i, c) -> Link.move(i, c, mx, my));
-    }
-
-    /** 放開手指後，用正式快進時的走法重走一次，確認看到的位置就是之後會點的位置。 */
+    /** 只走最後一次指定的位置，中間連按的略過。 */
     void settle() {
         final int x = cx, y = cy;
         work(false, (i, c) -> { if (x == cx && y == cy) Link.place(i, c, x, y); });
-    }
-
-    void paint() {
-        status.setText(ip().isEmpty() ? "尚未連線" : "主機 " + ip());
-        gapText.setText("從 ▷▷ 到 ◁◁ 要按 " + gap() + " 次左鍵（快退沒作用時才改）");
     }
 
     void run(final int[] keys) {
