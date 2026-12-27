@@ -1008,7 +1008,7 @@ async function order(s,top){
   try{
     const j=await post('/wechat_client/send_song',{mac:dev.mac,roomid:dev.id,songid:sid(s),stop:0,song_lib_id:lib,openid:'',singer_name:s.singer_name||s.singername,song_name:s.song_name||s.songname,model:dev.model,type:0});
     if(j.status!==200){toast(j.message||'點歌失敗');return}
-    try{logPlay(s)}catch(e){}
+    try{logPlay(s);const h=store.get('ktv.qh',{});delete qDel[sid(s)];qNote(h,s,Date.now());h[sid(s)].o=1;store.set('ktv.qh',h)}catch(e){}
     if(top){
       await new Promise(r=>setTimeout(r,700));
       const k=await post('/wechat_client/areadysong',{mac:dev.mac,roomid:dev.id,msgtype:'order_insert',songid:sid(s)});
@@ -1070,12 +1070,34 @@ async function bestVers(list){
 
 /* ---------- 已點 ---------- */
 let queue=[];
+/* 主機的清單有三個毛病要補：偶爾回錯誤或空白、主機內建的歌沒有歌名、重開機就全部清空 */
+let qSeq=0,qDone=0,qLast=null;const qDel={};
+async function readQueue(){
+  const j=await get('/wechat_service/areadysong_list',{roomid:dev.id,song_lib_id:lib}),it=(j.result||{}).items;
+  if(j.status!==200||!it||!Array.isArray(it.song_list||[])||!Array.isArray(it.sung_list||[]))throw new Error('queue');
+  return {list:it.song_list||[],sung:it.sung_list||[]};
+}
 async function fetchQueue(){
-  const j=await get('/wechat_service/areadysong_list',{roomid:dev.id,song_lib_id:lib});
-  const it=(j.result||{}).items||{};
-  const list=it.song_list||[],sung=it.sung_list||[];
-  learnLocal(sung.map(sid).concat(list.filter(x=>+x.localexist===1).map(sid)));
-  return {list,sung};
+  const n=++qSeq;let r=await readQueue();
+  if(!r.list.length&&!r.sung.length&&qLast&&(qLast.list.length||qLast.sung.length)){await new Promise(o=>setTimeout(o,1500));r=await readQueue()} /* 突然全空：再確認一次 */
+  const all=[...r.list,...r.sung];
+  if(all.some(x=>!(x.song_name||x.songname))){
+    const h=store.get('ktv.qh',{}),m=new Map((await locals()).map(x=>[String(x.song_no),x]));
+    all.forEach(x=>{if(x.song_name||x.songname)return;const k=String(sid(x)),a=m.get(k),b=h[k];x.song_name=a?a.song_name:b?b.n:'歌號 '+k;x.singer_name=a?a.singer_name:b?b.s:'';x.lang=x.lang||(a?a.lang:b?b.l:'')})}
+  if(n<qDone&&qLast)return qLast; /* 較慢回來的舊資料不要蓋掉新的 */
+  qDone=n;
+  learnLocal(r.sung.map(sid).concat(r.list.filter(x=>+x.localexist===1).map(sid)));
+  r.sung=r.sung.concat(qPast(r));
+  return qLast=r;
+}
+/* 這支手機記住 24 小時內看過、點過的歌；主機清掉了，已點頁往上還是看得到 */
+function qNote(h,x,t){const k=String(sid(x));if(!k||Date.now()-(qDel[k]||0)<15000)return;h[k]={n:x.song_name||x.songname||(h[k]||{}).n||'',s:x.singer_name||x.singername||'',l:x.lang||'',t}}
+function qPast(r){
+  const h=store.get('ktv.qh',{}),now=Date.now(),on=new Set([...r.list,...r.sung].map(x=>String(sid(x))));
+  r.list.forEach(x=>qNote(h,x,now));r.sung.forEach((x,i)=>{if(!h[sid(x)])qNote(h,x,now-(i+1)*1000)});
+  const ks=Object.keys(h).sort((a,b)=>h[b].t-h[a].t);ks.forEach((k,i)=>{if(i>=300||now-h[k].t>24*3600e3)delete h[k]});
+  try{store.set('ktv.qh',h)}catch(e){}
+  return ks.filter(k=>h[k]&&!on.has(k)&&now-h[k].t>(h[k].o?60000:0)).map(k=>({song_no:k,song_name:h[k].n,singer_name:h[k].s,lang:h[k].l,_past:1}));
 }
 function showNow(list){
   $('qcnt').textContent=Math.max(0,list.length);
@@ -1099,8 +1121,8 @@ function renderQueue(pin){
   if(!pin&&q.querySelector('.qr')&&Math.abs(top())>6)for(const r of box.querySelectorAll('.qr')){const b=r.getBoundingClientRect();if(b.bottom>by+1){keep=[r.dataset.qid,b.top];break}}
   const ex=(i,arr)=>`<button class="sec" data-alb="${i}" data-l="${arr}">專輯</button><button class="sec${isFav(arr==='q'?queue[i]:sungList[i])?' fv':''}" data-fav="${i}" data-l="${arr}">收藏</button>`;
   const qid=s=>esc((s.ID??'')+'_'+sid(s));
-  $('sung').innerHTML=sungList.length?'<div class="sgend">唱過的歌</div>'+sungList.map((s,i)=>`<div class="qr" data-qid="${qid(s)}">`+songRow(s,ex(i,'s')+`<button class="sec" data-reins="${i}">插播</button><button class="add" data-re="${i}">再點</button>`)+'</div>').reverse().join(''):'';
-  q.innerHTML=queue.length?queue.map((s,i)=>`<div class="qr${i===0?' playing':''}" data-qid="${qid(s)}">`+songRow(s,ex(i,'q')+(i===0?'<span class="tag">播放中</span>':`<button class="sec" data-ins="${i}">插播</button><button class="del" data-del="${i}">刪除</button>`))+'</div>').join(''):`<div class="empty qr" data-qid="">沒有待播的歌${sungList.length?'<br>往上可以看唱過的歌':''}</div>`;
+  $('sung').innerHTML=sungList.length?'<div class="sgend">唱過、點過的歌（24 小時內）</div>'+sungList.map((s,i)=>`<div class="qr" data-qid="${qid(s)}">`+songRow(s,ex(i,'s')+`<button class="sec" data-reins="${i}">插播</button><button class="add" data-re="${i}">再點</button>`)+'</div>').reverse().join(''):'';
+  q.innerHTML=queue.length?queue.map((s,i)=>`<div class="qr${i===0?' playing':''}" data-qid="${qid(s)}">`+songRow(s,ex(i,'q')+(i===0?'<span class="tag">播放中</span>':`<button class="sec" data-ins="${i}">插播</button><button class="del" data-del="${i}">刪除</button>`))+'</div>').join(''):`<div class="empty qr" data-qid="">沒有待播的歌${sungList.length?'<br>往上可以看唱過、點過的歌':''}</div>`;
   q.style.minHeight=box.clientHeight+'px';
   const el=keep&&[...box.querySelectorAll('.qr')].find(r=>r.dataset.qid===keep[0]);
   box.scrollTop+=el?el.getBoundingClientRect().top-keep[1]:top();
@@ -1117,6 +1139,7 @@ $('queue').onclick=async e=>{
   const msgtype=b.dataset.ins!==undefined?'order_insert':'order_del';
   try{
     const j=await post('/wechat_client/areadysong',{mac:dev.mac,roomid:dev.id,msgtype,songid:sid(s)});
+    if(j.status===200&&msgtype==='order_del'){const h=store.get('ktv.qh',{});delete h[sid(s)];store.set('ktv.qh',h);qDel[sid(s)]=Date.now()}
     toast(j.status===200?(msgtype==='order_insert'?'已插播':'已刪除'):(j.message||'操作失敗'));
     setTimeout(loadQueue,600);
   }catch(e){toast('連不到點歌伺服器')}
@@ -1220,7 +1243,7 @@ function toggleFav(s){
   const k=sid(s);if(!k)return;
   if(favs[k]){delete favs[k];toast('已取消收藏')}
   else{favs[k]={song_no:k,song_name:s.song_name||s.songname,singer_name:s.singer_name||s.singername,lang:s.lang};toast('已收藏：'+T(s.song_name||s.songname))}
-  store.set('ktv.fav',favs);
+  store.set('ktv.fav',favs);try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 }
 
 /* ---- 依畫面高度算一頁幾首 ---- */
@@ -2104,7 +2127,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261227170848';
+const BUILD='20261227172222';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(k!=='ktv-lib'&&k!=='ktv-pics')await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
