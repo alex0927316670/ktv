@@ -119,9 +119,8 @@ h2{font-size:16px;margin:14px 0 4px;color:var(--acc2)}
 </section>
 
 <section id="v-queue" class="hide">
-  <div id="queue"></div>
-  <h2>已唱</h2>
   <div id="sung"></div>
+  <div id="queue"></div>
 </section>
 
 <style>
@@ -282,6 +281,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 /* 其他頁沿用直式內容 */
 #lOther{flex:1;min-height:0;overflow:auto}
 #lOther .song{padding:.5rem 0}
+#lOther{overflow-anchor:none}#sung .song .t{opacity:.62}#sung .sgend{padding:.6rem 0;text-align:center;color:var(--mute);font-size:.95rem}#queue .playing{border-top:2px solid var(--acc2)}
 
 /* 底部固定工具列 */
 .lb{display:flex;align-items:flex-end;gap:.5rem;padding:.35rem .9rem .55rem;border-top:1px solid var(--line)}
@@ -1060,20 +1060,28 @@ function showNow(list){
   landNow(list);
   $('now').innerHTML=list[0]?`正在播放：<b>${esc(T(list[0].song_name||list[0].songname))}</b>${list[1]?'　下一首：'+esc(T(list[1].song_name||list[1].songname)):''}`:'已點清單是空的';
 }
-async function refreshCount(){if(!dev)return;try{const {list}=await fetchQueue();queue=list;showNow(list);if(view==='queue')renderQueue()}catch(e){}}
-async function loadQueue(){
+async function refreshCount(){if(!dev)return;try{const {list,sung}=await fetchQueue();queue=list;sungList=sung;showNow(list);if(view==='queue'||lv==='queue')renderQueue()}catch(e){}}
+/* 已點頁是一條連續的清單：唱過的（舊→新）在上、播放中在畫面最上方、待播在下。
+   pin=true 時把播放中的歌對齊到最上方；否則重畫後停在使用者原本看的那一首 */
+async function loadQueue(pin){
   if(needDev())return;
-  if(queue.length||sungList.length)renderQueue();else $('queue').innerHTML='<div class="empty">讀取中…</div>';
+  if(queue.length||sungList.length)renderQueue(pin);else $('queue').innerHTML='<div class="empty">讀取中…</div>';
   try{
-    const {list,sung}=await fetchQueue();queue=list;showNow(list);renderQueue();
-    sungList=sung;renderQueue();
-  }catch(e){$('queue').innerHTML='<div class="empty">讀取失敗</div>'}
+    const {list,sung}=await fetchQueue();queue=list;sungList=sung;showNow(list);renderQueue();
+  }catch(e){if(!queue.length)$('queue').innerHTML='<div class="empty">讀取失敗</div>'}
 }
 let sungList=[];
-function renderQueue(){
+function renderQueue(pin){
+  const box=$('lOther'),q=$('queue'),top=()=>q.getBoundingClientRect().top-box.getBoundingClientRect().top;
+  const by=box.getBoundingClientRect().top;let keep=null;
+  if(!pin&&q.querySelector('.qr')&&Math.abs(top())>6)for(const r of box.querySelectorAll('.qr')){const b=r.getBoundingClientRect();if(b.bottom>by+1){keep=[r.dataset.qid,b.top];break}}
   const ex=(i,arr)=>`<button class="sec" data-alb="${i}" data-l="${arr}">專輯</button><button class="sec${isFav(arr==='q'?queue[i]:sungList[i])?' fv':''}" data-fav="${i}" data-l="${arr}">收藏</button>`;
-  $('queue').innerHTML=queue.length?queue.map((s,i)=>`<div class="${i===0?'playing':''}">`+songRow(s,ex(i,'q')+(i===0?'<span class="tag">播放中</span>':`<button class="sec" data-ins="${i}">插播</button><button class="del" data-del="${i}">刪除</button>`))+'</div>').join(''):'<div class="empty">還沒有點歌</div>';
-  $('sung').innerHTML=sungList.length?sungList.slice(0,30).map((s,i)=>songRow(s,ex(i,'s')+`<button class="sec" data-reins="${i}">插播</button><button class="add" data-re="${i}">再點</button>`)).join(''):'<div class="empty">還沒有唱過的歌</div>';
+  const qid=s=>esc((s.ID??'')+'_'+sid(s));
+  $('sung').innerHTML=sungList.length?'<div class="sgend">唱過的歌</div>'+sungList.map((s,i)=>`<div class="qr" data-qid="${qid(s)}">`+songRow(s,ex(i,'s')+`<button class="sec" data-reins="${i}">插播</button><button class="add" data-re="${i}">再點</button>`)+'</div>').reverse().join(''):'';
+  q.innerHTML=queue.length?queue.map((s,i)=>`<div class="qr${i===0?' playing':''}" data-qid="${qid(s)}">`+songRow(s,ex(i,'q')+(i===0?'<span class="tag">播放中</span>':`<button class="sec" data-ins="${i}">插播</button><button class="del" data-del="${i}">刪除</button>`))+'</div>').join(''):`<div class="empty qr" data-qid="">沒有待播的歌${sungList.length?'<br>往上可以看唱過的歌':''}</div>`;
+  q.style.minHeight=box.clientHeight+'px';
+  const el=keep&&[...box.querySelectorAll('.qr')].find(r=>r.dataset.qid===keep[0]);
+  box.scrollTop+=el?el.getBoundingClientRect().top-keep[1]:top();
 }
 function queueExtra(b){
   const arr=b.dataset.l==='s'?sungList:queue;
@@ -1690,7 +1698,7 @@ function placeOther(){
     if(lv===k){if(sec.parentNode!==$('lOther'))$('lOther').appendChild(sec);sec.classList.remove('hide')}
     else sec.classList.add('hide');
   }
-  if(lv==='queue')loadQueue();
+  if(lv==='queue')loadQueue(true);
   if(lv==='lists'&&!listsLoaded)loadLists();
 }
 $('land').querySelector('.lt').onclick=e=>{
@@ -2047,7 +2055,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261227153530';
+const BUILD='20261227154059';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(k!=='ktv-lib'&&k!=='ktv-pics')await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
