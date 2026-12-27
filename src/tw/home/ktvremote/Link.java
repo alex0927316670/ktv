@@ -95,28 +95,24 @@ public class Link {
         }
     }
 
-    /** 備用模式用：推回左上角，從零開始算。 */
-    public static void corner(String ip, String code) throws Exception {
-        for (int i = 0; i < 8; i++) { move(ip, code, -500, -500); Thread.sleep(TICK); }
-        x = 0; y = 0;
+    static final int KEY_MS = 350;
+
+    static void keys(String ip, String code, String seq) throws Exception {
+        for (char k : seq.toCharArray()) { key(ip, code, k - '0'); Thread.sleep(KEY_MS); }
     }
 
-    /** 走到 (tx, ty) 點一下。snap＝主機會自己把游標拉回左上角，所以每次都從左上角重走。 */
-    public static void tap(String ip, String code, final int tx, final int ty, boolean snap) throws Exception {
-        if (snap) corner(ip, code);
-        walk(ip, code, () -> new int[]{tx, ty});
-        Thread.sleep(snap ? TICK : 80);
+    /**
+     * 游標一直停在小影片上：點一下放大 → 方向鍵把黃框移到快進（或快退）→ 按 n 次 → 移到縮小按確認。
+     * k＝{放大後到▷▷, ▷▷到◁◁, ◁◁到縮小} 的方向鍵順序。
+     */
+    public static void seek(String ip, String code, String[] k, boolean fwd, int n, int openMs) throws Exception {
         click(ip, code);
-    }
-
-    /** p＝{小影片x,y, 快進x,y, 快退x,y, 縮小x,y}。放大 → 點 n 次 → 縮回原畫面 → 游標停回小影片上。 */
-    public static void seek(String ip, String code, final int[] p, boolean fwd, int n, boolean snap, int openMs, int tapMs) throws Exception {
-        tap(ip, code, p[0], p[1], snap);
         Thread.sleep(openMs);
-        int o = fwd ? 2 : 4;
-        for (int i = 0; i < n; i++) { tap(ip, code, p[o], p[o + 1], snap); Thread.sleep(tapMs); }
-        tap(ip, code, p[6], p[7], snap);
-        if (!snap) { Thread.sleep(300); walk(ip, code, () -> new int[]{p[0], p[1]}); }
+        keys(ip, code, fwd ? k[0] : k[0] + k[1]);
+        for (int i = 0; i < n; i++) { key(ip, code, OK); Thread.sleep(500); }
+        keys(ip, code, fwd ? k[1] + k[2] : k[2]);
+        key(ip, code, OK);
+        Thread.sleep(600);
     }
 
     /** 黃框停在 ▷▷ 時：快進＝按 n 次確認。 */
