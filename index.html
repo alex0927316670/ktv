@@ -606,6 +606,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 </style>
 <div class="toast" id="toast" style="opacity:0"></div>
 <div id="oToast" role="status"></div>
+<div id="skP" role="dialog" aria-label="播放控制" hidden><div class="skh"><span>播放控制</span><button id="skX" aria-label="關閉">✕</button></div><div id="skG"><button data-s="-10">⏪ 10 秒</button><button data-s="-30">⏪ 30 秒</button><button data-s="-60">⏪ 60 秒</button><button class="f" data-s="10">10 秒 ⏩</button><button class="f" data-s="30">30 秒 ⏩</button><button class="f" data-s="60">60 秒 ⏩</button></div><div id="skM" aria-live="polite"></div></div>
 <div id="lpMenu" class="lpm" hidden><div class="lpm-b" role="dialog" aria-label="功能選單">
 <section class="lpg" id="lpmSong"><div class="lpm-h"><em>歌名</em><div><div class="lpm-t" id="lpmT"></div><div class="lpm-s" id="lpmS"></div></div></div><div class="lpr"><button id="lpmFind" class="vi">查詢其他版本</button><button id="lpmAdd">加進排行</button><button id="lpmRk" class="gr">編輯排名</button><button id="lpmDel" class="dl">移出排行</button><button id="lpmVer" class="gr">設為正確版本</button></div></section>
 <section class="lpg" id="lpmSing"><div class="lpm-h"><em>歌手</em><div><div class="lpm-t" id="sgmT"></div><div class="lpm-s" id="sgmS"></div></div></div><div class="lpr"><button id="sgmAdd">加入熱門歌手</button><button id="sgmRk" class="gr">編輯排名</button><button id="sgmDel" class="dl">移出熱門歌手</button><button id="sgmPic" class="vi">換照片</button><button id="sgmPicX" class="dk">恢復原本照片</button></div></section>
@@ -615,6 +616,11 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .srow .t,.song .t{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .lpm{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
 .lpm[hidden]{display:none}
+#skP{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--skb,180px) + 8px);z-index:60;box-sizing:border-box;width:min(420px,calc(100% - 24px));background:#241a2e;color:#fff;border:2px solid #1f8a5b;border-radius:18px;padding:10px 14px 14px;box-shadow:0 10px 40px #000a;-webkit-user-select:none;user-select:none}
+#skP[hidden]{display:none}#skP .skh{display:flex;align-items:center;justify-content:space-between;font-size:18px;font-weight:700}
+#skX{width:44px;height:44px;margin-right:-8px;border:0;border-radius:50%;background:transparent;color:#fff;font-size:24px;cursor:pointer}
+#skG{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#skG button{min-height:52px;border:0;border-radius:14px;color:#fff;background:#7b5cff;font:inherit;font-size:17px;font-weight:700;cursor:pointer;touch-action:manipulation}#skG button.f{background:#ff3d8b}
+#skG.busy button{opacity:.35}#skG.busy button.on{opacity:1}#skM:empty{display:none}#skM{margin-top:10px;font-size:15px;color:#ffd166;text-align:center}
 .lpm-b{box-sizing:border-box;width:min(560px,100%);max-height:94dvh;overflow-y:auto;background:#241a2e;color:#fff;border-radius:18px 18px 0 0;padding:14px 16px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
 .lpg{display:flex;flex-direction:column;gap:10px}.lpg[hidden]{display:none}.lpg:not([hidden])+.lpg:not([hidden]){border-top:1px solid #4a3a5c;padding-top:12px}
 .lpm-h{display:flex;align-items:flex-start;gap:10px}.lpm-h em{flex:none;font-style:normal;font-size:13px;font-weight:700;color:#000;background:var(--acc2);border-radius:8px;padding:3px 8px;margin-top:3px}.lpm-h>div{min-width:0;flex:1}
@@ -2211,13 +2217,40 @@ function bump(n,d){if(n==='13')tune.p+=d;else if(n==='11')tune.p-=d;else return 
 paintTune();
 /* 音王雲端送不到主機時回的訊息（设备不在线…）改成看得懂的說明 */
 function boxErr(m,def){m=String(m||'');return /不在线|不在線|发送失败|發送失敗|扫码|掃碼/.test(m)?'主機沒收到，請再按一次。一直這樣就是主機網路斷線，請檢查主機的 WiFi':T(m)||def}
+/* 播放鍵：播放中顯示「暫停」、暫停中顯示「播放」。主機不回報狀態，由這支手機按過的次數推算；換歌、重唱、切歌後一律當作播放中 */
+let paused=store.get('ktv.paused','');
+const IPAUSE=sv('<path d="M8.5 5v14M15.5 5v14"/>'),IPLAY=sv('<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>');
+const isPaused=()=>!nowId||paused===nowId;
+function setPaused(v){paused=v&&nowId?nowId:'';store.set('ktv.paused',paused);paintPlay()}
+function paintPlay(){if(nowId&&paused&&paused!==nowId){paused='';store.set('ktv.paused','')}
+  const b=$('lBar').querySelector('[data-r="2"]'),p=isPaused(),l=p?'播放':'暫停';if(!b||b.dataset.st===l)return;b.dataset.st=l;b.setAttribute('aria-label',l+'，長按可快進倒退');b.innerHTML=(p?IPLAY:IPAUSE)+`<span>${l}</span>`}
+/* 長按播放鍵：快進／倒退小視窗。網頁不能直接連主機，由手機裡的「KTV 快進遙控」App 代送 */
+let skT=0,skLong=false,skBusy=0;
+const skShow=v=>{if(v){$('skP').style.setProperty('--skb',Math.max(0,innerHeight-$('lBar').getBoundingClientRect().top)+'px');if(!skBusy)$('skM').textContent=''}$('skP').hidden=!v};
+$('lBar').addEventListener('pointerdown',e=>{skLong=false;clearTimeout(skT);if(!e.target.closest('[data-r="2"]'))return;
+  skT=setTimeout(()=>{skLong=true;try{navigator.vibrate&&navigator.vibrate(20)}catch(x){}skShow(true)},500)});
+for(const v of ['pointerup','pointercancel','pointerleave'])$('lBar').addEventListener(v,()=>clearTimeout(skT));
+$('lBar').addEventListener('contextmenu',e=>e.preventDefault());
+$('skX').onclick=()=>skShow(false);
+$('skP').addEventListener('contextmenu',e=>e.preventDefault());
+$('skG').onclick=e=>{const b=e.target.closest('button');if(!b||skBusy)return;
+  if(/iPhone|iPad|Macintosh|Windows/.test(navigator.userAgent)){$('skM').textContent='快進、倒退只有 Android 手機或平板能用';return}
+  const s=+b.dataset.s,ms=(s>0?3600:4100)+(Math.abs(s)/10-1)*500;let left=false;const mark=()=>{left=true};
+  addEventListener('blur',mark);document.addEventListener('visibilitychange',mark);
+  skBusy=1;$('skG').classList.add('busy');b.classList.add('on');$('skM').textContent=(s>0?'快進':'倒退')+` ${Math.abs(s)} 秒中，請稍候…`;
+  location.href='ktvremote://seek/'+s;
+  const end=m=>{removeEventListener('blur',mark);document.removeEventListener('visibilitychange',mark);skBusy=0;$('skG').classList.remove('busy');b.classList.remove('on');$('skM').textContent=m};
+  setTimeout(()=>{if(!left&&document.hasFocus())end('沒反應？這支手機要先安裝「KTV 快進遙控」1.7 版');else setTimeout(()=>end(''),Math.max(0,ms-1500))},1500)};
 $('lBar').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(skLong){skLong=false;return}
+  if(b.dataset.r==='2'&&!$('skP').hidden){skShow(false);return}
   if(b.dataset.n){navGo(b.dataset.n);return}
-  const n=b.dataset.r,[icon,label]=RC[n];
+  const n=b.dataset.r;let [icon,label]=RC[n];
   if(needDev())return;
+  const wasP=paused;if(n==='2'){const p=isPaused();icon=p?IPLAY:IPAUSE;label=p?'播放':'暫停';setPaused(!p)}else if(n==='1'||n==='10')setPaused(false);
   const p0=tune.p;let ex='';if(n==='12'){tune.p=0;tune.t=Date.now();paintTune();ex='原調'}else ex=bump(n,1);
-  const undo=()=>{if(n==='12')tune.p=p0;bump(n,-1);paintTune()};
+  const undo=()=>{if(['1','2','10'].includes(n)){paused=wasP;store.set('ktv.paused',paused);paintPlay()}if(n==='12')tune.p=p0;bump(n,-1);paintTune()};
   ctoast(icon,ex||label);
   try{
     const send=()=>post('/wechat_client/send_remote',{mac:dev.mac,roomid:dev.id,number:n,vername:dev.vername||'jlink',model:dev.model});
@@ -2232,7 +2265,7 @@ $('lBar').onclick=async e=>{
 /* 正在播放、已點數量同步到橫式頁首 */
 let nowId=null;
 function landNow(list){
-  {const id=list[0]?String(sid(list[0])):'';nowId=id;toneCheck(id)}
+  {const id=list[0]?String(sid(list[0])):'';nowId=id;paintPlay();toneCheck(id)}
   qCount=list.length;const bd=$('lBadge');if(bd){bd.textContent=qCount||'';bd.dataset.n=qCount}
   const nm=s=>esc(T(s.song_name||s.songname));
   $('lNow').innerHTML=list[0]?`正在播放：<b>${nm(list[0])}</b>${list[1]?`<i>下一首：${nm(list[1])}</i>`:''}`:(isLand()?'已點清單是空的':'');
@@ -2251,7 +2284,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261228005917';
+const BUILD='20261228010614';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
