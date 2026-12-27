@@ -257,10 +257,10 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .sgrid button{position:relative}.sgrid .rkb{position:absolute;top:.15rem;left:.15rem;min-width:1.5rem;height:1.5rem;border-radius:1rem;background:var(--line);color:var(--ink);font-style:normal;font-size:.85rem;font-weight:700;display:grid;place-items:center;padding:0 .3rem}.sgrid .rkb.t3{background:var(--acc2);color:#000}
 #lpSearch.sgk #sKind{display:none}
 .sr>#sFilt{display:flex;flex-wrap:nowrap;gap:.4rem;margin-bottom:.4rem}.sr>#sFilt button{flex:1;background:var(--line);border-color:var(--line);font-size:1.25rem;color:var(--ink)}.sr>#sFilt button.on{background:var(--acc2);border-color:var(--acc2);color:#000;font-weight:700}
-#sHist .hh{display:flex;align-items:center;justify-content:space-between;color:var(--mute);font-size:1rem;padding:.3rem .1rem .5rem}
-#sHist .hl{display:flex;flex-wrap:wrap;gap:.5rem}
-#lpSearch #sHist button{height:2.6rem;padding:0 1rem;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:1.1rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#lpSearch #sHist .hh button{height:2rem;padding:0 .8rem;font-size:.95rem;color:var(--mute)}
+#sHist{display:flex;align-items:center;gap:.5rem;min-width:0}#sHist.hide{display:none}
+#sHist .hl{flex:1;min-width:0;display:flex;gap:.5rem;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}#sHist .hl::-webkit-scrollbar{display:none}
+#lpSearch #sHist button{flex:none;height:2.6rem;padding:0 1rem;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:1.1rem;max-width:70vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lpSearch #sHist .hc{padding:0 .8rem;font-size:1rem;color:var(--mute);background:transparent}
 #sRecent{display:flex;gap:.7rem;overflow-x:auto;padding:.2rem .1rem .5rem;scrollbar-width:none}#sRecent::-webkit-scrollbar{display:none}
 #lpSearch #sRecent button{height:auto;min-height:0;border-radius:0;flex:none;display:flex;flex-direction:column;align-items:center;gap:.2rem;width:4.6rem;border:0;background:none;color:var(--ink);font:inherit;font-size:.9rem;padding:0}
 #lpSearch #sRecent img,#lpSearch #sRecent .av{flex:none;width:3.6rem;height:3.6rem;border-radius:50%;object-fit:cover;background:var(--line);display:grid;place-items:center;font-size:1.4rem;font-weight:700}
@@ -684,7 +684,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
     <div class="pg" data-pg="pub" hidden>
       <p>把這支手機調過的歌曲排行、歌手排行、正確版本和歌手照片，變成所有人看到的公版。</p>
       <p id="pubInfo"></p>
-      <div id="pubOn" hidden><div class="row"><button class="add" id="pubNow">立刻發佈</button><button id="pubOff">停用發佈</button></div><p id="packInfo"></p><div class="row"><button id="packNow">更新常用歌單</button></div></div>
+      <div id="pubOn" hidden><div class="row"><button class="add" id="pubNow">立刻發佈</button><button id="pubOff">停用發佈</button></div><p id="packInfo"></p></div>
       <div id="pubSet">
         <p class="big"><b>設定自動發佈（只做一次）</b><br>1. 按「取得金鑰」，登入 GitHub<br>2. Token name 隨便填；Expiration 選期限<br>3. Repository access 選 Only select repositories，挑 ktv<br>4. Permissions 加入 Contents，改成 Read and write<br>5. 按 Generate token，複製後貼到下面</p>
         <div class="row"><button id="pubGet">取得金鑰</button></div>
@@ -1077,7 +1077,6 @@ function packName(raw,q){ /* 歌名：打字比對繁體歌名，注音／英文
   if(!pack)return [];const cjk=/[\u3400-\u9fff]/.test(raw),w=(cjk?T(raw):q).replace(/\s+/g,'').toLowerCase(),o=[];if(!w)return o;
   for(let i=0;i<pack.length;i++){const l=pack[i];if(packN[i].includes(w)||(!cjk&&l.slice(l.lastIndexOf('|')+1).startsWith(w)))o.push(packRow(l))}
   return o}
-window.__packDry=()=>packBuild(true,true);window.__packState=()=>pbState;
 function packSinger(test){return pack?pack.map(l=>{const f=l.split('|',3);return test(f[2])?packRow(l):null}).filter(Boolean):[]}
 function packSingers(){if(!pack)return [];if(!packSg){const st=new Set();pack.forEach(l=>l.split('|',3)[2].split(/[,，]/).forEach(n=>st.add(n.trim())));packSg=[...st].map(n=>({singer_name:n}))}return packSg}
 /* 完全同名的排最前面，其次開頭相同；同一級裡維持原本順序 */
@@ -1085,46 +1084,9 @@ function rankQ(list,raw,q){const cjk=/[\u3400-\u9fff]/.test(raw),w=cjk?normT(raw
   const k=s=>{const n=normT(s.song_name||'');if(!cjk)return n===w?0:[...n].length===w.length?0:1;return n===w?0:n.startsWith(w)?1:2};
   return list.map((s,i)=>[k(s),(verScore(s)<-90?1:0),i,s]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]).map(x=>x[3])}
 const addNew=(a,b)=>{const h=new Set(a.map(x=>String(sid(x))));return a.concat(b.filter(x=>!h.has(String(sid(x)))))};
+try{caches.delete('ktv-build')}catch(e){}
 setTimeout(packLoad,2500);setInterval(()=>{if(!document.hidden)packLoad()},3600e3);
 
-/* 整理常用歌單：只在有發佈金鑰的手機上跑，一週一次，可中斷續跑 */
-let pbState='',pbBusy=false;
-async function packSingersList(){
-  await ensureHotData();const hot=await rankedSingers(),st=new Map(),put=(n,q)=>{n=String(n||'').trim();if(n&&!GEN.test(T(n))&&!st.has(pKey(n)))st.set(pKey(n),q||n)};
-  hot.forEach(x=>put(x.singer_name,x.q));((singerData||{}).more||[]).forEach(x=>put(x[0]));
-  ['zh','tw','tw_top','tw_nat','zh_duet','tw_duet','newrel'].forEach(k=>((seedData||{})[k]||[]).forEach(x=>String(x.singer_name||'').split(/[,，]/).forEach(n=>put(n))));
-  return [...st.values()]}
-async function packBuild(force,dry){
-  if(pbBusy||!dev)return;if(!dry&&!localStorage.getItem('ktv.ghTok'))return;
-  pbBusy=true;const say=x=>{pbState=x;if(cfgPg==='pub')fillPub()};
-  try{
-    let m=null;try{const r=await fetch('pack.json?t='+Date.now(),{cache:'no-store'});if(r.ok)m=await r.json()}catch(e){}
-    if(!force&&m&&Date.now()-m.v<7*DAY)return;
-    say('準備中…');const names=await packSingersList(),bc=await cOpen('ktv-build'),rows=new Map();let i=0,err=0;
-    try{const h=await bc.match('part');if(h){const p=await h.json();if(Date.now()-p.t<2*DAY&&p.n===names.length){i=p.i;err=p.err;p.rows.forEach(r=>rows.set(r[0],r))}}}catch(e){}
-    const one=async n=>{const nT=T(n).toLowerCase(),whole=[...n].length===1||/^[a-z]+$/i.test(n);
-      for(let pg=1;pg<=20;pg++){let it=null;
-        for(let k=0;k<3&&!it;k++){try{const u=new URL(API+'/wechat_service/search');Object.entries({...base(),_query:'',singer_name:n,song_lib_id:lib,page:pg,limit:100}).forEach(([a,b])=>u.searchParams.set(a,b));const j=await (await fetch(u)).json();if(j.status===200)it=(j.result||{}).items||[]}catch(e){}if(!it)await new Promise(r=>setTimeout(r,2000*(k+1)))}
-        if(!it){err++;return}
-        it.forEach(s=>{const f=T(s.singer_name||'').toLowerCase();if(whole?f.split(/[,，、&\/]/).some(x=>x.trim()===nT):f.includes(nT))rows.set(String(s.song_no),[String(s.song_no),s.song_name,s.singer_name,s.lang,s.picture_type])});
-        if(it.length<100)return;await new Promise(r=>setTimeout(r,80))}};
-    while(i<names.length){
-      while(document.hidden)await new Promise(r=>setTimeout(r,3000));
-      await Promise.all(names.slice(i,i+3).map(one));i+=3;say(`整理中 ${Math.min(100,Math.round(i/names.length*100))}%（${rows.size.toLocaleString()} 首）`);
-      if(i%30===0)await bc.put('part',new Response(JSON.stringify({t:Date.now(),n:names.length,i,err,rows:[...rows.values()]})));
-      if(err>names.length*.1)throw new Error('net')}
-    say('壓縮中…');await loadPy();(await locals()).forEach(x=>{const k=String(x.song_no);if(!rows.has(k))rows.set(k,[k,x.song_name,x.singer_name,x.lang,x.picture_type])});
-    const cl=x=>String(x??'').replace(/[|\n\r]/g,' ').trim(),out=[];let c=0;
-    for(const r of rows.values()){let ini='';try{ini=initials(cl(r[1]))}catch(e){}out.push([...r.map(cl),ini].join('|'));if(++c%1500===0)await new Promise(r=>setTimeout(r))}
-    if(m&&out.length<m.n*.7)throw new Error('short');
-    const txt=out.join('\n'),meta={v:Date.now(),n:out.length,s:names.length};if(dry){pbState='';return {txt,meta,err}}
-    say('發佈中…');const tok=localStorage.getItem('ktv.ghTok');while(pubBusy)await new Promise(r=>setTimeout(r,1000));pubBusy=true;
-    try{await ghPut('pack.txt',txt,tok);await ghPut('pack.json',JSON.stringify(meta),tok)}finally{pubBusy=false}
-    await bc.delete('part');say('');toast('常用歌單已更新，約一分鐘後大家都會收到');setTimeout(packLoad,90000)
-  }catch(e){say('常用歌單更新失敗，下次打開會再試')}
-  finally{pbBusy=false}
-}
-setTimeout(()=>packBuild(false),45000);
 async function addLocals(items,test){const L=await locals(),have=new Set(items.map(x=>String(x.song_no)));return items.concat(L.filter(x=>!have.has(x.song_no)&&test(x)).map(x=>({...x})))}
 /* 排行榜用：同一首歌優先「已下載的原版MV」→「原版MV」 */
 async function bestVers(list){
@@ -1441,7 +1403,7 @@ function fixIme(){if(swipe())sIme='txt';else if(sIme==='txt'&&!$('sQ').value)sIm
 /* 直式搜尋歌名：搜尋紀錄 */
 const songPg=()=>swipe()&&lv==='search'&&sKind==='song'&&sMode==='songs';
 function updHist(){const H=store.get('ktv.hist',[]),el=$('sHist'),show=songPg()&&!$('sQ').value.trim()&&H.length>0;el.classList.toggle('hide',!show);
-  if(show)el.innerHTML=`<div class="hh"><span>搜尋紀錄</span><button data-hc="1">清除紀錄</button></div><div class="hl">${H.map((h,i)=>`<button data-h="${i}">${esc(h)}</button>`).join('')}</div>`}
+  if(show)el.innerHTML=`<div class="hl" aria-label="搜尋紀錄">${H.map((h,i)=>`<button data-h="${i}">${esc(h)}</button>`).join('')}</div><button class="hc" data-hc="1" aria-label="清除搜尋紀錄">清除</button>`}
 function saveHist(){if(!songPg())return;const q=$('sQ').value.trim();if(!q)return;store.set('ktv.hist',[q,...store.get('ktv.hist',[]).filter(h=>h!==q)].slice(0,12))}
 function renderSearchLeft(){
   $('lpSearch').classList.toggle('sd',detail());
@@ -2228,7 +2190,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261227193414';
+const BUILD='20261227200555';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
@@ -2395,11 +2357,11 @@ const pubDirty=()=>canon(pubMine())!==canon(store.get('ktv.pubLast',null))||(pic
 /* 改完停 10 幾秒沒再動，就自動發佈 */
 setInterval(()=>{if(!localStorage.getItem('ktv.ghTok')||pubBusy||document.hidden||/^金鑰/.test(pubErr))return;
   if(!pubDirty()){pubSeen='';return}const c=canon(pubMine())+picSig();if(c===pubSeen){pubSeen='';pubSend()}else pubSeen=c},8000);
-function fillPub(){$('packInfo').textContent='常用歌單：'+(pbState||(packMeta?`${packMeta.n.toLocaleString()} 首，${new Date(packMeta.v).toLocaleDateString('zh-TW',{month:'numeric',day:'numeric'})} 更新。每週會自動更新一次`:'還沒有資料'));$('packNow').disabled=pbBusy;const t=!!localStorage.getItem('ktv.ghTok'),L=store.get('ktv.pubLast',null);$('pubOn').hidden=!t;$('pubSet').hidden=t;
+function fillPub(){$('packInfo').textContent=packMeta?`常用歌單：${packMeta.n.toLocaleString()} 首，${new Date(packMeta.v).toLocaleDateString('zh-TW',{month:'numeric',day:'numeric'})} 更新`:'';const t=!!localStorage.getItem('ktv.ghTok'),L=store.get('ktv.pubLast',null);$('pubOn').hidden=!t;$('pubSet').hidden=t;
   $('pubInfo').textContent=pubErr||((L?'目前公版：'+new Date(L.v).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'目前還沒有公版')+(t?(pubDirty()?'。有修改還沒發佈':'。這支手機改完會自動發佈'):''))}
 $('pubGet').onclick=()=>window.open('https://github.com/settings/personal-access-tokens/new','_blank','noopener');
 $('pubSave').onclick=async()=>{const v=$('pubTok').value.trim();if(!/^(github_pat_|ghp_)\w{20,}$/.test(v)){toast('金鑰格式不對，請重新複製');return}localStorage.setItem('ktv.ghTok',v);$('pubTok').value='';pubErr='';if(!await pubSend()&&/^金鑰/.test(pubErr)){localStorage.removeItem('ktv.ghTok');fillPub()}};
-$('pubNow').onclick=()=>pubSend();$('packNow').onclick=()=>{packBuild(true);fillPub()};
+$('pubNow').onclick=()=>pubSend();
 $('pubOff').onclick=()=>{localStorage.removeItem('ktv.ghTok');pubErr='';fillPub();toast('這支手機不再發佈')};
 $('pubCopy').onclick=async()=>{const t='KTV公版設定\n'+JSON.stringify({...pubMine(),rankV:store.get('ktv.rankV',0)});
   try{await navigator.clipboard.writeText(t);toast('已複製，貼到聊天給 Claude 就能發佈')}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast('已複製')}catch(_){toast('複製失敗')}a.remove()}};
