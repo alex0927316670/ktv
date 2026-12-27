@@ -23,35 +23,62 @@ public class MainActivity extends Activity {
     String ip() { return sp.getString("ip", ""); }
     int gap() { return sp.getInt("gap", 1); }
 
+    boolean learning;
+
+    int[] spots() {
+        String v = sp.getString("spots", "");
+        if (v.isEmpty()) return null;
+        String[] t = v.split(",");
+        int[] r = new int[8];
+        for (int i = 0; i < 8; i++) r[i] = Integer.parseInt(t[i]);
+        return r;
+    }
+
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
         sp = getSharedPreferences("ktv", MODE_PRIVATE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        ScrollView sv = new ScrollView(this);
-        sv.setFillViewport(true);
-        sv.setFitsSystemWindows(true);
-        sv.setBackgroundColor(0xff160d20);
+        home();
+        if (code().isEmpty()) setup();
+    }
+
+    @Override public void onBackPressed() { if (learning) home(); else super.onBackPressed(); }
+
+    LinearLayout page(boolean scroll) {
         LinearLayout root = col();
         root.setGravity(Gravity.CENTER_HORIZONTAL);
         root.setPadding(dp(16), dp(12), dp(16), dp(20));
-        sv.addView(root);
+        FrameLayout box = scroll ? new ScrollView(this) : new FrameLayout(this);
+        box.setFitsSystemWindows(true);
+        box.setBackgroundColor(0xff160d20);
+        box.addView(root, new FrameLayout.LayoutParams(-1, scroll ? -2 : -1));
+        setContentView(box);
+        return root;
+    }
 
+    void home() {
+        learning = false;
+        final boolean auto = spots() != null;
+        LinearLayout root = page(true);
         LinearLayout top = row();
         status = text("", 15, 0xffcbbfd8);
         top.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
         top.addView(btn("連線設定", 0xff3a2a4a, 16, v -> setup()), lp(dp(120), dp(48)));
         root.addView(top, lp(-1, -2));
 
-        root.addView(text("先把主機上的黃框移到 ▷▷，再用下面的按鈕", 15, 0xffffd166), lp(-1, -2));
+        root.addView(text(auto ? "主機停在原本的點歌畫面就好，按了會自動切過去再切回來" : "先按「設定自動快進」，主機就不用一直停在影片畫面", 15, 0xffffd166), lp(-1, -2));
         LinearLayout f = row(), r = row();
         for (final int n : new int[]{1, 3, 6}) {
-            f.addView(btn("快進 " + n * 10 + " 秒", 0xffff3d8b, 19, v -> run(Link.forward(n))), cell(64));
-            r.addView(btn("快退 " + n * 10 + " 秒", 0xff7b5cff, 19, v -> run(Link.back(n, gap()))), cell(64));
+            f.addView(btn("快進 " + n * 10 + " 秒", 0xffff3d8b, 19, v -> jump(true, n)), cell(72));
+            r.addView(btn("快退 " + n * 10 + " 秒", 0xff7b5cff, 19, v -> jump(false, n)), cell(72));
         }
         root.addView(f, lp(-1, -2));
         root.addView(r, lp(-1, -2));
+        root.addView(btn(auto ? "重新設定自動快進" : "設定自動快進", auto ? 0xff3a2a4a : 0xff1f8a5b, 18, v -> {
+            if (ip().isEmpty()) setup(); else learn(0, new int[8]);
+        }), lp(-1, dp(56)));
 
-        root.addView(text("移動黃框", 15, 0xffcbbfd8), lp(-1, -2));
+        root.addView(text("移動主機上的黃框", 15, 0xffcbbfd8), lp(-1, -2));
         GridLayout g = new GridLayout(this);
         g.setColumnCount(3);
         String[] t = {"", "▲", "", "◀", "確認", "▶", "", "▼", ""};
@@ -60,7 +87,7 @@ public class MainActivity extends Activity {
             final int key = k[i];
             View v = key == 0 ? new View(this) : btn(t[i], key == Link.OK ? 0xff1f8a5b : 0xff2a1c38, 22, x -> run(new int[]{key}));
             GridLayout.LayoutParams p = new GridLayout.LayoutParams();
-            p.width = dp(96); p.height = dp(72); p.setMargins(dp(4), dp(4), dp(4), dp(4));
+            p.width = dp(96); p.height = dp(64); p.setMargins(dp(4), dp(4), dp(4), dp(4));
             g.addView(v, p);
         }
         root.addView(g, lp(-2, -2));
@@ -69,10 +96,95 @@ public class MainActivity extends Activity {
         gapText = text("", 14, 0xffcbbfd8);
         q.addView(gapText, new LinearLayout.LayoutParams(0, -2, 1));
         q.addView(btn("更改", 0xff3a2a4a, 15, v -> { sp.edit().putInt("gap", gap() % 4 + 1).apply(); paint(); }), lp(dp(84), dp(48)));
+        q.setVisibility(auto ? View.GONE : View.VISIBLE);
         root.addView(q, lp(-1, -2));
-        setContentView(sv);
         paint();
-        if (code().isEmpty()) setup();
+    }
+
+    interface Job { void go(String ip, String code) throws Exception; }
+
+    /** 依序送出；mark 為 true 時，做完之前不接受下一次按鍵。 */
+    void work(boolean mark, Job j) {
+        if (ip().isEmpty() || code().isEmpty()) { setup(); return; }
+        if (mark) { if (busy) return; busy = true; }
+        final String i = ip(), c = code();
+        ex.execute(() -> {
+            try { j.go(i, c); }
+            catch (Exception e) { say("送不出去，請確認 WiFi"); }
+            finally { if (mark) busy = false; }
+        });
+    }
+
+    void jump(boolean fwd, int n) {
+        int[] p = spots();
+        if (p == null) { run(fwd ? Link.forward(n) : Link.back(n, gap())); return; }
+        work(true, (i, c) -> Link.seek(i, c, p, fwd, n, 1200, 600));
+    }
+
+    static final String[] TARGET = {"下方的小影片", "快進 ▷▷", "快退 ◁◁", "縮小（離開影片畫面）"};
+    volatile int cx, cy;
+
+    /** 教 App 四個位置：拖曳觸控板，把主機上的游標移到目標，再按「記住」。 */
+    void learn(int step, int[] p) {
+        learning = true;
+        LinearLayout root = page(false);
+        root.addView(text("第 " + (step + 1) + " 步，共 4 步", 15, 0xffcbbfd8), lp(-1, -2));
+        root.addView(text("把主機上的游標移到「" + TARGET[step] + "」", 21, 0xffffd166), lp(-1, -2));
+        TextView pad = text("在這裡滑動手指\n主機的游標會跟著動", 17, 0xff9b8bb0);
+        pad.setGravity(Gravity.CENTER);
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(0xff2a1c38); d.setCornerRadius(dp(18));
+        pad.setBackground(d);
+        float[] last = new float[2]; int[] acc = new int[2]; long[] at = new long[1];
+        pad.setOnTouchListener((v, e) -> {
+            int a = e.getActionMasked();
+            if (a == MotionEvent.ACTION_DOWN) { last[0] = e.getX(); last[1] = e.getY(); acc[0] = acc[1] = 0; return true; }
+            if (a == MotionEvent.ACTION_MOVE && e.getPointerCount() == 1) {
+                float k = 1.6f / getResources().getDisplayMetrics().density;
+                int dx = Math.round((e.getX() - last[0]) * k), dy = Math.round((e.getY() - last[1]) * k);
+                if ((dx != 0 || dy != 0) && e.getEventTime() - at[0] >= 20) {
+                    at[0] = e.getEventTime(); last[0] = e.getX(); last[1] = e.getY();
+                    nudge(dx, dy);
+                }
+            }
+            if (a == MotionEvent.ACTION_UP) settle();
+            return true;
+        });
+        root.addView(pad, weight());
+        LinearLayout n = row();
+        String[] t = {"◀", "▲", "▼", "▶"};
+        int[][] m = {{-6, 0}, {0, -6}, {0, 6}, {6, 0}};
+        for (int i = 0; i < 4; i++) { final int[] q = m[i]; n.addView(btn(t[i], 0xff3a2a4a, 20, v -> { nudge(q[0], q[1]); settle(); }), cell(56)); }
+        root.addView(text("微調", 14, 0xffcbbfd8), lp(-1, -2));
+        root.addView(n, lp(-1, -2));
+        LinearLayout r = row();
+        r.addView(btn("取消", 0xff3a2a4a, 18, v -> home()), cell(60));
+        r.addView(btn("對準了，記住", 0xffff3d8b, 18, v -> {
+            p[step * 2] = cx; p[step * 2 + 1] = cy;
+            final int x = cx, y = cy;
+            // 第 1 步記住後順便點開影片；第 4 步記住後順便縮回去
+            if (step == 0 || step == 3) work(false, (i, c) -> { Link.place(i, c, x, y); Link.click(i, c); });
+            if (step < 3) { learn(step + 1, p); return; }
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 8; i++) sb.append(i > 0 ? "," : "").append(p[i]);
+            sp.edit().putString("spots", sb.toString()).apply();
+            say("設定好了，試試看快進 10 秒");
+            home();
+        }), cell(60));
+        root.addView(r, lp(-1, -2));
+        if (step == 0) { cx = 300; cy = 300; settle(); }
+    }
+
+    void nudge(int dx, int dy) {
+        final int nx = Math.max(0, cx + dx), ny = Math.max(0, cy + dy), mx = nx - cx, my = ny - cy;
+        cx = nx; cy = ny;
+        if (mx != 0 || my != 0) work(false, (i, c) -> Link.move(i, c, mx, my));
+    }
+
+    /** 放開手指後，用正式快進時的走法重走一次，確認看到的位置就是之後會點的位置。 */
+    void settle() {
+        final int x = cx, y = cy;
+        work(false, (i, c) -> { if (x == cx && y == cy) Link.place(i, c, x, y); });
     }
 
     void paint() {
@@ -81,16 +193,7 @@ public class MainActivity extends Activity {
     }
 
     void run(final int[] keys) {
-        if (ip().isEmpty() || code().isEmpty()) { setup(); return; }
-        if (busy) return;
-        busy = true;
-        final String i = ip(), c = code();
-        ex.execute(() -> {
-            try {
-                for (int n = 0; n < keys.length; n++) { if (n > 0) Thread.sleep(350); Link.key(i, c, keys[n]); }
-            } catch (Exception e) { say("送不出去，請確認 WiFi"); }
-            finally { busy = false; }
-        });
+        work(true, (i, c) -> { for (int n = 0; n < keys.length; n++) { if (n > 0) Thread.sleep(350); Link.key(i, c, keys[n]); } });
     }
 
     void say(final String m) { ui.post(() -> Toast.makeText(this, m, Toast.LENGTH_LONG).show()); }
@@ -139,6 +242,7 @@ public class MainActivity extends Activity {
     LinearLayout col() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
     LinearLayout row() { LinearLayout l = new LinearLayout(this); l.setGravity(Gravity.CENTER_VERTICAL); return l; }
     LinearLayout.LayoutParams lp(int w, int h) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, h); p.setMargins(0, dp(6), 0, dp(6)); return p; }
+    LinearLayout.LayoutParams weight() { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, 0, 1); p.setMargins(0, dp(10), 0, dp(10)); return p; }
     LinearLayout.LayoutParams cell(int h) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(h), 1); p.setMargins(dp(4), 0, dp(4), 0); return p; }
     TextView text(String s, int size, int color) { TextView t = new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color); return t; }
 

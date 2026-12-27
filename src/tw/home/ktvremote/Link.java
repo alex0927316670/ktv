@@ -61,12 +61,44 @@ public class Link {
         } finally { s.close(); }
     }
 
-    public static void key(String ip, String code, int k) throws Exception {
-        DatagramSocket s = new DatagramSocket();
-        try {
-            byte[] m = b(code + ":jlink:remote:" + k);
-            s.send(new DatagramPacket(m, m.length, InetAddress.getByName(ip), PORT));
-        } finally { s.close(); }
+    /** 送一個指令（同一個 socket 依序送，順序不會亂）。 */
+    static DatagramSocket out;
+    public static synchronized void send(String ip, String code, String cmd) throws Exception {
+        if (out == null || out.isClosed()) out = new DatagramSocket();
+        byte[] m = b(code + ":" + cmd);
+        out.send(new DatagramPacket(m, m.length, InetAddress.getByName(ip), PORT));
+    }
+
+    public static void key(String ip, String code, int k) throws Exception { send(ip, code, "jlink:remote:" + k); }
+
+    // 滑鼠：0|dx|dy 相對移動；1|0|0 點一下
+    public static void move(String ip, String code, int dx, int dy) throws Exception { send(ip, code, "jlink:mousectl:0|" + dx + "|" + dy + "|"); }
+    public static void click(String ip, String code) throws Exception { send(ip, code, "jlink:mousectl:1|0|0|"); }
+
+    static final int STEP = 100, GAP = 12;
+
+    /** 先推到左上角歸零，再走固定步伐到 (x, y)，所以每次都會落在同一點。 */
+    public static void place(String ip, String code, int x, int y) throws Exception {
+        for (int i = 0; i < 8; i++) { move(ip, code, -500, -500); Thread.sleep(GAP); }
+        while (x > 0 || y > 0) {
+            int a = Math.min(STEP, x), c = Math.min(STEP, y);
+            move(ip, code, a, c);
+            x -= a; y -= c;
+            Thread.sleep(GAP);
+        }
+        Thread.sleep(60);
+    }
+
+    /** p＝{小影片x,y, 快進x,y, 快退x,y, 縮小x,y}。放大 → 點 n 次 → 縮回原畫面。 */
+    public static void seek(String ip, String code, int[] p, boolean fwd, int n, int openMs, int tapMs) throws Exception {
+        place(ip, code, p[0], p[1]);
+        click(ip, code);
+        Thread.sleep(openMs);
+        int o = fwd ? 2 : 4;
+        place(ip, code, p[o], p[o + 1]);
+        for (int i = 0; i < n; i++) { click(ip, code); Thread.sleep(tapMs); }
+        place(ip, code, p[6], p[7]);
+        click(ip, code);
     }
 
     /** 黃框停在 ▷▷ 時：快進＝按 n 次確認。 */
