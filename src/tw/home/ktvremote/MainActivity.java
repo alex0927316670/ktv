@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
         c.setHint("8 碼連線碼");
         c.setText(code());
         c.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        a.setHint("主機 IP（可留空，自動尋找）");
+        a.setHint("主機 IP，例如 192.168.x.x");
         a.setText(sp.getString("manual", ""));
         l.addView(c); l.addView(a);
         new AlertDialog.Builder(this).setTitle("連線到點歌機").setView(l).setNegativeButton("取消", null)
@@ -111,21 +111,27 @@ public class MainActivity extends Activity {
 
     void pair(final String c, final String a) {
         if (c.length() != 8) { say("連線碼要 8 碼"); return; }
+        sp.edit().putString("code", c).putString("manual", a).apply();
         status.setText("尋找主機中…");
         ex.execute(() -> {
             WifiManager.MulticastLock lock = null;
-            String r = null, err = "找不到主機。請確認連線碼，並先關掉原廠 APP 再試一次";
+            String r = null, err = "主機沒有回應";
             try {
                 lock = ((WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE)).createMulticastLock("ktv");
                 lock.acquire();
                 r = Link.pair(c, a, 6000);
             } catch (Exception e) { err = "連線失敗：" + e.getMessage(); }
             finally { if (lock != null && lock.isHeld()) lock.release(); }
-            final String host = r, m = err;
+            // 有填 IP 時，就算沒收到回覆也直接用那個 IP（按鍵指令本來就不需要回覆）
+            final boolean ok = r != null;
+            final String host = ok ? r : a, m = err + (Link.log.isEmpty() ? "" : "\n\n收到的內容：\n" + Link.log);
             ui.post(() -> {
-                if (host != null) { sp.edit().putString("code", c).putString("ip", host).putString("manual", a).apply(); say("已連上主機"); }
-                else say(m);
+                if (!host.isEmpty()) sp.edit().putString("ip", host).apply();
                 paint();
+                if (ok) { say("已連上主機"); return; }
+                new AlertDialog.Builder(this).setTitle(host.isEmpty() ? "找不到主機" : "沒收到回覆，先用你填的 IP")
+                    .setMessage(m + (host.isEmpty() ? "\n\n請在連線設定填入主機 IP 再試一次。" : "\n\n請直接按方向鍵，看主機的黃框會不會動。"))
+                    .setPositiveButton("知道了", null).show();
             });
         });
     }

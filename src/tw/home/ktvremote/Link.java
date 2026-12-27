@@ -21,10 +21,15 @@ public class Link {
         return r;
     }
 
-    /** 主機回應的格式：「連線碼:client:auth…」 */
+    /** 主機回應：「00000000:client:auth:連線碼」或「連線碼:client:…」。 */
     static boolean isReply(String msg, String code) {
-        return msg.length() >= 20 && msg.substring(0, 8).equalsIgnoreCase(code) && msg.startsWith(":client:", 8);
+        String m = msg.toLowerCase(Locale.ROOT), c = code.toLowerCase(Locale.ROOT);
+        if (m.startsWith("00000000:client:auth:")) return m.startsWith(c, 21);
+        return m.startsWith(c + ":client:");
     }
+
+    /** 最近一次尋找主機時收到的內容，連不上時顯示給使用者看。 */
+    public static volatile String log = "";
 
     /** 找主機。ip 有填就只問那一台；回傳主機 IP，找不到回傳 null。 */
     public static String pair(String code, String ip, int ms) throws Exception {
@@ -36,6 +41,7 @@ public class Link {
             s.setSoTimeout(400);
             byte[] q = b("00000000:jlink:auth:" + code);
             List<InetAddress> to = ip.isEmpty() ? targets() : Collections.singletonList(InetAddress.getByName(ip));
+            log = "";
             long end = System.currentTimeMillis() + ms, next = 0;
             byte[] buf = new byte[10240];
             while (System.currentTimeMillis() < end) {
@@ -46,7 +52,9 @@ public class Link {
                 try {
                     DatagramPacket p = new DatagramPacket(buf, buf.length);
                     s.receive(p);
-                    if (isReply(new String(buf, 0, p.getLength(), "UTF-8"), code)) return p.getAddress().getHostAddress();
+                    String m = new String(buf, 0, p.getLength(), "UTF-8"), from = p.getAddress().getHostAddress();
+                    if (isReply(m, code)) return from;
+                    if (!m.contains(":jlink:") && log.length() < 300) log += from + "：" + m.substring(0, Math.min(60, m.length())) + "\n";
                 } catch (SocketTimeoutException ignored) { }
             }
             return null;
