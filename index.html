@@ -441,6 +441,26 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
   .lb button{font-size:1.15rem!important}
 }
 
+/* 首頁：排行榜、歌手可以各自收合，把畫面讓給另一邊 */
+.phh>button.phf{display:flex;align-items:center;gap:.3rem;padding:0;color:var(--acc2);background:transparent;border:0;flex:none}
+.phf .phv{flex:none;display:grid;place-items:center;width:1.9rem;height:1.9rem;border-radius:50%;background:var(--card);border:1px solid var(--line);transition:transform .2s}
+.phf .phv svg{width:1.2rem!important;height:1.2rem!important;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.ph.fold>.scroll{display:none!important}.ph.fold .phv{background:var(--acc2);color:#000;border-color:var(--acc2)}
+@media (orientation:portrait){
+  .ph.fold,.ph+.ph.fold{flex:0 0 auto}.ph.fold .phv{transform:rotate(-90deg)}
+  .phh{gap:.45rem}.phh>button[data-go]{padding:0 .3rem}.phh>.phq{padding:0 .8rem}
+}
+@media (orientation:landscape){
+  .phf .phv{transform:rotate(90deg)}.ph+.ph .phv{transform:rotate(-90deg)}
+  .ph.fold .phv{transform:rotate(-90deg)}.ph+.ph.fold .phv{transform:rotate(90deg)}
+  #lpPHome:has(.ph.fold){gap:.8rem}
+  .ph.fold,.ph+.ph.fold{flex:0 0 3.4rem}
+  .ph.fold .phh{height:100%;align-items:stretch}.ph.fold .phh>*:not(.phf){display:none}
+  .ph.fold .phh>.phf{width:100%;height:100%;flex-direction:column;justify-content:flex-start;gap:.7rem;padding:.6rem 0;background:var(--card);border:1px solid var(--line);border-radius:1rem!important}
+  .ph.fold .phf b{writing-mode:vertical-rl;letter-spacing:.15em}
+  .ph.fold+.ph .phs{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+
 /* 中央半透明提示 */
 .ctoast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);background:rgba(10,4,16,.78);border:1px solid rgba(255,255,255,.12);color:#fff;
   padding:1.4rem 2.6rem;border-radius:1.4rem;font-size:2rem;font-weight:700;z-index:40;pointer-events:none;opacity:0;transition:opacity .35s,transform .35s;display:flex;align-items:center;gap:1rem;backdrop-filter:blur(4px)}
@@ -503,11 +523,11 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
     <!-- 直式首頁：上半排行榜、下半歌手 -->
     <div class="lpage" id="lpPHome">
       <div class="ph">
-        <div class="phh"><b>排行榜</b><span class="phc lgsw" id="phLang"><button data-lg="zh">國語</button><button data-lg="tw">台語</button></span><button class="phq" data-q="song">搜尋歌名...</button><button data-go="rank">更多 ›</button></div>
+        <div class="phh"><button class="phf" data-fold="rank"><b>排行榜</b><i class="phv" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></i></button><span class="phc lgsw" id="phLang"><button data-lg="zh">國語</button><button data-lg="tw">台語</button></span><button class="phq" data-q="song">搜尋歌名...</button><button data-go="rank">更多 ›</button></div>
         <div class="grid1 scroll" id="phRank"></div>
       </div>
       <div class="ph">
-        <div class="phh"><b>歌手</b><button class="phq" data-q="singer">搜尋歌手...</button><button data-go="singer">更多 ›</button></div>
+        <div class="phh"><button class="phf" data-fold="singer"><b>歌手</b><i class="phv" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></i></button><button class="phq" data-q="singer">搜尋歌手...</button><button data-go="singer">更多 ›</button></div>
         <div class="phs scroll" id="phSing"></div>
       </div>
     </div>
@@ -1780,7 +1800,12 @@ async function renderPHome(){
   }catch(e){}
 }
 
+/* 收合：'rank'、'singer' 或空字串（兩邊都打開）；一次只收一邊，記在這支手機 */
+function paintFold(){const f=store.get('ktv.phFold','');document.querySelectorAll('#lpPHome .phf').forEach(b=>{const on=b.dataset.fold===f;b.closest('.ph').classList.toggle('fold',on);b.setAttribute('aria-expanded',String(!on));b.setAttribute('aria-label',(on?'展開':'收合')+(b.dataset.fold==='rank'?'排行榜':'歌手'))})}
+paintFold();
 $('lpPHome').onclick=e=>{
+  const fo=e.target.closest('[data-fold]');
+  if(fo){store.set('ktv.phFold',store.get('ktv.phFold','')===fo.dataset.fold?'':fo.dataset.fold);paintFold();return}
   const q=e.target.closest('[data-q]');
   if(q){openSearch(q.dataset.q,'',true);setTimeout(()=>$('sQ').focus(),60);return}
   const g=e.target.closest('[data-go]');
@@ -1788,7 +1813,7 @@ $('lpPHome').onclick=e=>{
 };
 function paintLang(){[...$('phLang').children].forEach(b=>b.classList.toggle('on',(b.dataset.lg==='tw')===(phCat===1)))}
 paintLang();
-$('phLang').onclick=e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();phCat=b.dataset.lg==='tw'?1:0;store.set('ktv.rkLang',b.dataset.lg);paintLang();$('phRank').scrollTop=0;renderPHome()};
+$('phLang').onclick=e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();phCat=b.dataset.lg==='tw'?1:0;store.set('ktv.rkLang',b.dataset.lg);paintLang();if(store.get('ktv.phFold','')==='rank'){store.set('ktv.phFold','');paintFold()}$('phRank').scrollTop=0;renderPHome()};
 $('phRank').onclick=e=>{const b=e.target.closest('button');if(b)songAction(b.dataset.a,phView[+b.dataset.i],renderPHome)};
 $('phSing').onclick=e=>{const b=e.target.closest('button');if(!b)return;sKind='singer';fixIme();openSingerSongs(phSingers[+b.dataset.s].singer_name,phSingers[+b.dataset.s].singer_img)};
 /* ---- 歌手排行：預設用 Spotify 熱門藝人（artists.json），可在設定裡手動更新 ---- */
@@ -2055,7 +2080,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261227154059';
+const BUILD='20261227163947';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(k!=='ktv-lib'&&k!=='ktv-pics')await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
