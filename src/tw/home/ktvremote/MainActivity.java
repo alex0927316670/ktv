@@ -15,23 +15,14 @@ public class MainActivity extends Activity {
     SharedPreferences sp;
     final ExecutorService ex = Executors.newSingleThreadExecutor();
     final Handler ui = new Handler(Looper.getMainLooper());
-    TextView status, gapText;
+    TextView status;
     volatile boolean busy;
 
     int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
     String code() { return sp.getString("code", ""); }
     String ip() { return sp.getString("ip", ""); }
-    int gap() { return sp.getInt("gap", 1); }
 
     boolean learning;
-
-    static final int OPEN_MS = 1500;
-
-    /** 教過的方向鍵順序，沒教過回傳 null。 */
-    String[] path() {
-        String v = sp.getString("path", "");
-        return v.isEmpty() ? null : v.split(",", -1);
-    }
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
@@ -39,8 +30,36 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         Link.x = cx = sp.getInt("x", 0);
         Link.y = cy = sp.getInt("y", 0);
+        defaults();
         home();
-        if (code().isEmpty()) setup();
+        if (code().isEmpty()) setup(); else find();
+    }
+
+    /** 第一次開啟時套用內建的連線碼與 IP。 */
+    void defaults() {
+        if (!code().isEmpty() && !ip().isEmpty()) return;
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("default.txt")))) {
+            String c = r.readLine(), i = r.readLine();
+            if (c != null && i != null) sp.edit().putString("code", c.trim()).putString("ip", i.trim()).putString("manual", i.trim()).apply();
+        } catch (Exception ignored) { }
+    }
+
+    /** 開啟時在背景找主機；主機的 IP 換了就自動更新，不影響按鍵。 */
+    void find() {
+        final String c = code();
+        new Thread(() -> {
+            WifiManager.MulticastLock lock = null;
+            try {
+                lock = ((WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE)).createMulticastLock("ktv");
+                lock.acquire();
+                String r = Link.pair(c, "", 4000);
+                if (r != null && c.equals(code()) && !r.equals(ip())) {
+                    sp.edit().putString("ip", r).putString("manual", r).apply();
+                    ui.post(this::paint);
+                }
+            } catch (Exception ignored) { }
+            finally { if (lock != null && lock.isHeld()) lock.release(); }
+        }).start();
     }
 
 
@@ -60,7 +79,6 @@ public class MainActivity extends Activity {
 
     void home() {
         learning = false;
-        final boolean auto = path() != null;
         LinearLayout root = page(true);
         LinearLayout top = row();
         status = text("", 15, 0xffcbbfd8);
@@ -68,7 +86,7 @@ public class MainActivity extends Activity {
         top.addView(btn("連線設定", 0xff3a2a4a, 16, v -> setup()), lp(dp(120), dp(48)));
         root.addView(top, lp(-1, -2));
 
-        root.addView(text(auto ? "主機停在點歌畫面就好，會自動切過去再切回來。游標請留在小影片上" : "先按「設定自動快進」，主機就不用一直停在影片畫面", 15, 0xffffd166), lp(-1, -2));
+        root.addView(text("主機停在點歌畫面就能按，做完會自動切回來", 15, 0xffffd166), lp(-1, -2));
         LinearLayout f = row(), r = row();
         for (final int n : new int[]{1, 3, 6}) {
             f.addView(btn("快進 " + n * 10 + " 秒", 0xffff3d8b, 19, v -> jump(true, n)), cell(72));
@@ -76,11 +94,10 @@ public class MainActivity extends Activity {
         }
         root.addView(f, lp(-1, -2));
         root.addView(r, lp(-1, -2));
-        root.addView(btn(auto ? "重新設定自動快進" : "設定自動快進", auto ? 0xff3a2a4a : 0xff1f8a5b, 18, v -> {
-            if (ip().isEmpty()) setup(); else aim(true);
-        }), lp(-1, dp(56)));
-
-        if (auto) root.addView(btn("影片沒放大？重新對準游標", 0xff3a2a4a, 16, v -> { if (!busy) aim(false); }), lp(-1, dp(52)));
+        LinearLayout o = row();
+        o.addView(btn("影片沒放大？對準游標", 0xff3a2a4a, 15, v -> { if (!busy) aim(); }), cell(52));
+        o.addView(btn(steady() ? "速度：穩" : "速度：快", 0xff3a2a4a, 15, v -> { sp.edit().putBoolean("steady", !steady()).apply(); home(); }), cell(52));
+        root.addView(o, lp(-1, -2));
 
         root.addView(text("移動主機上的黃框", 15, 0xffcbbfd8), lp(-1, -2));
         GridLayout g = new GridLayout(this);
@@ -96,12 +113,6 @@ public class MainActivity extends Activity {
         }
         root.addView(g, lp(-2, -2));
 
-        LinearLayout q = row();
-        gapText = text("", 14, 0xffcbbfd8);
-        q.addView(gapText, new LinearLayout.LayoutParams(0, -2, 1));
-        q.addView(btn("更改", 0xff3a2a4a, 15, v -> { sp.edit().putInt("gap", gap() % 4 + 1).apply(); paint(); }), lp(dp(84), dp(48)));
-        q.setVisibility(auto ? View.GONE : View.VISIBLE);
-        root.addView(q, lp(-1, -2));
         paint();
     }
 
@@ -119,19 +130,20 @@ public class MainActivity extends Activity {
         });
     }
 
+    boolean steady() { return sp.getBoolean("steady", false); }
+
     void jump(boolean fwd, int n) {
-        String[] k = path();
-        if (k == null) { run(fwd ? Link.forward(n) : Link.back(n, gap())); return; }
-        work(true, (i, c) -> Link.seek(i, c, k, fwd, n, OPEN_MS));
+        final boolean st = steady();
+        work(true, (i, c) -> Link.seek(i, c, fwd, n, st));
     }
 
     volatile int cx, cy;
 
-    /** 把主機游標移到小影片上，之後就一直停在那裡。first＝接著教方向鍵。 */
-    void aim(boolean first) {
+    /** 把主機游標移到小影片上，之後就一直停在那裡。 */
+    void aim() {
         learning = true;
         LinearLayout root = page(true);
-        root.addView(text((first ? "第 1 步，共 5 步：" : "") + "把主機游標移到下方的「小影片」中間", 20, 0xffffd166), lp(-1, -2));
+        root.addView(text("把主機游標移到「小影片」的左半邊", 20, 0xffffd166), lp(-1, -2));
         TextView pad = text("在這裡滑動，主機游標會跟著走\n放開後可以再滑", 16, 0xff9b8bb0);
         pad.setGravity(Gravity.CENTER);
         GradientDrawable d = new GradientDrawable();
@@ -159,53 +171,7 @@ public class MainActivity extends Activity {
         int[][] m = {{-10, 0}, {0, -10}, {0, 10}, {10, 0}};
         for (int i = 0; i < 4; i++) { final int[] q = m[i]; n.addView(btn(t[i], 0xff3a2a4a, 20, v -> { cx += q[0]; cy += q[1]; follow(); }), cell(56)); }
         root.addView(n, lp(-1, -2));
-        root.addView(btn(first ? "對準了，點開影片" : "對準了", 0xffff3d8b, 19, v -> {
-            if (!first) { say("對準好了，游標請留在那裡"); home(); return; }
-            work(false, (i, c) -> Link.click(i, c));
-            teach(2, new StringBuilder[]{new StringBuilder(), new StringBuilder(), new StringBuilder()});
-        }), lp(-1, dp(60)));
-        root.addView(btn("取消", 0xff3a2a4a, 16, v -> home()), lp(-1, dp(52)));
-    }
-
-    /** 第 2 步先縮回去一次，讓黃框的起點固定；第 3～5 步記下方向鍵順序。 */
-    void teach(int step, StringBuilder[] rec) {
-        learning = true;
-        String[] title = {"用方向鍵把黃框移到「縮小」（離開影片畫面的那顆），再按確認，讓畫面縮回去",
-            "影片會自動再放大。把黃框移到「快進 ▷▷」", "接著把黃框移到「快退 ◁◁」", "最後把黃框移到「縮小」"};
-        String[] done = {"已經縮回去了，下一步", "黃框在 ▷▷ 上了", "黃框在 ◁◁ 上了", "黃框在「縮小」上了，完成"};
-        LinearLayout root = page(true);
-        root.addView(text("第 " + step + " 步，共 5 步", 15, 0xffcbbfd8), lp(-1, -2));
-        root.addView(text(title[step - 2], 20, 0xffffd166), lp(-1, -2));
-        root.addView(text(step == 2 ? "影片沒有放大的話，按「重來」再對準一次" : "只按方向鍵，走最短的路，不用按確認。走錯了可以直接走回來", 15, 0xffcbbfd8), lp(-1, -2));
-        if (step > 2) rec[step - 3].setLength(0);
-        GridLayout g = new GridLayout(this);
-        g.setColumnCount(3);
-        String[] t = {"", "▲", "", "◀", step == 2 ? "確認" : "", "▶", "", "▼", ""};
-        int[] k = {0, Link.UP, 0, Link.LEFT, step == 2 ? Link.OK : 0, Link.RIGHT, 0, Link.DOWN, 0};
-        for (int i = 0; i < 9; i++) {
-            final int key = k[i];
-            View v = key == 0 ? new View(this) : btn(t[i], key == Link.OK ? 0xff1f8a5b : 0xff2a1c38, 24, x -> {
-                if (busy) return;
-                if (step > 2) rec[step - 3].append(key);
-                run(new int[]{key});
-            });
-            GridLayout.LayoutParams p = new GridLayout.LayoutParams();
-            p.width = dp(100); p.height = dp(80); p.setMargins(dp(4), dp(4), dp(4), dp(4));
-            g.addView(v, p);
-        }
-        root.addView(g, lp(-2, -2));
-        root.addView(btn(done[step - 2], 0xffff3d8b, 19, v -> {
-            if (step == 2) work(false, (i, c) -> Link.click(i, c));
-            if (step < 5) { teach(step + 1, rec); return; }
-            work(false, (i, c) -> Link.key(i, c, Link.OK));
-            sp.edit().putString("path", rec[0] + "," + rec[1] + "," + rec[2]).apply();
-            say("設定好了，等主機縮回去再試快進 10 秒");
-            home();
-        }), lp(-1, dp(60)));
-        LinearLayout r = row();
-        r.addView(btn("取消", 0xff3a2a4a, 16, v -> home()), cell(52));
-        r.addView(btn("重來", 0xff3a2a4a, 16, v -> aim(true)), cell(52));
-        root.addView(r, lp(-1, -2));
+        root.addView(btn("對準了", 0xffff3d8b, 19, v -> { say("對準好了，游標請留在那裡"); home(); }), lp(-1, dp(60)));
     }
 
     volatile boolean walking;
@@ -224,7 +190,6 @@ public class MainActivity extends Activity {
     void paint() {
         if (learning) return;
         status.setText(ip().isEmpty() ? "尚未連線" : "主機 " + ip());
-        gapText.setText("從 ▷▷ 到 ◁◁ 要按 " + gap() + " 次左鍵（快退沒作用時才改）");
     }
 
     void run(final int[] keys) {

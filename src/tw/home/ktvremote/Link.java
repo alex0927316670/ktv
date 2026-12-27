@@ -95,33 +95,32 @@ public class Link {
         }
     }
 
-    static final int KEY_MS = 350;
-
-    static void keys(String ip, String code, String seq) throws Exception {
-        for (char k : seq.toCharArray()) { key(ip, code, k - '0'); Thread.sleep(KEY_MS); }
+    static void rep(String ip, String code, int k, int times, int ms) throws Exception {
+        for (int i = 0; i < times; i++) { key(ip, code, k); Thread.sleep(ms); }
     }
 
     /**
-     * 游標一直停在小影片上：點一下放大 → 方向鍵把黃框移到快進（或快退）→ 按 n 次 → 移到縮小按確認。
-     * k＝{放大後到▷▷, ▷▷到◁◁, ◁◁到縮小} 的方向鍵順序。
+     * 游標停在小影片上：點一下放大，再用方向鍵移動黃框。
+     * 按鈕由左到右：◁◁ 重唱 ♪ 暫停 切歌 音量- 音量+ 評分 縮小（▷▷ 在縮小的左邊）；黃框從「暫停」開始，推到底會停住，
+     * 所以多按幾下也不會跑掉，漏一兩下也沒關係。
      */
-    public static void seek(String ip, String code, String[] k, boolean fwd, int n, int openMs) throws Exception {
+    public static void seek(String ip, String code, boolean fwd, int n, boolean steady) throws Exception {
+        int ms = steady ? 260 : 110, wait = steady ? 1300 : 650;
         click(ip, code);
-        Thread.sleep(openMs);
-        keys(ip, code, fwd ? k[0] : k[0] + k[1]);
-        for (int i = 0; i < n; i++) { key(ip, code, OK); Thread.sleep(500); }
-        keys(ip, code, fwd ? k[1] + k[2] : k[2]);
+        Thread.sleep(wait);
+        if (fwd) {
+            rep(ip, code, RIGHT, 8, ms);   // 推到最右邊的「縮小」
+            Thread.sleep(150);
+            key(ip, code, LEFT);           // 往左一格就是 ▷▷
+            Thread.sleep(ms + 150);
+        } else {
+            rep(ip, code, LEFT, 7, ms);    // 推到最左邊的 ◁◁
+            Thread.sleep(150);
+        }
+        rep(ip, code, OK, n, 500);
+        rep(ip, code, RIGHT, fwd ? 3 : 11, ms); // 再推到最右邊的「縮小」
+        Thread.sleep(150);
         key(ip, code, OK);
-        Thread.sleep(600);
-    }
-
-    /** 黃框停在 ▷▷ 時：快進＝按 n 次確認。 */
-    public static int[] forward(int n) { int[] r = new int[n]; Arrays.fill(r, OK); return r; }
-
-    /** 黃框停在 ▷▷ 時：往左 gap 格到 ◁◁，按 n 次，再回到 ▷▷。 */
-    public static int[] back(int n, int gap) {
-        int[] r = new int[n + gap * 2];
-        for (int i = 0; i < r.length; i++) r[i] = i < gap ? LEFT : i < gap + n ? OK : RIGHT;
-        return r;
+        Thread.sleep(500);
     }
 }
