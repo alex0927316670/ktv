@@ -1517,6 +1517,17 @@ async function importPics(files){
 $('sgPics').onclick=()=>{const f=document.createElement('input');f.type='file';f.multiple=true;f.accept='.zip,application/zip,image/*';f.onchange=()=>{if(f.files.length)importPics([...f.files]).catch(()=>alert('匯入失敗，請確認檔案沒有損壞'))};f.click()};
 function picDone(m){closeLp();toast(m);if(lv==='phome')renderPHome();else if(lv==='search'||lv==='singer'){renderSearchLeft();renderSearchRight()}}
 /* 雲端的歌手名冊有缺（例如邱軍、蕭煌奇）：改從歌曲、主機歌單和排行榜的演唱者補上 */
+/* 音王歌手名錄漏掉、但雲端有歌的台灣歌手（singers.json 的 more）：注音首字、拼音、分類都要找得到 */
+async function missSingers(raw,q,items){
+  const cat=sCat==='all'?'':sCat;if(!q&&!cat&&!sReg&&!sSex)return [];
+  const sx=['m','f','g'].includes(cat)?cat:sSex;if(cat==='fx'||(sReg&&sReg!=='gt')||(cat&&!sx))return [];
+  try{
+    if(!singerData)await rankedSingers();
+    const r0=raw.trim(),cjk=/[\u3400-\u9fff]/.test(r0),w=T(r0).toLowerCase().replace(/\s+/g,''),k0=cjk?'':toQuery(r0).replace(/\s+/g,'').toLowerCase();
+    if(k0)await loadPy();const have=new Set(items.map(x=>pKey(x.singer_name)));
+    return ((singerData||{}).more||[]).filter(([n,k])=>(!sx||k===sx)&&!have.has(pKey(n))&&(!q||T(n).toLowerCase().replace(/\s+/g,'').includes(w)||(k0&&window.pinyinPro&&initials(n).startsWith(k0)))).map(([n])=>({singer_name:n,singer_img:''}))
+  }catch(e){return []}
+}
 async function extraSingers(raw,items,filtered){
   const r0=raw.trim(),zy=/[\u3105-\u3129]/.test(r0),cjk=/[\u3400-\u9fff]/.test(r0),w=T(r0).toLowerCase().replace(/\s+/g,''),have=new Set(items.map(x=>T(x.singer_name).toLowerCase())),out=new Map();
   const put=(full,img,ok)=>String(full||'').split(/[,，、]/).forEach(n=>{n=n.trim();const k=T(n).toLowerCase();if(!n||have.has(k)||GEN.test(T(n))||!ok(n,k))return;if(!out.has(k))out.set(k,{singer_name:n,singer_img:img||''});else if(img&&!out.get(k).singer_img)out.get(k).singer_img=img});
@@ -1560,6 +1571,7 @@ async function runSearch(){
       const seen=new Set();sItems=[];
       for(const r of res)for(const s of r)if(!seen.has(s.singer_name)){seen.add(s.singer_name);sItems.push(s)}
       if(q){const more=await extraSingers(raw,sItems,!!(sCat||sReg||sSex));if(tok!==sTok)return;sItems=sItems.concat(more)}
+      {const ms=await missSingers(raw,q,sItems);if(tok!==sTok)return;sItems=ms.concat(sItems)}
       sCapped=false;
       if(!phSingers){try{phSingers=await rankedSingers()}catch(e){}}
     }else if(sMode==='singers'&&!q&&!sReg&&!sSex){
@@ -1583,6 +1595,7 @@ async function runSearch(){
       const seen=new Set();sItems=[];
       for(const r of res)for(const s of r)if(!seen.has(s.singer_name)){seen.add(s.singer_name);sItems.push(s)}
       if(q){const more=await extraSingers(raw,sItems,!!(sCat||sReg||sSex));if(tok!==sTok)return;sItems=sItems.concat(more)}
+      {const ms=await missSingers(raw,q,sItems);if(tok!==sTok)return;sItems=ms.concat(sItems)}
       sCapped=false;
       if(!phSingers){try{phSingers=await rankedSingers()}catch(e){}}
       {const rk=new Map((phSingers||[]).filter(x=>x._rk).map(x=>[pKey(x.singer_name),x]));sItems=sItems.map(x=>{const r=rk.get(pKey(x.singer_name));if(!r)return x;rk.delete(pKey(x.singer_name));return {...x,singer_name:r.singer_name,_rk:r._rk,singer_img:x.singer_img||r.singer_img}});
@@ -2132,7 +2145,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261227173139';
+const BUILD='20261227191951';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(k!=='ktv-lib'&&k!=='ktv-pics')await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
