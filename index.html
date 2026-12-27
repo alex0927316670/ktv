@@ -889,7 +889,7 @@ async function post(path,body){
 
 let tt;
 /* 點歌成功：畫面正中央的大字訊息 */
-let otT;function otoast(label,name){const t=$('oToast');$('toast').style.opacity=0;t.innerHTML=`<small>${esc(label)}</small><b>${esc(name)}</b>`;t.classList.add('on');clearTimeout(otT);otT=setTimeout(()=>t.classList.remove('on'),2000)}
+let otT;function otoast(label,name,ms=2000){const t=$('oToast');$('toast').style.opacity=0;t.innerHTML=`<small>${esc(label)}</small><b>${esc(name)}</b>`;t.classList.add('on');clearTimeout(otT);otT=setTimeout(()=>t.classList.remove('on'),ms)}
 function toast(m){const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,1800)}
 
 /* 未設定時只在第一次自動跳出；之後只顯示提示列，不再一直跳視窗 */
@@ -1033,6 +1033,13 @@ $('results').onclick=e=>{
 
 /* ---------- 點歌 ---------- */
 const sid=s=>s.song_no||s.songid||s.song_id||'';
+/* 點歌伺服器說成功，不代表主機真的播得出來（檔案壞掉時主機會直接跳過）：過幾秒看它還在不在清單裡 */
+let woTk=0;
+async function watchOrder(s){
+  const no=String(sid(s)),t0=Date.now();let miss=0;const tk=woTk;
+  for(const ms of [7000,4000]){await new Promise(r=>setTimeout(r,ms));if(tk!==woTk||document.hidden||(qDel[no]||0)>t0)return;
+    try{const q=await readQueue();if(q.list.some(x=>String(sid(x))===no))return;miss++}catch(e){return}}
+  if(miss===2&&tk===woTk&&!((qDel[no]||0)>t0))otoast('主機沒有播出這首，請長按歌名換其他版本',T(cleanT(s)),6000)}
 async function order(s,top){
   if(needDev()||!s)return;
   try{
@@ -1044,7 +1051,7 @@ async function order(s,top){
       const k=await post('/wechat_client/areadysong',{mac:dev.mac,roomid:dev.id,msgtype:'order_insert',songid:sid(s)});
       k.status===200?otoast('已插播',T(cleanT(s))):toast('已點歌，但插播失敗');
     }else otoast('已點歌',T(cleanT(s)));
-    refreshCount();
+    refreshCount();watchOrder(s);
   }catch(e){toast('連不到點歌伺服器')}
 }
 
@@ -2248,7 +2255,7 @@ $('lBar').onclick=async e=>{
   if(b.dataset.n){navGo(b.dataset.n);return}
   const n=b.dataset.r;let [icon,label]=RC[n];
   if(needDev())return;
-  const wasP=paused;if(n==='2'){const p=isPaused();icon=p?IPLAY:IPAUSE;label=p?'播放':'暫停';setPaused(!p)}else if(n==='1'||n==='10')setPaused(false);
+  const wasP=paused;if(n==='2'){const p=isPaused();icon=p?IPLAY:IPAUSE;label=p?'播放':'暫停';setPaused(!p)}else if(n==='1'||n==='10')setPaused(false);if(n==='1')woTk++; /* 自己按切歌，歌不見是正常的 */
   const p0=tune.p;let ex='';if(n==='12'){tune.p=0;tune.t=Date.now();paintTune();ex='原調'}else ex=bump(n,1);
   const undo=()=>{if(['1','2','10'].includes(n)){paused=wasP;store.set('ktv.paused',paused);paintPlay()}if(n==='12')tune.p=p0;bump(n,-1);paintTune()};
   ctoast(icon,ex||label);
@@ -2284,7 +2291,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261228011458';
+const BUILD='20261228012015';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
