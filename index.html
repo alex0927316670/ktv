@@ -732,12 +732,14 @@ function normT(n){let r=nMemo.get(n);if(r!==undefined)return r;
   const t=T(n),a=t.replace(/[（(\[【].*?[)）\]】]/g,'').replace(/錄像/g,'錄影').replace(/妳/g,'你').replace(/臺/g,'台').replace(/[\s，。、·・．.,!！?？'’‘"“”~～\-—…:：]/g,'').toLowerCase();
   r=a||t.toLowerCase();if(nMemo.size>20000)nMemo.clear();nMemo.set(n,r);return r}
 const singersOf=s=>T(s.singer_name||s.singername||'').split(/[,，、&＆\/]/).map(x=>x.trim().toLowerCase()).filter(Boolean);
+/* 比對歌手用的鑰匙：A-Lin、A Lin、A lin、ALIN 都算同一個人（標點、空白、大小寫、異體字不影響） */
+const skMemo=new Map(),sgKey=y=>{let k=skMemo.get(y);if(k===undefined){if(skMemo.size>20000)skMemo.clear();k=pKey(y);skMemo.set(y,k)}return k};
 const GEN=/^(群星|佚名|華語群星|高清|合唱)$/;
 /* 分組：歌手頁只看歌名；一般搜尋還要有共同歌手，才不會把同名的不同歌併在一起 */
 function groupSongs(list,byTitle){
   const by=new Map(),all=[];
   list.forEach(x=>{const k=normT(x.song_name||x.songname||'');if(!by.has(k))by.set(k,[]);const gs=by.get(k);
-    let ss=singersOf(x);const r=ss.filter(y=>!GEN.test(y));if(r.length)ss=r;
+    let ss=singersOf(x);const r=ss.filter(y=>!GEN.test(y));if(r.length)ss=r;ss=ss.map(sgKey);
     const hit=byTitle?gs.slice(0,1):gs.filter(g=>ss.some(y=>g.s.has(y)));
     let g=hit[0];if(!g){g={m:[],s:new Set()};gs.push(g);all.push(g)}
     hit.slice(1).forEach(h=>{h.m.forEach(y=>g.m.push(y));h.s.forEach(y=>g.s.add(y));gs.splice(gs.indexOf(h),1);all.splice(all.indexOf(h),1)});
@@ -770,7 +772,7 @@ function dedupe(list,byTitle){
     const pk=picks.find(n=>m.some(x=>String(x.song_no)===n));
     let rep=m.find(x=>String(x.song_no)===pk);
     if(!rep){rep=m[0];let b=verScore(rep);m.forEach(x=>{const v=verScore(x);if(v>b){b=v;rep=x}})}
-    const k=normT(m[0].song_name||'')+'|'+(byTitle?'':[...new Set(m.flatMap(singersOf))].sort()[0]||''),alts=m.filter(x=>x!==rep).sort((a,b)=>verScore(b)-verScore(a));let mv=isMV(rep)?1:0;
+    const k=normT(m[0].song_name||'')+'|'+(byTitle?'':[...new Set(m.flatMap(singersOf).map(sgKey))].sort()[0]||''),alts=m.filter(x=>x!==rep).sort((a,b)=>verScore(b)-verScore(a));let mv=isMV(rep)?1:0;
     if(expNo&&!byTitle&&m.some(x=>String(sid(x))===expNo)){altOpen.add(k);expKey=k}
     out.push({...rep,_gk:k,_nAlt:alts.length});
     if(alts.length&&altOpen.has(k))alts.forEach(a=>out.push({...a,_gk:k,_alt:1,_mvn:isMV(a)?++mv:0}));
@@ -1109,13 +1111,13 @@ async function addLocals(items,test){const L=await locals(),have=new Set(items.m
 async function bestVers(list){
   const L=await locals();await ensureHotData();const fix=(seedData||{}).fix||{},ptx=(seedData||{}).ptx||{};
   if(!locIdx){const ix=new Map(),pt=new Map();let t=performance.now();
-    for(const x of L){pt.set(x.song_no,x.picture_type);if(isMV(x)&&!JUNK.test(x.song_name)){const k=normT(x.song_name)+'|'+singersOf(x)[0];if(!ix.has(k))ix.set(k,x)}
+    for(const x of L){pt.set(x.song_no,x.picture_type);if(isMV(x)&&!JUNK.test(x.song_name)){const k=normT(x.song_name)+'|'+sgKey(singersOf(x)[0]||'');if(!ix.has(k))ix.set(k,x)}
       if(performance.now()-t>8){await new Promise(r=>setTimeout(r));t=performance.now()}}
     ix.pt=pt;locIdx=ix}
   const seen=new Set();
   return list.map(s=>{const no=String(sid(s)),o={...s,song_no:no,picture_type:locIdx.pt.get(no)||ptx[no]||(/MTV/i.test(s.song_name||'')?'1':'')},mv=isMV(o),g=singersOf(o);
     if(mv&&isLocal(o))return o;
-    const h=g.length===1&&!JUNK.test(o.song_name||'')&&locIdx.get(normT(o.song_name||'')+'|'+g[0]);
+    const h=g.length===1&&!JUNK.test(o.song_name||'')&&locIdx.get(normT(o.song_name||'')+'|'+sgKey(g[0]));
     if(h)return {...o,song_no:h.song_no,song_name:h.song_name,picture_type:'1'};
     if(!mv&&fix[no])return {...o,song_no:fix[no],picture_type:'1'};
     return o}).filter(x=>!seen.has(x.song_no)&&seen.add(x.song_no));
@@ -2224,7 +2226,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261227213027';
+const BUILD='20261228004626';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
