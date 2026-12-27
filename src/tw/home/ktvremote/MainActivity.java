@@ -30,15 +30,15 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         Link.x = cx = sp.getInt("x", 0);
         Link.y = cy = sp.getInt("y", 0);
-        defaults();
+        defaults(this, sp);
         home();
         if (code().isEmpty()) setup(); else find();
     }
 
     /** 第一次開啟時套用內建的連線碼與 IP。 */
-    void defaults() {
-        if (!code().isEmpty() && !ip().isEmpty()) return;
-        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("default.txt")))) {
+    static void defaults(Context c0, SharedPreferences sp) {
+        if (!sp.getString("code", "").isEmpty() && !sp.getString("ip", "").isEmpty()) return;
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c0.getAssets().open("default.txt")))) {
             String c = r.readLine(), i = r.readLine();
             if (c != null && i != null) sp.edit().putString("code", c.trim()).putString("ip", i.trim()).putString("manual", i.trim()).apply();
         } catch (Exception ignored) { }
@@ -134,7 +134,7 @@ public class MainActivity extends Activity {
 
     void jump(boolean fwd, int n) {
         final boolean st = steady();
-        work(true, (i, c) -> Link.seek(i, c, fwd, n, st));
+        work(true, (i, c) -> { if (Link.lock()) try { Link.seek(i, c, fwd, n, st); } finally { Link.seeking = false; } });
     }
 
     volatile int cx, cy;

@@ -95,6 +95,10 @@ public class Link {
         }
     }
 
+    /** 一次只做一個快進動作，避免兩個動作的按鍵混在一起。 */
+    static volatile boolean seeking;
+    static synchronized boolean lock() { if (seeking) return false; seeking = true; return true; }
+
     static void rep(String ip, String code, int k, int times, int ms) throws Exception {
         for (int i = 0; i < times; i++) { key(ip, code, k); Thread.sleep(ms); }
     }
