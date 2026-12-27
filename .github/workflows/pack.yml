@@ -1,0 +1,28 @@
+name: 更新常用歌單
+on:
+  schedule:
+    - cron: '23 20 * * 3'   # 台灣時間每週四 04:23
+  workflow_dispatch:
+  push:
+    paths: ['tools/build-pack.mjs', '.github/workflows/pack.yml']
+permissions:
+  contents: write
+concurrency: pack
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-package-lock --ignore-scripts --prefix /tmp/dep opencc-js@1.0.5 pinyin-pro@3.26.0 && ln -s /tmp/dep/node_modules node_modules
+      - run: node tools/build-pack.mjs
+      - run: |
+          rm -f node_modules
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add pack.txt pack.json
+          git diff --cached --quiet && exit 0
+          git commit -m '每週更新常用歌單'
+          for i in 1 2 3; do git pull --rebase origin main && git push && exit 0; sleep 5; done; exit 1

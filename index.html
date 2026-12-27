@@ -1836,6 +1836,9 @@ async function fetchCat(i){
   return dropRoman(await bestVers(await pullAll('/wechat_service/get_song_data',{play_list_id:CATS[i][1],song_lib_id:lib},300)));
 }
 window.__cat=i=>fetchCat(i);
+/* 背景先抓好各個排行榜：一次一個、間隔 1.5 秒；剛按過任何按鈕就先讓路 */
+let lastTap=0;document.addEventListener('pointerdown',()=>{lastTap=Date.now()},{capture:true,passive:true});
+setTimeout(async()=>{if(!dev)return;for(let i=0;i<CATS.length;i++){while(document.hidden||Date.now()-lastTap<4000)await new Promise(r=>setTimeout(r,2000));try{await catData(i)}catch(e){delete catCache[i]}await new Promise(r=>setTimeout(r,1500))}},12000);
 const playX=()=>Math.max(1,+store.get('ktv.playX',3)||3);
 const lgOf=s=>String(s.lang)==='3'?'tw':'zh';
 const hotKey=s=>T(s.song_name||'').replace(/\(.*?\)|（.*?）/g,'').replace(/\s/g,'').toLowerCase()+'|'+T(s.singer_name||'').replace(/\s/g,'').slice(0,2);
@@ -2190,7 +2193,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261227200555';
+const BUILD='20261227203541';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
