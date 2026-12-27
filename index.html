@@ -763,8 +763,10 @@ function groupSongs(list,byTitle){
   return all.map(g=>g.m)}
 /* picture_type：1＝原版 MV 畫面、2＝演唱會／現場、5＝背景畫面（非原版）、6＝DJ */
 const PT={1:'原版MV',2:'現場',4:'背景畫面',5:'背景畫面',6:'DJ'};
+/* 曲庫沒有標示字幕是繁體還是簡體，用歌號區段推測（以使用者確認過的歌歸納）：100～109、9 開頭、110 開頭多半是台灣原版 MV，113～174、3 開頭多半是後來重製的簡體版 */
+const twTier=n=>{n=String(n||'');return /^(10\d{5}|9\d{6}|110\d{5})$/.test(n)?150:0};
 function verScore(s){const n=s.song_name||'',pt=String(s.picture_type||'');let v=0;
-  if(isLocal(s))v+=100;if(isMV(s))v+=200;else if(pt==='5'||pt==='4')v-=60;else if(pt==='6')v-=200;
+  if(isLocal(s))v+=100;if(isMV(s))v+=200+twTier(sid(s));else if(pt==='5'||pt==='4')v-=60;else if(pt==='6')v-=200;
   if(/MTV/i.test(n))v+=10;if(isLive(s))v-=200;if(JUNK.test(n))v-=300;return v-5*(singersOf(s).length-1)}
 /* 歌名：把 (MTV)、(演唱會)、(04演) 收成小圖示，不佔標題 */
 const nameOf=s=>T(s.song_name||s.songname);
@@ -1134,13 +1136,15 @@ async function addLocals(items,test){const L=await locals(),have=new Set(items.m
 async function bestVers(list){
   const L=await locals();await ensureHotData();const fix=(seedData||{}).fix||{},ptx=(seedData||{}).ptx||{};
   if(!locIdx){const ix=new Map(),pt=new Map();let t=performance.now();
-    for(const x of L){pt.set(x.song_no,x.picture_type);if(isMV(x)&&!JUNK.test(x.song_name)){const k=normT(x.song_name)+'|'+sgKey(singersOf(x)[0]||'');if(!ix.has(k))ix.set(k,x)}
+    for(const x of L){pt.set(x.song_no,x.picture_type);if(isMV(x)&&!JUNK.test(x.song_name)){const k=normT(x.song_name)+'|'+sgKey(singersOf(x)[0]||''),y=ix.get(k);if(!y||verScore(x)>verScore(y))ix.set(k,x)}
       if(performance.now()-t>8){await new Promise(r=>setTimeout(r));t=performance.now()}}
     ix.pt=pt;locIdx=ix}
   const seen=new Set();
   return list.map(s=>{const no=String(sid(s)),o={...s,song_no:no,picture_type:locIdx.pt.get(no)||ptx[no]||(/MTV/i.test(s.song_name||'')?'1':'')},mv=isMV(o),g=singersOf(o);
-    if(mv&&isLocal(o))return o;
-    const h=g.length===1&&!JUNK.test(o.song_name||'')&&locIdx.get(normT(o.song_name||'')+'|'+sgKey(g[0]));
+    let h=g.length===1&&!JUNK.test(o.song_name||'')&&locIdx.get(normT(o.song_name||'')+'|'+sgKey(g[0]));
+    if(pack&&g.length===1&&!JUNK.test(o.song_name||'')){const e=packIx.get(o.singer_name||o.singername||''),w=normT(o.song_name||'');
+      if(e)for(const i of e.r){if(!packN[i].startsWith(w.slice(0,1)))continue;const x=packRow(pack[i]);if(isMV(x)&&!JUNK.test(x.song_name)&&normT(x.song_name)===w&&(!h||verScore(x)>verScore(h)))h=x}}
+    if(h&&mv&&verScore(h)<=verScore(o))h=null;
     if(h)return {...o,song_no:h.song_no,song_name:h.song_name,picture_type:'1'};
     if(!mv&&fix[no])return {...o,song_no:fix[no],picture_type:'1'};
     return o}).filter(x=>!seen.has(x.song_no)&&seen.add(x.song_no));
@@ -1910,7 +1914,7 @@ function buildBase(lg,ordX){
   const ids=new Set(),keys=new Set(),def=[];
   const VR=store.get('ktv.rkVer',{}),push=(s,f)=>{s=verRow(s,VR);const k=hotKey(s);if(ids.has(s.song_no)||keys.has(k))return;ids.add(s.song_no);keys.add(k);def.push({...s,[f]:1})};
   top.forEach(s=>push(s,'_top'));add.forEach(s=>push(s,'_add'));seed.forEach(s=>push(s,'_seed'));
-  let ord=ordX||(store.get('ktv.rkOrder',{})||{})[lg];if(ord)ord=[...new Set(ord.map(n=>(VR[n]||{}).song_no||n))];
+  let ord=ordX||(store.get('ktv.rkOrder',{})||{})[lg];const SW=(seedData||{}).swap||{};if(ord)ord=[...new Set(ord.map(n=>{n=SW[n]||n;return (VR[n]||{}).song_no||n}))];
   if(!ord||!ord.length)return def;
   const m=new Map(def.map(s=>[s.song_no,s])),inn=new Set(ord.filter(n=>m.has(n)));
   const out=ord.filter(n=>m.has(n)).map(n=>m.get(n));
@@ -2291,7 +2295,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261228012015';
+const BUILD='20261228013148';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
