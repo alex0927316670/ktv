@@ -3,7 +3,7 @@ on:
   push:
     branches: [remote-app]
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,5 +22,8 @@ jobs:
           $B/zipalign -f 4 o/a.apk out/unsigned.apk
           cp $B/lib/apksigner.jar out/
           $B/aapt2 dump badging out/unsigned.apk | head -5
-      - uses: actions/upload-artifact@v4
-        with: { name: apk, path: out }
+      - run: |
+          cd out && git init -q -b remote-app-build
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -A && git commit -qm "編譯結果 ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" remote-app-build
