@@ -200,6 +200,12 @@ public class MainActivity extends Activity {
         work(false, (i, c) -> { if (x == cx && y == cy) Link.place(i, c, x, y); });
     }
 
+    void paint() {
+        if (learning) return;
+        status.setText(ip().isEmpty() ? "尚未連線" : "主機 " + ip());
+        gapText.setText("從 ▷▷ 到 ◁◁ 要按 " + gap() + " 次左鍵（快退沒作用時才改）");
+    }
+
     void run(final int[] keys) {
         work(true, (i, c) -> { for (int n = 0; n < keys.length; n++) { if (n > 0) Thread.sleep(350); Link.key(i, c, keys[n]); } });
     }
