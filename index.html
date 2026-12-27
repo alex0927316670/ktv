@@ -749,10 +749,10 @@ const isLive=s=>LIVE.test(s.song_name||s.songname||'')||String(s.picture_type)==
 const ROM=/romani[sz]e/i;
 const JUNK=/romani[sz]e|\bDJ|DJ[^a-z]|rmx|remix|mix\b|仿|伴奏|視頻版|视频版|純音樂|纯音乐/i,LIVE=/演唱[會会]|\d\d演|\blive\b|live版|現場|现场|跨年|春晚/i;
 /* 歌名正規化：去括號、空白、標點，並把同義寫法視為相同 */
-const nMemo=new Map();
+const nMemo=new Map(),VC={};for(const g of '撒灑洒 飄漂 得的地 份分 那哪 真眞 做作 麼嗎 什甚 瞑暝 茱朱 他她它 搏博 彩采 矇朦蒙 矸干乾 只祗祇 福褔 別别 枝支 姻因 像象 裡里裏 臺台 妳你 峰峯 群羣 週周 菸煙 吔也 唛麥麦'.split(' '))for(const c of g)VC[c]=[...g][0];
 function normT(n){let r=nMemo.get(n);if(r!==undefined)return r;
   const t=T(n),a=t.replace(/[（(\[【].*?[)）\]】]/g,'').replace(/錄像/g,'錄影').replace(/妳/g,'你').replace(/臺/g,'台').replace(/[\s，。、·・．.,!！?？'’‘"“”~～\-—…:：]/g,'').toLowerCase();
-  r=a||t.toLowerCase();if(nMemo.size>20000)nMemo.clear();nMemo.set(n,r);return r}
+  r=[...(a||t.toLowerCase())].map(c=>VC[c]||c).join('');if(nMemo.size>20000)nMemo.clear();nMemo.set(n,r);return r}
 const singersOf=s=>T(s.singer_name||s.singername||'').split(/[,，、&＆\/]/).map(x=>x.trim().toLowerCase()).filter(Boolean);
 /* 比對歌手用的鑰匙：A-Lin、A Lin、A lin、ALIN 都算同一個人（標點、空白、大小寫、異體字不影響） */
 const skMemo=new Map(),sgKey=y=>{let k=skMemo.get(y);if(k===undefined){if(skMemo.size>20000)skMemo.clear();k=pKey(y);skMemo.set(y,k)}return k};
@@ -770,13 +770,13 @@ function groupSongs(list,byTitle){
 /* picture_type：1＝原版 MV 畫面、2＝演唱會／現場、5＝背景畫面（非原版）、6＝DJ */
 const PT={1:'原版MV',2:'現場',4:'背景畫面',5:'背景畫面',6:'DJ'};
 /* 曲庫沒有標示字幕是繁體還是簡體。先看使用者親眼確認過的，其餘用歌號區段推測（依 2026/12/28 兩輪測試） */
-const TRAD=new Set('1037506 1085408 11011543 1609782 1001574 11200523 1045356 1086089 9000047 9001127 9000640 11016972 9109067 6505059 1607432 9000118 1085122 11004365 t035869 9000235 9000069 1088506 11015284'.split(' '));
-const SIMP=new Set('9000616 1271991 11154176 1497679 t060111 1522249 6511665 1172668 1341642 1062552 1666666 9000249 11016796 11154422 1618097 1062476 11148965 1025751 11200909'.split(' '));
+const TRAD=new Set('1037506 1085408 11011543 1609782 1001574 11200523 1045356 1086089 9000047 9001127 9000640 11016972 9109067 6505059 1607432 9000118 1085122 11004365 t035869 9000235 9000069 1088506 11015284 t052219'.split(' '));
+const SIMP=new Set('9000616 1271991 11154176 1497679 t060111 1522249 6511665 1172668 1341642 1062552 1666666 9000249 11016796 11154422 1618097 1062476 11148965 1025751 11200909 1088534 11007547 6511707 11007507'.split(' '));
 /* 主機歌單有、但實際點了播不出來的 */
 const BADNO=new Set(['1088461','1615929','1090273']);
-/* 兩輪測試歸納：110 開頭 5 首有 4 首繁體；100～109 開頭 11 首有 8 首；9 開頭 9 首有 7 首；周杰倫的 106、9 開頭 4 首全是簡體；160 開頭 2 首都是繁體；111、113～159、161 開頭全是簡體 */
+/* 兩輪測試歸納：110 開頭 5 首有 4 首繁體；100～109 開頭 11 首有 8 首；9 開頭 9 首有 7 首；周杰倫的 106、9、110 開頭全是簡體；160 開頭 2 首都是繁體；111、113～159、161 開頭全是簡體 */
 const twTier=s=>{const n=String(sid(s)||'');if(BADNO.has(n))return -900;if(TRAD.has(n))return 300;if(SIMP.has(n))return -90;
-  if(/^110\d{5}$/.test(n))return 150;const jay=/周[杰傑][伦倫]/.test(s.singer_name||s.singername||'');
+  const jay=/周[杰傑][伦倫]/.test(s.singer_name||s.singername||'');if(/^110\d{5}$/.test(n))return jay?10:150;
   if(/^10\d{5}$/.test(n))return jay&&/^106/.test(n)?10:145;if(/^9\d{6}$/.test(n))return jay?10:125;
   return /^160\d{4}$/.test(n)?100:/^(112\d{5}|65\d{5})$/.test(n)?50:/^t/.test(n)?30:0};
 /* 粵語版：歌名寫粵語，或曲庫標示為粵語 */
@@ -1144,7 +1144,7 @@ function mvNo(s){
   if(!pack||!isMV(s))return 0;const me=String(sid(s)),c=mvC.get(me);if(c!==undefined)return c;
   const w=normT(s.song_name||s.songname||''),f=w[0]||'',seen=new Map();
   for(const k of singersOf(s).filter(y=>!GEN.test(y)).map(sgKey))for(const g of packSk.get(k)||[])for(const i of packIx.get(g).r){
-    if(!packN[i].includes(f))continue;const x=packRow(pack[i]);if(isMV(x)&&normT(x.song_name)===w)seen.set(x.song_no,x)}
+    if(!VC[f]&&!packN[i].includes(f))continue;const x=packRow(pack[i]);if(isMV(x)&&normT(x.song_name)===w)seen.set(x.song_no,x)}
   if(!seen.has(me))seen.set(me,{...s,song_no:me});
   const L=[...seen.values()].sort((a,b)=>mvStat(b)-mvStat(a)||(a.song_no<b.song_no?-1:1)),n=L.length>1?L.findIndex(x=>x.song_no===me)+1:0;
   mvC.set(me,n);return n}
@@ -1177,7 +1177,7 @@ async function bestVers(list){
   return list.map(s=>{const no=String(sid(s)),o={...s,song_no:no,picture_type:locIdx.pt.get(no)||ptx[no]||(/MTV/i.test(s.song_name||'')?'1':'')},mv=isMV(o),g=singersOf(o);
     let h=g.length===1&&!JUNK.test(o.song_name||'')&&locIdx.get(normT(o.song_name||'')+'|'+sgKey(g[0])+(isCan(o)?'|粵':''));
     if(pack&&g.length===1&&!JUNK.test(o.song_name||'')){const e=packIx.get(o.singer_name||o.singername||''),w=normT(o.song_name||'');
-      if(e)for(const i of e.r){if(!packN[i].startsWith(w.slice(0,1)))continue;const x=packRow(pack[i]);if(isMV(x)&&isCan(x)===isCan(o)&&!JUNK.test(x.song_name)&&normT(x.song_name)===w&&(!h||verScore(x)>verScore(h)))h=x}}
+      if(e)for(const i of e.r){if(!VC[w[0]]&&!packN[i].startsWith(w.slice(0,1)))continue;const x=packRow(pack[i]);if(isMV(x)&&isCan(x)===isCan(o)&&!JUNK.test(x.song_name)&&normT(x.song_name)===w&&(!h||verScore(x)>verScore(h)))h=x}}
     if(h&&mv&&verScore(h)<=verScore(o))h=null;
     if(h)return {...o,song_no:h.song_no,song_name:h.song_name,picture_type:'1'};
     if(!mv&&fix[no])return {...o,song_no:fix[no],picture_type:'1'};
@@ -1435,7 +1435,7 @@ function songAction(a,s,rerender){
 }
 
 /* ================= 首頁 ================= */
-const CATS=[['熱門國語','HOT','zh'],['熱門台語','HOT','tw'],['國語合唱','DUET','zh'],['台語合唱','DUET','tw'],['新歌推薦','NEW'],['抖音神曲',112],['金曲必點',113],['公播歌單',111],['粵語排行',118],['英語排行',124],['繁簡測試 2','VT']],CATV=[0,1,2,3,4,5,6,7,8,9];
+const CATS=[['熱門國語','HOT','zh'],['熱門台語','HOT','tw'],['國語合唱','DUET','zh'],['台語合唱','DUET','tw'],['新歌推薦','NEW'],['抖音神曲',112],['金曲必點',113],['公播歌單',111],['粵語排行',118],['英語排行',124],['繁簡測試 3','VT']],CATV=[0,1,10,2,3,4,5,6,7,8,9];
 const catCache={};
 let hCat=0,hPage=0,hLen=0,hView=[];
 $('lCats').innerHTML=CATV.map(i=>`<button data-c="${i}">${CATS[i][0]}</button>`).join('');
@@ -2347,7 +2347,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261228023425';
+const BUILD='20261228025317';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
