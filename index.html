@@ -720,8 +720,18 @@ let tw=s=>s;
 try{if(window.OpenCC)tw=OpenCC.Converter({from:'cn',to:'tw'})}catch(e){}
 const tMemo=new Map();
 /* 歌手名轉繁體時容易轉錯的字 */
-const NMAP={林俊杰:'林俊傑',鬱可唯:'郁可唯',王豔薇:'王艷薇',謝和絃:'謝和弦',丁當:'丁噹'},NFIX=new RegExp(Object.keys(NMAP).join('|'),'g');
-const T=s=>{s=String(s??'');let r=tMemo.get(s);if(r===undefined){if(tMemo.size>40000)tMemo.clear();r=tw(s).replace(NFIX,m=>NMAP[m]);tMemo.set(s,r)}return r};
+const NMAP={林俊杰:'林俊傑',鬱可唯:'郁可唯',王豔薇:'王艷薇',謝和絃:'謝和弦',丁當:'丁噹',懷唸:'懷念',範瑋琪:'范瑋琪',郭採潔:'郭采潔',遊鴻明:'游鴻明',楊採妮:'楊采妮',萬裡長城:'萬里長城',林峯:'林峰',菸鬥:'菸斗',麼妹:'么妹',老麼:'老么',阿麼的背影:'阿么的背影'},NFIX=new RegExp(Object.keys(NMAP).join('|'),'g');
+/* 已經是繁體的字串不能再轉一次：「我懷念的」會變「我懷唸的」、「范瑋琪」會變「範瑋琪」 */
+let onlyT=null,onlyS=null;
+function isTrad(s){
+  if(!onlyT){const t=new Set(),k=new Set();try{const d=OpenCC.Locale.from.cn,A=[],B=[];
+      for(const e of (Array.isArray(d)?d.join('|'):String(d)).split('|')){const i=e.indexOf(' ');if(i<1||i>2||[...e.slice(0,i)].length!==1)continue;A.push(e.slice(0,i));B.push(e.slice(i+1))}
+      const W=tw(A.join('\n')).split('\n');
+      A.forEach((c,i)=>{for(const o of [B[i],W[i]])if(o&&o!==c)t.add(o);if(W[i]!==c)k.add(c)});A.forEach(c=>t.delete(c));
+      for(const c of '范里念游采么岳了托回斗于面征朴借克丰杰划后干只台系')k.delete(c)}catch(e){}
+    onlyT=t;onlyS=k}
+  let y=false;for(const c of s){if(onlyS.has(c))return false;if(!y&&onlyT.has(c))y=true}return y}
+const T=s=>{s=String(s??'');let r=tMemo.get(s);if(r===undefined){if(tMemo.size>40000)tMemo.clear();r=(isTrad(s)?s:tw(s)).replace(NFIX,m=>NMAP[m]);tMemo.set(s,r);if(r!==s)tMemo.set(r,r)}return r};
 /* ---- 同一首歌的多個版本：每組只顯示一個（你指定的 → 已下載 → 主曲庫 MTV → 主曲庫其他 → 其他來源） ---- */
 const isLive=s=>LIVE.test(s.song_name||s.songname||'')||String(s.picture_type)==='2';
 const ROM=/romani[sz]e/i;
@@ -2226,7 +2236,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261228004626';
+const BUILD='20261228005144';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
