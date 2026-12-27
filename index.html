@@ -606,7 +606,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 </style>
 <div class="toast" id="toast" style="opacity:0"></div>
 <div id="oToast" role="status"></div>
-<div id="skP" role="dialog" aria-label="播放控制" hidden><div class="skh"><span>播放控制</span><button id="skX" aria-label="關閉">✕</button></div><div id="skG"><button data-s="-10">⏪ 10 秒</button><button data-s="-30">⏪ 30 秒</button><button data-s="-60">⏪ 60 秒</button><button class="f" data-s="10">10 秒 ⏩</button><button class="f" data-s="30">30 秒 ⏩</button><button class="f" data-s="60">60 秒 ⏩</button></div><div id="skM" aria-live="polite"></div></div>
+<div id="skP" role="dialog" aria-label="播放控制" hidden><div class="skh"><span>播放控制</span><button id="skX" aria-label="關閉">✕</button></div><div id="skG"><button class="f" data-s="10">快轉 10 秒</button><button class="f" data-s="30">快轉 30 秒</button><button class="f" data-s="60">快轉 60 秒</button><button data-s="-10">倒退 10 秒</button><button data-s="-30">倒退 30 秒</button><button data-s="-60">倒退 60 秒</button></div><div id="skM" aria-live="polite"></div></div>
 <div id="lpMenu" class="lpm" hidden><div class="lpm-b" role="dialog" aria-label="功能選單">
 <section class="lpg" id="lpmSong"><div class="lpm-h"><em>歌名</em><div><div class="lpm-t" id="lpmT"></div><div class="lpm-s" id="lpmS"></div></div></div><div class="lpr"><button id="lpmFind" class="vi">查詢其他版本</button><button id="lpmAdd">加進排行</button><button id="lpmRk" class="gr">編輯排名</button><button id="lpmDel" class="dl">移出排行</button><button id="lpmVer" class="gr">設為正確版本</button></div></section>
 <section class="lpg" id="lpmSing"><div class="lpm-h"><em>歌手</em><div><div class="lpm-t" id="sgmT"></div><div class="lpm-s" id="sgmS"></div></div></div><div class="lpr"><button id="sgmAdd">加入熱門歌手</button><button id="sgmRk" class="gr">編輯排名</button><button id="sgmDel" class="dl">移出熱門歌手</button><button id="sgmPic" class="vi">換照片</button><button id="sgmPicX" class="dk">恢復原本照片</button></div></section>
@@ -619,7 +619,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 #skP{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--skb,180px) + 8px);z-index:60;box-sizing:border-box;width:min(420px,calc(100% - 24px));background:#241a2e;color:#fff;border:2px solid #1f8a5b;border-radius:18px;padding:10px 14px 14px;box-shadow:0 10px 40px #000a;-webkit-user-select:none;user-select:none}
 #skP[hidden]{display:none}#skP .skh{display:flex;align-items:center;justify-content:space-between;font-size:18px;font-weight:700}
 #skX{width:44px;height:44px;margin-right:-8px;border:0;border-radius:50%;background:transparent;color:#fff;font-size:24px;cursor:pointer}
-#skG{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#skG button{min-height:52px;border:0;border-radius:14px;color:#fff;background:#7b5cff;font:inherit;font-size:17px;font-weight:700;cursor:pointer;touch-action:manipulation}#skG button.f{background:#ff3d8b}
+#skG{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#skG button{min-height:60px;padding:0 2px;white-space:nowrap;border:0;border-radius:14px;color:#fff;background:#7b5cff;font:inherit;font-size:17px;font-weight:700;cursor:pointer;touch-action:manipulation}#skG button.f{background:#ff3d8b}
 #skG.busy button{opacity:.35}#skG.busy button.on{opacity:1}#skM:empty{display:none}#skM{margin-top:10px;font-size:15px;color:#ffd166;text-align:center}
 .lpm-b{box-sizing:border-box;width:min(560px,100%);max-height:94dvh;overflow-y:auto;background:#241a2e;color:#fff;border-radius:18px 18px 0 0;padding:14px 16px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
 .lpg{display:flex;flex-direction:column;gap:10px}.lpg[hidden]{display:none}.lpg:not([hidden])+.lpg:not([hidden]){border-top:1px solid #4a3a5c;padding-top:12px}
@@ -2223,7 +2223,7 @@ const IPAUSE=sv('<path d="M8.5 5v14M15.5 5v14"/>'),IPLAY=sv('<path d="M7 4.5v15l
 const isPaused=()=>!nowId||paused===nowId;
 function setPaused(v){paused=v&&nowId?nowId:'';store.set('ktv.paused',paused);paintPlay()}
 function paintPlay(){if(nowId&&paused&&paused!==nowId){paused='';store.set('ktv.paused','')}
-  const b=$('lBar').querySelector('[data-r="2"]'),p=isPaused(),l=p?'播放':'暫停';if(!b||b.dataset.st===l)return;b.dataset.st=l;b.setAttribute('aria-label',l+'，長按可快進倒退');b.innerHTML=(p?IPLAY:IPAUSE)+`<span>${l}</span>`}
+  const b=$('lBar').querySelector('[data-r="2"]'),p=isPaused(),l=p?'播放':'暫停';if(!b||b.dataset.st===l)return;b.dataset.st=l;b.setAttribute('aria-label',l+'，長按可快轉倒退');b.innerHTML=(p?IPLAY:IPAUSE)+`<span>${l}</span>`}
 /* 長按播放鍵：快進／倒退小視窗。網頁不能直接連主機，由手機裡的「KTV 快進遙控」App 代送 */
 let skT=0,skLong=false,skBusy=0;
 const skShow=v=>{if(v){$('skP').style.setProperty('--skb',Math.max(0,innerHeight-$('lBar').getBoundingClientRect().top)+'px');if(!skBusy)$('skM').textContent=''}$('skP').hidden=!v};
@@ -2234,10 +2234,10 @@ $('lBar').addEventListener('contextmenu',e=>e.preventDefault());
 $('skX').onclick=()=>skShow(false);
 $('skP').addEventListener('contextmenu',e=>e.preventDefault());
 $('skG').onclick=e=>{const b=e.target.closest('button');if(!b||skBusy)return;
-  if(/iPhone|iPad|Macintosh|Windows/.test(navigator.userAgent)){$('skM').textContent='快進、倒退只有 Android 手機或平板能用';return}
+  if(/iPhone|iPad|Macintosh|Windows/.test(navigator.userAgent)){$('skM').textContent='快轉、倒退只有 Android 手機或平板能用';return}
   const s=+b.dataset.s,ms=(s>0?3600:4100)+(Math.abs(s)/10-1)*500;let left=false;const mark=()=>{left=true};
   addEventListener('blur',mark);document.addEventListener('visibilitychange',mark);
-  skBusy=1;$('skG').classList.add('busy');b.classList.add('on');$('skM').textContent=(s>0?'快進':'倒退')+` ${Math.abs(s)} 秒中，請稍候…`;
+  skBusy=1;$('skG').classList.add('busy');b.classList.add('on');$('skM').textContent=(s>0?'快轉':'倒退')+` ${Math.abs(s)} 秒中，請稍候…`;
   location.href='ktvremote://seek/'+s;
   const end=m=>{removeEventListener('blur',mark);document.removeEventListener('visibilitychange',mark);skBusy=0;$('skG').classList.remove('busy');b.classList.remove('on');$('skM').textContent=m};
   setTimeout(()=>{if(!left&&document.hasFocus())end('沒反應？這支手機要先安裝「KTV 快進遙控」1.7 版');else setTimeout(()=>end(''),Math.max(0,ms-1500))},1500)};
@@ -2284,7 +2284,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261228010614';
+const BUILD='20261228011458';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
