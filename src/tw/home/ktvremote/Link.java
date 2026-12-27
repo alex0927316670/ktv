@@ -75,41 +75,48 @@ public class Link {
     public static void move(String ip, String code, int dx, int dy) throws Exception { send(ip, code, "jlink:mousectl:0|" + dx + "|" + dy + "|"); }
     public static void click(String ip, String code) throws Exception { send(ip, code, "jlink:mousectl:1|0|0|"); }
 
-    /** 主機的游標像滑鼠一樣會隨速度加速；停超過 0.5 秒後的第一下不加速，會剛好走指定的距離。 */
-    static final int REST = 560;
-    static long lastMove;
+    static final int STEP = 20, TICK = 16;
+    /** App 自己記的游標位置（只累計送出去的距離）。 */
+    public static volatile int x, y;
 
-    static void rest() throws Exception {
-        long w = lastMove + REST - System.currentTimeMillis();
-        if (w > 0) Thread.sleep(w);
+    public interface Target { int[] get(); }
+
+    /** 用固定的小步伐走到目標；走的途中目標可以改變（手指還在拖）。教的時候和正式用時走法相同。 */
+    public static void walk(String ip, String code, Target t) throws Exception {
+        while (true) {
+            int[] g = t.get();
+            int dx = g[0] - x, dy = g[1] - y;
+            if (dx == 0 && dy == 0) return;
+            double d = Math.max(1, Math.hypot(dx, dy) / STEP);
+            int mx = (int) Math.round(dx / d), my = (int) Math.round(dy / d);
+            move(ip, code, mx, my);
+            x += mx; y += my;
+            Thread.sleep(TICK);
+        }
     }
 
-    /** 推到左上角歸零，停一下，再一步跳到 (x, y)，每次都落在同一點。 */
-    public static void place(String ip, String code, int x, int y) throws Exception {
-        move(ip, code, -4000, -4000); Thread.sleep(30);
-        move(ip, code, -4000, -4000);
-        lastMove = System.currentTimeMillis();
-        nudge(ip, code, x, y);
-        Thread.sleep(80);
+    /** 備用模式用：推回左上角，從零開始算。 */
+    public static void corner(String ip, String code) throws Exception {
+        for (int i = 0; i < 8; i++) { move(ip, code, -500, -500); Thread.sleep(TICK); }
+        x = 0; y = 0;
     }
 
-    /** 從目前位置準確移動一小段。 */
-    public static void nudge(String ip, String code, int dx, int dy) throws Exception {
-        rest();
-        move(ip, code, dx, dy);
-        lastMove = System.currentTimeMillis();
-    }
-
-    /** p＝{小影片x,y, 快進x,y, 快退x,y, 縮小x,y}。放大 → 點 n 次 → 縮回原畫面。 */
-    public static void seek(String ip, String code, int[] p, boolean fwd, int n, int openMs, int tapMs) throws Exception {
-        place(ip, code, p[0], p[1]);
+    /** 走到 (tx, ty) 點一下。snap＝主機會自己把游標拉回左上角，所以每次都從左上角重走。 */
+    public static void tap(String ip, String code, final int tx, final int ty, boolean snap) throws Exception {
+        if (snap) corner(ip, code);
+        walk(ip, code, () -> new int[]{tx, ty});
+        Thread.sleep(snap ? TICK : 80);
         click(ip, code);
+    }
+
+    /** p＝{小影片x,y, 快進x,y, 快退x,y, 縮小x,y}。放大 → 點 n 次 → 縮回原畫面 → 游標停回小影片上。 */
+    public static void seek(String ip, String code, final int[] p, boolean fwd, int n, boolean snap, int openMs, int tapMs) throws Exception {
+        tap(ip, code, p[0], p[1], snap);
         Thread.sleep(openMs);
         int o = fwd ? 2 : 4;
-        place(ip, code, p[o], p[o + 1]);
-        for (int i = 0; i < n; i++) { click(ip, code); Thread.sleep(tapMs); }
-        place(ip, code, p[6], p[7]);
-        click(ip, code);
+        for (int i = 0; i < n; i++) { tap(ip, code, p[o], p[o + 1], snap); Thread.sleep(tapMs); }
+        tap(ip, code, p[6], p[7], snap);
+        if (!snap) { Thread.sleep(300); walk(ip, code, () -> new int[]{p[0], p[1]}); }
     }
 
     /** 黃框停在 ▷▷ 時：快進＝按 n 次確認。 */
