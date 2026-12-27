@@ -580,6 +580,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 #cfg .mi:first-child{border-top:0}
 #cfg .mi em{margin-left:auto;font-style:normal;font-weight:400;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
 #cfg .mi em.ok{color:var(--ok)}
+#cfg #miTone::after{display:none}#cfg #miTone em{padding:.25em 1em;border-radius:99px;border:1px solid var(--line);font-weight:700}#cfg #miTone[aria-checked=true] em{background:var(--ok);border-color:var(--ok);color:#000}
 #cfg .mi::after{content:"›";color:var(--mute);font-size:22px}
 #cfg .edbar{display:flex;gap:8px;align-items:center;flex:none;margin:4px 0}
 #cfg .edbar input{flex:1;min-width:0;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px}
@@ -638,6 +639,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
       <button class="mi" data-go="singers"><span>歌手排行</span><em id="rkState"></em></button>
       <button class="mi" data-go="plays"><span>點播記錄</span><em id="pxState"></em></button>
       <button class="mi" data-go="pub"><span>公版同步</span><em id="pubState"></em></button>
+      <button class="mi" id="miTone" role="switch"><span>下一首自動回原調</span><em id="toneState"></em></button>
       <button class="mi" data-go="app"><span>安裝成 APP</span><em id="appState"></em></button>
     </div>
     <div class="pg" data-pg="dev" hidden>
@@ -2037,18 +2039,40 @@ function navGo(n){
 $('lQuick').innerHTML=NAV.map(([k,i,l])=>`<button data-n="${k}">${i}<span>${l}</span></button>`).join('');
 $('lQuick').onclick=e=>{const b=e.target.closest('button');if(b)navGo(b.dataset.n)};
 /* 升降調：點歌機不會回報目前數值，這裡記這支手機按了幾次。換歌或按原調時，升降調歸零 */
-let tune={p:0};try{tune={p:+(JSON.parse(sessionStorage.getItem('ktv.tune'))||tune).p||0}}catch(e){}
+/* id＝調的是哪一首，t＝最後按的時間，s＝最後看到那首還在播的時間；隔太久（12 分鐘）就不再送，免得改到別人後來調的 */
+let tune={p:0,id:'',t:0,s:0};try{const x=JSON.parse(localStorage.getItem('ktv.tune'));if(x&&Date.now()-x.s<12*60000)tune={p:+x.p||0,id:x.id||'',t:x.t||0,s:x.s}}catch(e){}
+const toneAuto=()=>store.get('ktv.toneAuto',1)!==0;
+function paintTone(){$('toneState').textContent=toneAuto()?'開':'關';$('miTone').setAttribute('aria-checked',String(toneAuto()))}
+$('miTone').onclick=e=>{e.stopPropagation();store.set('ktv.toneAuto',toneAuto()?0:1);paintTone()};paintTone();
+/* 換歌了：這支手機調過的升降調送一次「原調」給主機；沒送成功就等下次檢查再送 */
+let toneBusy=false,toneGone=0;
+async function toneCheck(id){
+  if(!tune.p||toneBusy)return;
+  if(!tune.id){if(id){tune.id=id;paintTune()}return}
+  if(id===tune.id){toneGone=0;tune.s=Date.now();paintTune();return}
+  if(Date.now()-tune.s>12*60000){tune={p:0,id:'',t:0,s:0};paintTune();return}
+  if(!id&&++toneGone<2)return; /* 清單突然空了：再確認一次才算 */
+  if(id&&Date.now()-tune.t<5000){tune.id=id;paintTune();return} /* 剛按的是新歌的調，不要還原 */
+  toneGone=0;
+  if(toneAuto()){
+    toneBusy=true;const t0=tune.t;
+    try{const j=await post('/wechat_client/send_remote',{mac:dev.mac,roomid:dev.id,number:'12',vername:dev.vername||'jlink',model:dev.model});if(j.status!==200)return}catch(e){return}finally{toneBusy=false}
+    if(tune.t!==t0)return;
+    ctoast(RC['12'][0],'新的一首，已回原調')}
+  else{tune.id=id;paintTune();return}
+  tune={p:0,id:'',t:0,s:0};paintTune()}
+setInterval(()=>{if(tune.p&&!document.hidden&&dev)refreshCount()},3000);
 const pTxt=n=>n?(n>0?'升 ':'降 ')+Math.abs(n)+' 調':'原調';
-function paintTune(){try{sessionStorage.setItem('ktv.tune',JSON.stringify(tune))}catch(e){}
+function paintTune(){try{localStorage.setItem('ktv.tune',JSON.stringify(tune))}catch(e){}
   [['13',tune.p>0,'升調'],['11',tune.p<0,'降調']].forEach(([n,on,l])=>{const b=$('lBar').querySelector(`[data-r="${n}"]`);if(!b)return;b.classList.toggle('tuned',on);b.querySelector('span').textContent=on?pTxt(tune.p):l})}
-function bump(n,d){if(n==='13')tune.p+=d;else if(n==='11')tune.p-=d;else return '';paintTune();return pTxt(tune.p)}
+function bump(n,d){if(n==='13')tune.p+=d;else if(n==='11')tune.p-=d;else return '';tune.t=tune.s=Date.now();if(nowId)tune.id=nowId;paintTune();return pTxt(tune.p)}
 paintTune();
 $('lBar').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.n){navGo(b.dataset.n);return}
   const n=b.dataset.r,[icon,label]=RC[n];
   if(needDev())return;
-  const p0=tune.p;let ex='';if(n==='12'){tune.p=0;paintTune();ex='原調'}else ex=bump(n,1);
+  const p0=tune.p;let ex='';if(n==='12'){tune.p=0;tune.t=Date.now();paintTune();ex='原調'}else ex=bump(n,1);
   const undo=()=>{if(n==='12')tune.p=p0;bump(n,-1);paintTune()};
   ctoast(icon,ex||label);
   try{
@@ -2061,7 +2085,7 @@ $('lBar').onclick=async e=>{
 /* 正在播放、已點數量同步到橫式頁首 */
 let nowId=null;
 function landNow(list){
-  {const id=list[0]?String(sid(list[0])):'';if(nowId!==null&&id!==nowId&&tune.p){tune.p=0;paintTune()}nowId=id}
+  {const id=list[0]?String(sid(list[0])):'';nowId=id;toneCheck(id)}
   qCount=list.length;const bd=$('lBadge');if(bd){bd.textContent=qCount||'';bd.dataset.n=qCount}
   const nm=s=>esc(T(s.song_name||s.songname));
   $('lNow').innerHTML=list[0]?`正在播放：<b>${nm(list[0])}</b>${list[1]?`<i>下一首：${nm(list[1])}</i>`:''}`:(isLand()?'已點清單是空的':'');
@@ -2080,7 +2104,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261227163947';
+const BUILD='20261227170848';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(k!=='ktv-lib'&&k!=='ktv-pics')await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
@@ -2314,6 +2338,7 @@ async function init(){
 }
 init().then(navInit,navInit);
 setInterval(()=>{if(!document.hidden)refreshCount()},15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCount()});
 }
 </script>
 </body>
