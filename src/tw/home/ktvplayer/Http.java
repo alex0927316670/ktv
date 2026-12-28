@@ -53,7 +53,7 @@ class Http extends Thread {
         int q = path.indexOf('?'); if (q >= 0) path = path.substring(0, q);
         String cmd = path.substring(path.lastIndexOf('/') + 1);
         boolean read = cmd.equals("state") || cmd.equals("areadysong_list");
-        if (len < 0 || len > 20000) { st = "413 Too Large"; }
+        if (len < 0 || len > 400000) { st = "413 Too Large"; }
         else if (m.equals("OPTIONS")) st = "204 No Content";
         else if (m.equals("GET") && read) body = app.handle(cmd, new HashMap<String, String>());
         else if (m.equals("GET") && cmd.equals("log")) { body = app.log(); type = "text/plain; charset=utf-8"; }
