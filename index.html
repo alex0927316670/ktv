@@ -613,7 +613,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 <div id="oToast" role="status"></div>
 <div id="skP" role="dialog" aria-label="播放控制" hidden><div class="skh"><span>播放控制</span><button id="skX" aria-label="關閉">✕</button></div><div id="skG"><button class="f" data-s="10">快轉 10 秒</button><button class="f" data-s="30">快轉 30 秒</button><button class="f" data-s="60">快轉 60 秒</button><button data-s="-10">倒退 10 秒</button><button data-s="-30">倒退 30 秒</button><button data-s="-60">倒退 60 秒</button></div><div id="skM" aria-live="polite"></div></div>
 <div id="lpMenu" class="lpm" hidden><div class="lpm-b" role="dialog" aria-label="功能選單">
-<section class="lpg" id="lpmSong"><div class="lpm-h"><em>歌名</em><div><div class="lpm-t" id="lpmT"></div><div class="lpm-s" id="lpmS"></div></div></div><div class="lpr"><button id="lpmFind" class="vi">查詢其他版本</button><button id="lpmAdd">加進排行</button><button id="lpmRk" class="gr">編輯排名</button><button id="lpmDel" class="dl">移出排行</button><button id="lpmVer" class="gr">設為正確版本</button></div></section>
+<section class="lpg" id="lpmSong"><div class="lpm-h"><em>歌名</em><div><div class="lpm-t" id="lpmT"></div><div class="lpm-s" id="lpmS"></div></div></div><div class="lpr"><button id="lpmFind" class="vi">查詢其他版本</button><button id="lpmAdd">加進排行</button><button id="lpmRk" class="gr">編輯排名</button><button id="lpmDel" class="dl">移出排行</button><button id="lpmPm">加入公播</button><button id="lpmVer" class="gr">設為正確版本</button></div></section>
 <section class="lpg" id="lpmSing"><div class="lpm-h"><em>歌手</em><div><div class="lpm-t" id="sgmT"></div><div class="lpm-s" id="sgmS"></div></div></div><div class="lpr"><button id="sgmAdd">加入熱門歌手</button><button id="sgmRk" class="gr">編輯排名</button><button id="sgmDel" class="dl">移出熱門歌手</button><button id="sgmPic" class="vi">換照片</button><button id="sgmPicX" class="dk">恢復原本照片</button></div></section>
 <button id="lpmX" class="x">取消</button></div></div>
 <style>
@@ -623,6 +623,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .lpm[hidden]{display:none}
 #skP{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--skb,180px) + 8px);z-index:60;box-sizing:border-box;width:min(420px,calc(100% - 24px));background:#241a2e;color:#fff;border:2px solid #1f8a5b;border-radius:18px;padding:10px 14px 14px;box-shadow:0 10px 40px #000a;-webkit-user-select:none;user-select:none}
 body.bxon #land{grid-template-rows:auto minmax(0,1fr) auto auto}#bxBar{display:flex;align-items:center;gap:10px;padding:0 12px;height:34px;background:#241a2e;color:#ffcf33;font-size:14px;font-variant-numeric:tabular-nums}#bxBar[hidden]{display:none}#bxR{flex:1;min-width:0;height:34px;margin:0;accent-color:#ff3d8b;touch-action:none}
+[data-pg=pubm] .edbar,#pmSrc{display:flex;flex-wrap:wrap;overflow:visible;max-width:none}#pmSrc{gap:8px;flex:1}#pmSrc button{flex:0 0 auto}
 #skP[hidden]{display:none}#skP .skh{display:flex;align-items:center;justify-content:space-between;font-size:18px;font-weight:700}
 #skX{width:44px;height:44px;margin-right:-8px;border:0;border-radius:50%;background:transparent;color:#fff;font-size:24px;cursor:pointer}
 #skG{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#skG button{min-height:60px;padding:0 2px;white-space:nowrap;border:0;border-radius:14px;color:#fff;background:#7b5cff;font:inherit;font-size:17px;font-weight:700;cursor:pointer;touch-action:manipulation}#skG button.f{background:#ff3d8b}
@@ -657,6 +658,7 @@ body.bxon #land{grid-template-rows:auto minmax(0,1fr) auto auto}#bxBar{display:f
       <button class="mi" data-go="local"><span>已下載歌單</span><em id="locState"></em></button>
       <button class="mi" data-go="songs"><span>歌曲排行</span><em id="srState"></em></button>
       <button class="mi" data-go="singers"><span>歌手排行</span><em id="rkState"></em></button>
+      <button class="mi" data-go="pubm"><span>公播</span><em id="pmState"></em></button>
       <button class="mi" data-go="plays"><span>點播記錄</span><em id="pxState"></em></button>
       <button class="mi" data-go="pub"><span>公版同步</span><em id="pubState"></em></button>
       <button class="mi" id="miTone" role="switch"><span>下一首自動回原調</span><em id="toneState"></em></button>
@@ -698,6 +700,12 @@ body.bxon #land{grid-template-rows:auto minmax(0,1fr) auto auto}#bxBar{display:f
       <p class="hint">打勾＝顯示在首頁熱門歌手。拖右邊 ≡ 調整順序，長按名字可直接指定名次。<span id="sgCnt"></span></p>
       <div class="elist" id="sgList"></div>
       <div class="row"><button id="sgPics">批次匯入照片</button><button id="sgReset">恢復預設</button></div>
+    </div>
+    <div class="pg ed" data-pg="pubm" hidden>
+      <p class="hint">沒有人點歌時，KTV 播放器會循環播這裡選的歌（只播已下載的）。公播中有人點歌不會切斷，按「切歌」才開始唱。</p>
+      <div class="edbar"><span class="phc" id="pmSrc"><button data-s="off">關閉</button><button data-s="zh">國語排行</button><button data-s="tw">台語排行</button><button data-s="all">國＋台語</button><button data-s="my">自訂清單</button></span></div>
+      <p class="hint" id="pmInfo"></p>
+      <div class="elist" id="pmList"></div>
     </div>
     <div class="pg ed" data-pg="plays" hidden>
       <p class="hint">用這支手機點過的歌。排行榜裡的歌每被點 1 次，就往前 1 名。<span id="pxInfo"></span></p>
@@ -937,6 +945,7 @@ function bxTake(j){
   if(j.on)(j.wait||[]).forEach(w=>{const e=document.querySelector(`#queue [data-wt="${w.no}"]`);if(e)e.textContent=w.mb?'下載中 '+w.mb+'MB':'等待下載'});
   if(j.on)bxAsk(j.ask);
   if(j.on&&j.err&&j.err!==bxErr&&bxErr!==null)otoast('沒有播出',T(j.err),5000);bxErr=j.on?j.err||'':bxErr;
+  if(j.on&&!was)setTimeout(pmSync,3000);
   if(was!==bxOn()||(j.on&&j.seq!==bxSeq)){bxSeq=j.seq;refreshCount()}
 }
 async function bxPoll(){
@@ -992,10 +1001,11 @@ function devStateText(){const e=$('devState');if(!e)return;if(dev){e.textContent
 $('devCopy').onclick=async()=>{if(!dev)return;const t=inviteUrl();
   try{await navigator.clipboard.writeText(t);toast('已複製連結')}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('已複製連結')}catch(_){toast('複製失敗')}ta.remove()}};
 $('devShare').onclick=async()=>{if(!dev)return;const url=inviteUrl();if(navigator.share){try{await navigator.share({title:'KTV 點歌',text:'點這個連結就能用手機點歌：',url})}catch(e){}}else $('devCopy').click()};
-const PGT={pub:'公版同步',app:'安裝成 APP',menu:'設定',dev:'點歌機連線',local:'已下載歌單',songs:'歌曲排行',singers:'歌手排行',plays:'點播記錄'};
+const PGT={pub:'公版同步',app:'安裝成 APP',menu:'設定',dev:'點歌機連線',local:'已下載歌單',songs:'歌曲排行',singers:'歌手排行',plays:'點播記錄',pubm:'公播'};
 let cfgPg='menu',cfgDirty=false;
+const PMN={off:'關閉',zh:'國語排行',tw:'台語排行',all:'國＋台語排行',my:'自訂清單'},pmCfg=()=>{const c=store.get('ktv.pubm',{});return PMN[c.src]?c:{src:'off',t:0}},pmMy=()=>store.get('ktv.pubMy',[]);
 function cfgGo(p){cfgPg=p;document.querySelectorAll('#cfg .pg').forEach(x=>x.hidden=x.dataset.pg!==p);$('cfgTitle').textContent=PGT[p];$('cfgBack').hidden=p==='menu';
-  if(p==='dev')devStateText();if(p==='local')fillLocBox();if(p==='songs')openSongEd();if(p==='singers')openSingerEd();if(p==='plays')fillPlays();if(p==='app')fillApp();if(p==='pub')fillPub();if(p==='menu')fillMenu()}
+  if(p==='dev')devStateText();if(p==='local')fillLocBox();if(p==='songs')openSongEd();if(p==='singers')openSingerEd();if(p==='plays')fillPlays();if(p==='pubm')pmDraw();if(p==='app')fillApp();if(p==='pub')fillPub();if(p==='menu')fillMenu()}
 function fillMenu(){$('pubState').textContent=localStorage.getItem('ktv.ghTok')?'自動發佈中':'';$('appState').textContent=isApp()?'已是 APP':'';devStateText();fillLocBox();if(typeof fillMenuRanks==='function')fillMenuRanks()}
 function openCfg(page){if(typeof page!=='string')page=null;cfgShown=true;$('cfgUrl').value='';$('cfg').classList.remove('hide');cfgGo(page||(dev?'menu':'dev'))}
 $('btnCfg').onclick=openCfg;
@@ -1135,7 +1145,7 @@ async function order(s,top){
       await new Promise(r=>setTimeout(r,700));
       const k=await post('/wechat_client/areadysong',{mac:dev.mac,roomid:dev.id,msgtype:'order_insert',songid:sid(s)});
       k.status===200?otoast('已插播',T(cleanT(s))):toast('已點歌，但插播失敗');
-    }else otoast('已點歌',T(cleanT(s)));
+    }else otoast(bxOn()&&bx.pub?'已點歌，按「切歌」就開始唱':'已點歌',T(cleanT(s)),bxOn()&&bx.pub?3000:2000);
     refreshCount();watchOrder(s);
   }catch(e){toast('連不到點歌伺服器')}
 }
@@ -1275,14 +1285,14 @@ async function fetchQueue(){
 function qNote(h,x,t){const k=String(sid(x));if(!k||Date.now()-(qDel[k]||0)<15000)return;h[k]={n:x.song_name||x.songname||(h[k]||{}).n||'',s:x.singer_name||x.singername||'',l:x.lang||'',t}}
 function qPast(r){
   const h=store.get('ktv.qh',{}),now=Date.now(),on=new Set([...r.list,...r.sung].map(x=>String(sid(x))));
-  r.list.forEach((x,i)=>qNote(h,x,now+i)); /* 加 i：主機清空後仍照原本的待播順序 */
+  r.list.forEach((x,i)=>x.pub||qNote(h,x,now+i)); /* 加 i：主機清空後仍照原本的待播順序 */
   r.sung.forEach((x,i)=>{if(!h[sid(x)])qNote(h,x,now-(i+1)*1000)});
   const ks=Object.keys(h).sort((a,b)=>h[b].t-h[a].t);ks.forEach((k,i)=>{if(i>=500||now-h[k].t>30*24*3600e3)delete h[k]});
   try{store.set('ktv.qh',h)}catch(e){}
   return ks.filter(k=>h[k]&&!on.has(k)&&now-h[k].t>(h[k].o?15000:0)).map(k=>({song_no:k,song_name:h[k].n,singer_name:h[k].s,lang:h[k].l,_t:h[k].t,_past:now-h[k].t>6*3600e3?1:0}));
 }
 function showNow(list){
-  $('qcnt').textContent=Math.max(0,list.length);
+  $('qcnt').textContent=list.filter(x=>!x.pub).length;
   landNow(list);
   $('now').innerHTML=list[0]?`正在播放：<b>${esc(T(list[0].song_name||list[0].songname))}</b>${list[1]?'　下一首：'+esc(T(list[1].song_name||list[1].songname)):''}`:'已點清單是空的';
 }
@@ -1308,7 +1318,7 @@ function renderQueue(pin){
   const now=[],past=[];sungList.forEach((s,i)=>(s._past?past:now).push(row(s,i)));
   const sh=(past.length?'<div class="sgs"><div class="sgend">上次點播</div>'+past.reverse().join('')+'</div>':'')+(now.length?'<div class="sgs"><div class="sgend">這次唱過</div>'+now.reverse().join('')+'</div>':'');
   if($('sung')._h!==sh){$('sung')._h=sh;$('sung').innerHTML=sh}
-  q.innerHTML=queue.length?queue.map((s,i)=>`<div class="qr${i===0?' playing':''}" data-qid="${qid(s)}">`+songRow(s,ex(i,'q')+(i===0?'<span class="tag">播放中</span>':`<button class="sec" data-ins="${i}">插播</button><button class="del" data-del="${i}">刪除</button>`))+'</div>').join(''):`<div class="empty qr" data-qid="">沒有待播的歌${sungList.length?'<br>往上可以看這次唱過和上次點播的歌':''}</div>`;
+  q.innerHTML=queue.length?queue.map((s,i)=>`<div class="qr${i===0?' playing':''}" data-qid="${qid(s)}">`+songRow(s,ex(i,'q')+(i===0?'<span class="tag">'+(s.pub?'公播中':'播放中')+'</span>':`<button class="sec" data-ins="${i}">插播</button><button class="del" data-del="${i}">刪除</button>`))+'</div>').join(''):`<div class="empty qr" data-qid="">沒有待播的歌${sungList.length?'<br>往上可以看這次唱過和上次點播的歌':''}</div>`;
   if(bxOn()&&(bx.wait||[]).length)q.insertAdjacentHTML('beforeend',bx.wait.map(w=>`<div class="qr" data-qid="w_${esc(w.no)}">`+songRow({song_no:w.no,song_name:w.name,singer_name:w.singer},`<span class="tag" data-wt="${esc(w.no)}">${w.mb?'下載中 '+w.mb+'MB':'等待下載'}</span><button class="del" data-wdel="${esc(w.no)}">取消</button>`)+'</div>').join(''));
   q.style.minHeight=box.clientHeight+'px';
   const el=keep&&[...box.querySelectorAll('.qr')].find(r=>r.dataset.qid===keep[0]);
@@ -2190,6 +2200,7 @@ function moveNos(m){
   const r=store.get('ktv.rkAdd',{});for(const n in r)if(m[n]){r[m[n]]={...r[n],song_no:m[n]};delete r[n]}store.set('ktv.rkAdd',r)}
 async function fillMenuRanks(){
   const o=store.get('ktv.rkOrder',{}),d=Object.keys(store.get('ktv.rkDel',{})).length;
+  $('pmState').textContent=PMN[pmCfg().src];
   $('srState').textContent=(o.zh||o.tw?'自訂順序':'預設')+(d?`・剔除 ${d} 首`:'');
   $('rkState').textContent=store.get('ktv.sgOrder',null)?'自訂順序':'預設順序';
   const p=Object.keys(store.get('ktv.plays',{})).length;$('pxState').textContent=p?`${p} 首`:'尚無記錄';
@@ -2400,9 +2411,9 @@ $('lBar').onclick=async e=>{
 let nowId=null;
 function landNow(list){
   {const id=list[0]?String(sid(list[0])):'';nowId=id;paintPlay();toneCheck(id)}
-  qCount=list.length;const bd=$('lBadge');if(bd){bd.textContent=qCount||'';bd.dataset.n=qCount}
+  qCount=list.filter(x=>!x.pub).length;const bd=$('lBadge');if(bd){bd.textContent=qCount||'';bd.dataset.n=qCount}
   const nm=x=>{const s=withMv(x);return esc(isMV(s)?cleanT(s)+' MV'+(s._mvn?' '+s._mvn:''):T(s.song_name||s.songname))};
-  $('lNow').innerHTML=list[0]?`正在播放：<b>${nm(list[0])}</b>${list[1]?`<i>下一首：${nm(list[1])}</i>`:''}`:(isLand()?'已點清單是空的':'');
+  $('lNow').innerHTML=list[0]?`${list[0].pub?'公播中':'正在播放'}：<b>${nm(list[0])}</b>${list[1]?`<i>下一首：${nm(list[1])}</i>`:''}`:(isLand()?'已點清單是空的':'');
 }
 
 /* 依實際可視範圍算字級：橫式以高度為主，直式以寬度為主 */
@@ -2418,7 +2429,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261229020652';
+const BUILD='20261229031732';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
@@ -2484,7 +2495,7 @@ async function fillSongMenu(s){
   const pn=((store.get('ktv.plays',{})[s.song_no])||{}).n||0;
   $('lpmT').innerHTML=esc(T(s.song_name))+(pn?`<i>點過 ${pn} 次</i>`:'');
   $('lpmS').textContent=rk?`目前在${nm}排行第 ${rk} 名`:del?`已移出${nm}排行`:`不在${nm}排行榜`;
-  s._rk=rk;s._lg=lg;
+  s._rk=rk;s._lg=lg;$('lpmPm').textContent=pmMy().some(x=>x.song_no===String(s.song_no))?'移出公播':'加入公播';
   $('lpmAdd').hidden=!!rk;$('lpmRk').hidden=$('lpmDel').hidden=!rk;$('lpmVer').hidden=!((verSize.get(String(s.song_no))||0)>1)||(rk>0&&view==='search'&&lv!=='search'&&lv!=='singer'); /* 在排行榜上長按時不顯示：榜上用的就是這個版本 */
 }
 async function fillSgMenu(names,at,img){
@@ -2523,6 +2534,30 @@ async function sgRank(){
 function closeLp(){$('lpMenu').hidden=true;lpSong=null;lpSg=null;setTimeout(navCheck)}
 $('lpMenu').onclick=e=>{if(e.target.id==='lpMenu')closeLp()};
 $('lpmX').onclick=closeLp;
+/* ---- 公播：沒人點歌時由 KTV 播放器循環播 ---- */
+$('lpmPm').onclick=()=>{const s=lpSong;if(!s)return;const no=String(s.song_no);let l=pmMy();const had=l.some(x=>x.song_no===no);
+  if(!had&&!isLocal(s)){closeLp();toast('這首還沒下載到主機，下載後才能加入公播');return}
+  l=had?l.filter(x=>x.song_no!==no):[...l,{song_no:no,song_name:s.song_name,singer_name:s.singer_name||''}];store.set('ktv.pubMy',l);closeLp();
+  if(pmCfg().src==='my')pmTouch();toast(had?'已移出公播清單':pmCfg().src==='my'?'已加入公播清單':'已加入。到「設定→公播」選「自訂清單」才會播')};
+function pmTouch(){store.set('ktv.pubm',{src:pmCfg().src,t:Date.now()});pmSync()}
+/* 排行榜當公播：名次有變就跟著更新；t＝在哪支手機最後設定的，舊設定不會蓋掉新的 */
+async function pmItems(){
+  const c=pmCfg().src;if(c==='off')return[];
+  let l=[];if(c==='my')l=pmMy();else{const a=c!=='tw'?await catData(0):[],b=c!=='zh'?await catData(1):[];const f=x=>x.filter(isLocal).slice(0,c==='all'?100:200);l=[...f(a),...f(b)]}
+  return l.map(s=>[s.song_no,T(cleanT(s)),T(s.singer_name||'')].map(x=>String(x).replace(/[\t\n]/g,' ')));
+}
+let pmBusy=false;
+async function pmSync(){
+  const c=pmCfg();if(!bxOn()||!c.t||pmBusy||typeof bx.pubv!=='string')return;if(+(bx.pubv.split('-')[0]||0)>c.t)return;pmBusy=true;
+  try{const items=(await pmItems()).map(x=>x.join('\t')).sort().join('\n');let h=0;for(let i=0;i<items.length;i++)h=(h*31+items.charCodeAt(i))|0;const v=c.t+'-'+(h>>>0).toString(36);
+    if(v!==bx.pubv){const j=await bxReq('pub',{v,items},8000);if(j.status===200)bx.pubv=v}}catch(e){}finally{pmBusy=false}
+  if(cfgPg==='pubm')pmInfo()}
+async function pmInfo(){const c=pmCfg().src,n=c==='off'?0:(await pmItems().catch(()=>[])).length;
+  $('pmInfo').textContent=(c==='off'?'目前不播公播。':`共 ${n} 首，隨機順序播放。`)+(bxOn()?'':'　目前沒有連上 KTV 播放器，連上後會自動套用。')+(c==='my'?'　在歌名上長按就能加入。':'')}
+function pmDraw(){const c=pmCfg().src;[...$('pmSrc').children].forEach(b=>b.classList.toggle('on',b.dataset.s===c));pmInfo();
+  $('pmList').hidden=c!=='my';$('pmList').innerHTML=pmMy().map((x,i)=>`<div class="er" data-k="${esc(x.song_no)}"><span class="no">${i+1}</span><div class="tx"><b>${esc(T(cleanT(x)))}</b><i>${esc(T(x.singer_name||''))}</i></div><button class="rm">刪除</button></div>`).join('')||'<div class="lempty">還沒有歌。長按歌名，按「加入公播」</div>'}
+$('pmSrc').onclick=e=>{const b=e.target.closest('button');if(!b)return;store.set('ktv.pubm',{src:b.dataset.s,t:Date.now()});pmDraw();pmSync()};
+$('pmList').onclick=e=>{const b=e.target.closest('.rm');if(!b)return;const k=b.closest('.er').dataset.k;store.set('ktv.pubMy',pmMy().filter(x=>x.song_no!==k));pmDraw();pmTouch()};
 $('sgmPic').onclick=()=>{if(lpSg)pickPic(lpSg.singer_name)};
 $('sgmPicX').onclick=()=>{if(!lpSg)return;const nx={...sgPic},k=pKey(lpSg.singer_name);if(pubPic[k])nx[k]='';else delete nx[k];sgPic=nx;store.set('ktv.sgPic',nx);picDone('已恢復原本照片')};
 $('lpmRk').onclick=()=>{if(lpSong)songRank()};$('sgmRk').onclick=sgRank;$('sgmAdd').onclick=sgAdd;$('sgmDel').onclick=sgDel;
