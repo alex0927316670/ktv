@@ -30,11 +30,11 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
     int token, resumeAt;
     long resumeId;
     // 電視
-    Presentation tv; SurfaceHolder holder; View standby; TextView banner, note, stTitle; ImageView stQr; FrameLayout inline;
+    Presentation tv; boolean built; View panel; float den; SurfaceHolder holder; View standby; TextView banner, note, stTitle; ImageView stQr; FrameLayout inline;
     // 主機觸控畫面
     TextView title, times, info, queueT; SeekBar bar; Button playB, vocalB, testB; boolean dragging; String shownUrl = "";
 
-    int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+    int dp(float v) { return Math.round(v * den); }
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
@@ -45,7 +45,7 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
         swapped.addAll(sp.getStringSet("swap", new HashSet<String>()));
         deck.load(sp.getString("deck", ""));
         deck.vol = volNow();
-        buildPanel();
+        den = getResources().getDisplayMetrics().density;
         http = new Http(this); http.start();
         new Thread() { public void run() {
             long t = System.currentTimeMillis();
@@ -87,25 +87,52 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
 
     static GradientDrawable box(int color, float r) { GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(r); return g; }
 
+    /** 這台主機的「第二螢幕」其實是機身的觸控螢幕，所以預設：影片放在主視窗（電視），控制列放在第二螢幕。可以按鈕對調。 */
+    boolean flip() { return sp.getBoolean("flip", true); }
+
     void openTv() {
-        if (holder != null || tv != null || inline.getChildCount() > 0) return;
+        if (built) return;
+        built = true;
         Display[] ds = ((DisplayManager) getSystemService(DISPLAY_SERVICE)).getDisplays();
         if (ds.length > 1) {
             try {
-                Presentation p = new Presentation(this, ds[ds.length - 1]);
-                Point z = new Point(); ds[ds.length - 1].getRealSize(z);
-                p.setContentView(tvView(p.getContext(), z.y / 720f));
-                p.show(); tv = p; inline.setVisibility(View.GONE); return;
-            } catch (Exception e) { log("電視輸出失敗，改在主機螢幕播：" + e); tv = null; }
+                Display d = ds[ds.length - 1];
+                Presentation p = new Presentation(this, d);
+                p.setCancelable(false);
+                Context c = new ContextThemeWrapper(p.getContext(), android.R.style.Theme_Material_NoActionBar_Fullscreen);
+                boolean f = flip();
+                Point z = new Point(); (f ? ds[0] : d).getRealSize(z);
+                panel = buildPanel(f ? c : this);
+                View v = tvView(f ? this : c, z.y / 720f);
+                forward(v);
+                p.setContentView(f ? panel : v);
+                setContentView(f ? v : panel);
+                p.show(); tv = p; log("兩個螢幕，影片在" + (f ? "主視窗" : "第二螢幕")); changed(); return;
+            } catch (Exception e) { log("兩個螢幕輸出失敗，改用一個：" + e); tv = null; }
         }
+        panel = buildPanel(this);
+        setContentView(panel);
         inline.setVisibility(View.VISIBLE);
         inline.addView(tvView(this, 0.5f));
+        changed();
     }
+
+    /** 主機會把觸控都算在主視窗：碰到影片視窗時，把同一個位置轉給控制列。 */
+    void forward(View v) {
+        v.setOnTouchListener(new View.OnTouchListener() { public boolean onTouch(View a, MotionEvent e) {
+            View b = panel; if (b == null || a.getWidth() == 0 || a.getHeight() == 0) return true;
+            MotionEvent c = MotionEvent.obtain(e);
+            Matrix m = new Matrix(); m.setScale((float) b.getWidth() / a.getWidth(), (float) b.getHeight() / a.getHeight()); c.transform(m);
+            b.dispatchTouchEvent(c); c.recycle(); return true;
+        } });
+    }
+
+    void flipNow() { sp.edit().putBoolean("flip", !flip()).apply(); closeTv(); openTv(); }
 
     void closeTv() {
         remember(); release(); holder = null; token++;
         if (tv != null) { try { tv.dismiss(); } catch (Exception ignored) { } tv = null; }
-        inline.removeAllViews();
+        setContentView(new View(this)); built = false;
     }
 
     View tvView(Context c, float k) {
@@ -142,6 +169,7 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
 
     /** 掃一次就連上播放器；手機點過歌後，QR 也會帶上點歌機資料，朋友掃了就能用。 */
     void paintQr() {
+        if (info == null) return;
         String ip = ip(), u = Http.SITE + "/ktv/#";
         u += deck.mac.isEmpty() ? "box=" + ip : "cfg=mac=" + deck.mac + "&id=" + deck.room + "&model=" + deck.model + "&box=" + ip;
         info.setText((ip.isEmpty() ? "沒有連上網路" : "主機位址 " + ip) + "　" + (lib.map.isEmpty() ? "讀取歌曲中…" : lib.map.size() + " 首歌") + (http == null || http.err.isEmpty() ? "" : "　連線服務錯誤：" + http.err));
@@ -255,28 +283,30 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
     @Override public String log() { synchronized (logs) { return TextUtils.join("\n", logs); } }
 
     // ---------------- 主機觸控畫面 ----------------
+    Context cx;
     Button bt(String s, int color, View.OnClickListener l) {
-        Button b = new Button(this); b.setText(s); b.setTextSize(20); b.setTextColor(0xffffffff); b.setAllCaps(false); b.setBackground(box(color, dp(12))); b.setOnClickListener(l); b.setPadding(0, 0, 0, 0); b.setStateListAnimator(null); return b;
+        Button b = new Button(cx); b.setText(s); b.setTextSize(20); b.setTextColor(0xffffffff); b.setAllCaps(false); b.setBackground(box(color, dp(12))); b.setOnClickListener(l); b.setPadding(0, 0, 0, 0); b.setStateListAnimator(null); return b;
     }
     Button key(String s, int color, final int n) { return bt(s, color, new View.OnClickListener() { public void onClick(View v) { deck.key(n); } }); }
     LinearLayout row(LinearLayout to, int h, View... v) {
-        LinearLayout r = new LinearLayout(this);
+        LinearLayout r = new LinearLayout(cx);
         for (View x : v) { LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(0, -1, 1); q.setMargins(dp(4), dp(4), dp(4), dp(4)); r.addView(x, q); }
         to.addView(r, new LinearLayout.LayoutParams(-1, dp(h))); return r;
     }
     View.OnClickListener by(final int s) { return new View.OnClickListener() { public void onClick(View v) { Map<String, String> m = new HashMap<>(); m.put("by", "" + s); deck.handle("seek", m); } }; }
 
-    void buildPanel() {
-        LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.VERTICAL); r.setBackgroundColor(BG); r.setPadding(dp(14), dp(10), dp(14), dp(10));
-        title = tx(this, dp(30), 0xffffffff); title.setSingleLine(true); title.setEllipsize(TextUtils.TruncateAt.END); r.addView(title);
-        info = tx(this, dp(16), 0xffb8a8c8); r.addView(info);
-        LinearLayout mid = new LinearLayout(this);
-        inline = new FrameLayout(this); mid.addView(inline, new LinearLayout.LayoutParams(dp(480), dp(270)));
-        ScrollView sv = new ScrollView(this); queueT = tx(this, dp(20), 0xffeeeeee); queueT.setLineSpacing(dp(8), 1); queueT.setPadding(dp(8), dp(8), dp(8), dp(8)); sv.addView(queueT); sv.setBackground(box(PANEL, dp(12)));
+    View buildPanel(Context c) {
+        cx = c; den = c.getResources().getDisplayMetrics().density;
+        LinearLayout r = new LinearLayout(c); r.setOrientation(LinearLayout.VERTICAL); r.setBackgroundColor(BG); r.setPadding(dp(14), dp(10), dp(14), dp(10));
+        title = tx(cx, dp(30), 0xffffffff); title.setSingleLine(true); title.setEllipsize(TextUtils.TruncateAt.END); r.addView(title);
+        info = tx(cx, dp(16), 0xffb8a8c8); r.addView(info);
+        LinearLayout mid = new LinearLayout(cx);
+        inline = new FrameLayout(cx); mid.addView(inline, new LinearLayout.LayoutParams(dp(480), dp(270)));
+        ScrollView sv = new ScrollView(cx); queueT = tx(cx, dp(20), 0xffeeeeee); queueT.setLineSpacing(dp(8), 1); queueT.setPadding(dp(8), dp(8), dp(8), dp(8)); sv.addView(queueT); sv.setBackground(box(PANEL, dp(12)));
         LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(0, -1, 1); q.setMargins(dp(4), dp(8), dp(4), dp(4)); mid.addView(sv, q);
         r.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1));
-        LinearLayout t = new LinearLayout(this); t.setGravity(Gravity.CENTER_VERTICAL);
-        bar = new SeekBar(this); bar.setMax(1000); times = tx(this, dp(20), GOLD);
+        LinearLayout t = new LinearLayout(cx); t.setGravity(Gravity.CENTER_VERTICAL);
+        bar = new SeekBar(cx); bar.setMax(1000); times = tx(cx, dp(20), GOLD);
         t.addView(bar, new LinearLayout.LayoutParams(0, dp(44), 1)); t.addView(times); r.addView(t);
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar b, int v, boolean u) { if (u) times.setText(clock((int) ((long) dur() * v / 1000)) + " / " + clock(dur())); }
@@ -285,8 +315,9 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
         });
         row(r, 72, bt("倒退 30 秒", PANEL, by(-30)), bt("倒退 10 秒", PANEL, by(-10)), playB = key("暫停", PINK, 2), bt("快轉 10 秒", PANEL, by(10)), bt("快轉 30 秒", PANEL, by(30)), key("切歌", 0xffb3261e, 1));
         row(r, 72, vocalB = key("伴唱", 0xff1f8a5b, 6), key("重唱", PANEL, 10), key("降調", PANEL, 11), key("原調", PANEL, 12), key("升調", PANEL, 13), key("音量 −", PANEL, 4), key("音量 ＋", PANEL, 3));
-        row(r, 60, key("原唱伴唱相反", PANEL, 20), bt("回原廠軟體", PANEL, new View.OnClickListener() { public void onClick(View v) { vendor(); } }), testB = bt("下載測試", PANEL, new View.OnClickListener() { public void onClick(View v) { cloudTest(); } }), bt("結束播放器", PANEL, new View.OnClickListener() { public void onClick(View v) { finish(); } }));
-        setContentView(r);
+        row(r, 60, key("原唱伴唱相反", PANEL, 20), bt("回原廠軟體", PANEL, new View.OnClickListener() { public void onClick(View v) { vendor(); } }), bt("電視主機對調", PANEL, new View.OnClickListener() { public void onClick(View v) { ui.post(new Runnable() { public void run() { flipNow(); } }); } }), testB = bt("下載測試", PANEL, new View.OnClickListener() { public void onClick(View v) { cloudTest(); } }), bt("結束播放器", PANEL, new View.OnClickListener() { public void onClick(View v) { finish(); } }));
+        inline.setVisibility(View.GONE);
+        return r;
     }
 
     /** 只抓 2MB，不寫入硬碟。 */
@@ -312,6 +343,7 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
 
     int beat;
     final Runnable tick = new Runnable() { public void run() {
+        if (bar == null) { ui.postDelayed(this, 500); return; }
         int d = dur(), p = pos();
         if (!dragging) { bar.setProgress(d > 0 ? (int) (1000L * p / d) : 0); times.setText(d > 0 ? clock(p) + " / " + clock(d) : ""); }
         if (++beat % 10 == 0) paintQr();
@@ -319,6 +351,7 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
     } };
 
     @Override public void changed() {
+        if (title == null) return;
         sp.edit().putString("deck", deck.save()).apply();
         Deck.Song s = deck.now();
         title.setText(s == null ? "請用手機點歌" : "正在播放　" + s.tv + "　" + s.tvs);
