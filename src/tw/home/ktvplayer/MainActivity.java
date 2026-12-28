@@ -1,0 +1,318 @@
+package tw.home.ktvplayer;
+
+import android.app.*;
+import android.content.*;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.hardware.display.DisplayManager;
+import android.media.*;
+import android.os.*;
+import android.text.TextUtils;
+import android.view.*;
+import android.widget.*;
+import java.net.*;
+import java.text.SimpleDateFormat;
+import java.util.*;
+import java.util.concurrent.*;
+
+public class MainActivity extends Activity implements Deck.Out, Http.App {
+    static final int BG = 0xff160d20, PINK = 0xffff3d8b, GOLD = 0xffffcf33, PANEL = 0xff2a1d38;
+    final Handler ui = new Handler(Looper.getMainLooper());
+    final Lib lib = new Lib();
+    final Deck deck = new Deck(this);
+    final ArrayDeque<String> logs = new ArrayDeque<>();
+    final Set<String> swapped = new HashSet<>();
+    Http http;
+    SharedPreferences sp;
+    AudioManager am;
+    MediaPlayer mp;
+    boolean ready;
+    int token, resumeAt;
+    long resumeId;
+    // 電視
+    Presentation tv; SurfaceHolder holder; View standby; TextView banner, note, stTitle; ImageView stQr; FrameLayout inline;
+    // 主機觸控畫面
+    TextView title, times, info, queueT; SeekBar bar; Button playB, vocalB; boolean dragging; String shownUrl = "";
+
+    int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    @Override public void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        sp = getSharedPreferences("ktv", 0);
+        am = (AudioManager) getSystemService(AUDIO_SERVICE);
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
+        swapped.addAll(sp.getStringSet("swap", new HashSet<String>()));
+        deck.load(sp.getString("deck", ""));
+        deck.vol = volNow();
+        buildPanel();
+        http = new Http(this); http.start();
+        new Thread() { public void run() {
+            long t = System.currentTimeMillis();
+            for (int i = 0; i < 20 && lib.map.isEmpty(); i++) { lib.scan(); if (lib.map.isEmpty()) try { Thread.sleep(3000); } catch (InterruptedException e) { return; } }
+            log("歌曲檔 " + lib.map.size() + " 首，" + lib.root + "，" + (System.currentTimeMillis() - t) + "ms");
+            ui.post(new Runnable() { public void run() { changed(); if (mp == null && deck.on) play(deck.now()); } });
+        } }.start();
+        ((DisplayManager) getSystemService(DISPLAY_SERVICE)).registerDisplayListener(dl, ui);
+        ui.post(tick);
+    }
+
+    final DisplayManager.DisplayListener dl = new DisplayManager.DisplayListener() {
+        public void onDisplayAdded(int id) { log("接上螢幕 " + id); if (deck.on) { closeTv(); openTv(); } }
+        public void onDisplayRemoved(int id) { log("拔掉螢幕 " + id); if (deck.on) { closeTv(); openTv(); } }
+        public void onDisplayChanged(int id) { }
+    };
+
+    @Override protected void onStart() { super.onStart(); deck.on = true; am.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN); openTv(); deck.touch(); }
+
+    /** 切回原廠軟體時：停止播放並讓出電視，回來再從同一秒接著播。 */
+    @Override protected void onStop() { deck.on = false; closeTv(); am.abandonAudioFocus(null); super.onStop(); }
+
+    @Override protected void onDestroy() {
+        ui.removeCallbacksAndMessages(null);
+        ((DisplayManager) getSystemService(DISPLAY_SERVICE)).unregisterDisplayListener(dl);
+        http.close(); super.onDestroy();
+    }
+
+    @Override public void onBackPressed() { moveTaskToBack(true); }
+
+    void log(final String s) {
+        String l = new SimpleDateFormat("MM/dd HH:mm:ss", Locale.US).format(new Date()) + "  " + s;
+        synchronized (logs) { logs.add(l); while (logs.size() > 300) logs.poll(); }
+        android.util.Log.i("ktvplayer", l);
+    }
+
+    // ---------------- 電視畫面 ----------------
+    TextView tx(Context c, float px, int color) { TextView t = new TextView(c); t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px); t.setTextColor(color); return t; }
+
+    static GradientDrawable box(int color, float r) { GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(r); return g; }
+
+    void openTv() {
+        if (holder != null || tv != null || inline.getChildCount() > 0) return;
+        Display[] ds = ((DisplayManager) getSystemService(DISPLAY_SERVICE)).getDisplays();
+        if (ds.length > 1) {
+            try {
+                Presentation p = new Presentation(this, ds[ds.length - 1]);
+                Point z = new Point(); ds[ds.length - 1].getRealSize(z);
+                p.setContentView(tvView(p.getContext(), z.y / 720f));
+                p.show(); tv = p; inline.setVisibility(View.GONE); return;
+            } catch (Exception e) { log("電視輸出失敗，改在主機螢幕播：" + e); tv = null; }
+        }
+        inline.setVisibility(View.VISIBLE);
+        inline.addView(tvView(this, 0.5f));
+    }
+
+    void closeTv() {
+        remember(); release(); holder = null; token++;
+        if (tv != null) { try { tv.dismiss(); } catch (Exception ignored) { } tv = null; }
+        inline.removeAllViews();
+    }
+
+    View tvView(Context c, float k) {
+        FrameLayout f = new FrameLayout(c); f.setBackgroundColor(0xff000000);
+        SurfaceView v = new SurfaceView(c);
+        f.addView(v, new FrameLayout.LayoutParams(-1, -1));
+        final int my = ++token;
+        v.getHolder().addCallback(new SurfaceHolder.Callback() {
+            public void surfaceCreated(SurfaceHolder h) { if (my != token && holder != null) return; holder = h; play(deck.now()); }
+            public void surfaceChanged(SurfaceHolder h, int a, int b, int d) { }
+            public void surfaceDestroyed(SurfaceHolder h) { if (holder == h) { remember(); release(); holder = null; } }
+        });
+        LinearLayout s = new LinearLayout(c); s.setOrientation(LinearLayout.VERTICAL); s.setGravity(Gravity.CENTER); s.setBackgroundColor(BG);
+        stTitle = tx(c, 44 * k, 0xffffffff); stTitle.setGravity(Gravity.CENTER);
+        stQr = new ImageView(c); stQr.setPadding(0, Math.round(24 * k), 0, 0);
+        s.addView(stTitle); s.addView(stQr, new LinearLayout.LayoutParams(Math.round(380 * k), Math.round(404 * k)));
+        standby = s; f.addView(s, new FrameLayout.LayoutParams(-1, -1));
+        banner = tx(c, 34 * k, 0xffffffff); banner.setBackground(box(0xb0000000, 14 * k)); banner.setPadding(Math.round(22 * k), Math.round(12 * k), Math.round(22 * k), Math.round(12 * k)); banner.setVisibility(View.GONE);
+        FrameLayout.LayoutParams a = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT); a.setMargins(Math.round(40 * k), Math.round(32 * k), Math.round(40 * k), 0); f.addView(banner, a);
+        note = tx(c, 40 * k, GOLD); note.setBackground(box(0xb0000000, 14 * k)); note.setPadding(Math.round(26 * k), Math.round(12 * k), Math.round(26 * k), Math.round(12 * k)); note.setVisibility(View.GONE);
+        FrameLayout.LayoutParams n = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT); n.setMargins(0, Math.round(32 * k), Math.round(40 * k), 0); f.addView(note, n);
+        shownUrl = ""; paintQr();
+        return f;
+    }
+
+    static String ip() {
+        String any = "";
+        try {
+            for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces()))
+                for (InetAddress a : Collections.list(n.getInetAddresses())) if (a instanceof Inet4Address && a.isSiteLocalAddress()) { if (n.getName().startsWith("eth") || n.getName().startsWith("wlan")) return a.getHostAddress(); any = a.getHostAddress(); }
+        } catch (Exception ignored) { }
+        return any;
+    }
+
+    /** 掃一次就連上播放器；手機點過歌後，QR 也會帶上點歌機資料，朋友掃了就能用。 */
+    void paintQr() {
+        String ip = ip(), u = Http.SITE + "/ktv/#";
+        u += deck.mac.isEmpty() ? "box=" + ip : "cfg=mac=" + deck.mac + "&id=" + deck.room + "&model=" + deck.model + "&box=" + ip;
+        info.setText((ip.isEmpty() ? "沒有連上網路" : "主機位址 " + ip) + "　" + (lib.map.isEmpty() ? "讀取歌曲中…" : lib.map.size() + " 首歌") + (http == null || http.err.isEmpty() ? "" : "　連線服務錯誤：" + http.err));
+        if (stTitle != null) stTitle.setText(ip.isEmpty() ? "主機沒有連上網路" : lib.map.isEmpty() ? "讀取歌曲中…" : "手機掃描點歌");
+        if (u.equals(shownUrl) || stQr == null) return;
+        shownUrl = u;
+        try {
+            boolean[][] m = Qr.make(u.getBytes("UTF-8")); int n = m.length + 8;
+            Bitmap b = Bitmap.createBitmap(n * 8, n * 8, Bitmap.Config.ARGB_8888); b.eraseColor(0xffffffff);
+            Canvas c = new Canvas(b); Paint p = new Paint(); p.setColor(0xff000000);
+            for (int y = 0; y < m.length; y++) for (int x = 0; x < m.length; x++) if (m[y][x]) c.drawRect((x + 4) * 8, (y + 4) * 8, (x + 5) * 8, (y + 5) * 8, p);
+            stQr.setImageBitmap(b);
+        } catch (Exception e) { log("QR 失敗 " + e); }
+    }
+
+    final Runnable hideBanner = new Runnable() { public void run() { if (banner != null) banner.setVisibility(View.GONE); } };
+    final Runnable hideNote = new Runnable() { public void run() { if (note != null) note.setVisibility(View.GONE); } };
+    @Override public void say(String s) { if (note == null) return; note.setText(s); note.setVisibility(View.VISIBLE); ui.removeCallbacks(hideNote); ui.postDelayed(hideNote, 1800); }
+
+    // ---------------- 播放 ----------------
+    void remember() { if (mp != null && ready && deck.now() != null) { resumeAt = pos(); resumeId = deck.now().id; } }
+
+    void release() { ready = false; if (mp != null) { MediaPlayer m = mp; mp = null; try { m.reset(); } catch (Exception ignored) { } m.release(); } }
+
+    @Override public boolean has(String no) { return lib.find(no) != null; }
+
+    @Override public void play(final Deck.Song s) {
+        release();
+        final int my = ++token;
+        if (holder == null) return;
+        ui.removeCallbacks(hideBanner);
+        if (s == null) { standby.setVisibility(View.VISIBLE); banner.setVisibility(View.GONE); return; }
+        final String path = lib.find(s.no);
+        if (path == null && lib.map.isEmpty()) return; // 硬碟還沒準備好，掃完會再播
+        if (path == null) { later(my, "找不到檔案"); return; }
+        final int from = s.id == resumeId ? resumeAt : 0; resumeId = 0;
+        try {
+            final MediaPlayer m = new MediaPlayer(); mp = m;
+            m.setAudioStreamType(AudioManager.STREAM_MUSIC);
+            m.setOnErrorListener(new MediaPlayer.OnErrorListener() { public boolean onError(MediaPlayer x, int a, int b) { if (m == mp) later(token, "播放器錯誤 " + a + "," + b); return true; } });
+            m.setOnCompletionListener(new MediaPlayer.OnCompletionListener() { public void onCompletion(MediaPlayer x) { if (m == mp && ready) deck.advance(true); } });
+            m.setOnPreparedListener(new MediaPlayer.OnPreparedListener() { public void onPrepared(MediaPlayer x) {
+                if (m != mp) return;
+                ready = true;
+                try {
+                    if (from > 0) m.seekTo(from);
+                    m.start(); call(m, "enableTone", 1);
+                    if (m.getVideoWidth() > 0) standby.setVisibility(View.GONE);
+                    vocal(deck.vocal); if (deck.tone != 0) tone(deck.tone);
+                    if (deck.paused) m.pause();
+                } catch (Exception e) { log("開始播放時 " + e); }
+                log("播放 " + s.no + " " + s.name + "，" + m.getDuration() / 1000 + " 秒 " + m.getVideoWidth() + "x" + m.getVideoHeight());
+                Deck.Song nx = deck.list.size() > 1 ? deck.list.get(1) : null;
+                banner.setText(s.tv + (s.tvs.isEmpty() ? "" : "　" + s.tvs) + (nx == null ? "" : "\n下一首　" + nx.tv));
+                banner.setVisibility(View.VISIBLE); ui.postDelayed(hideBanner, 7000);
+                deck.touch();
+            } });
+            m.setDataSource(path); m.setDisplay(holder); m.setScreenOnWhilePlaying(true); m.prepareAsync();
+            ui.postDelayed(new Runnable() { public void run() { if (m == mp && !ready) later(token, "15 秒內沒有開始播放"); } }, 15000);
+        } catch (Exception e) { later(my, "打不開檔案 " + e.getMessage()); }
+    }
+
+    /** 播不出來就跳下一首；延後一下，避免整串壞歌瞬間跳光。 */
+    void later(final int my, final String why) {
+        log("跳過 " + (deck.now() == null ? "" : deck.now().no + " " + deck.now().name) + "：" + why);
+        release(); say("這首播不出來，換下一首");
+        ui.postDelayed(new Runnable() { public void run() { if (my == token) deck.failed(why); } }, 1500);
+    }
+
+    static boolean call(MediaPlayer m, String fn, int v) { try { MediaPlayer.class.getMethod(fn, int.class).invoke(m, v); return true; } catch (Throwable e) { return false; } }
+
+    @Override public void pause(boolean p) { if (mp != null && ready) try { if (p) mp.pause(); else mp.start(); } catch (Exception e) { log("暫停 " + e); } }
+    @Override public void seekTo(int ms) { if (mp != null && ready) try { mp.seekTo(ms); } catch (Exception e) { log("跳轉 " + e); } }
+    @Override public int pos() { try { return mp != null && ready ? mp.getCurrentPosition() : 0; } catch (Exception e) { return 0; } }
+    @Override public int dur() { try { return mp != null && ready ? Math.max(0, mp.getDuration()) : 0; } catch (Exception e) { return 0; } }
+
+    /** 兩條音軌：第 1 條原唱、第 2 條伴唱；只有一條：左右聲道分開。跟原廠的做法一樣，做相反的歌可以對調。 */
+    @Override public void vocal(int type) {
+        if (mp == null || !ready || deck.now() == null) return;
+        if (swapped.contains(deck.now().no)) type = 1 - type;
+        try {
+            List<Integer> a = new ArrayList<>(); MediaPlayer.TrackInfo[] t = mp.getTrackInfo();
+            for (int i = 0; i < t.length; i++) if (t[i].getTrackType() == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO) a.add(i);
+            if (a.size() > 1) { call(mp, "switchChannel", 2); mp.selectTrack(a.get(type)); }
+            else if (!call(mp, "switchChannel", type == 0 ? 1 : 0)) { log("沒有 switchChannel，改用左右音量"); mp.setVolume(type == 0 ? 0 : 1, type == 0 ? 1 : 0); }
+        } catch (Exception e) { log("原唱伴唱 " + e); }
+    }
+    @Override public void swap(String no) { if (!swapped.remove(no)) swapped.add(no); sp.edit().putStringSet("swap", new HashSet<>(swapped)).apply(); }
+
+    @Override public void tone(int n) {
+        if (mp == null || !ready) return;
+        if (call(mp, "setPitch", n)) return;
+        try { boolean p = mp.isPlaying(); mp.setPlaybackParams(new PlaybackParams().setSpeed(1).setPitch((float) Math.pow(2, n / 12.0))); if (!p) mp.pause(); } catch (Exception e) { log("升降調 " + e); }
+    }
+
+    int volNow() { return Math.round(am.getStreamVolume(3) * 20f / am.getStreamMaxVolume(3)); }
+    @Override public int volume(int d) {
+        am.adjustStreamVolume(3, AudioManager.ADJUST_UNMUTE, 0);
+        int max = am.getStreamMaxVolume(3), step = Math.max(1, Math.round(max / 20f));
+        am.setStreamVolume(3, Math.max(0, Math.min(max, am.getStreamVolume(3) + d * step)), 0);
+        return volNow();
+    }
+    @Override public boolean mute() { boolean m = !am.isStreamMute(3); am.adjustStreamVolume(3, m ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE, 0); return m; }
+
+    // ---------------- 手機指令 ----------------
+    @Override public String handle(final String cmd, final Map<String, String> p) {
+        FutureTask<String> f = new FutureTask<>(new Callable<String>() { public String call() { return deck.handle(cmd, p); } });
+        ui.post(f);
+        try { return f.get(3, TimeUnit.SECONDS); } catch (Exception e) { log("指令 " + cmd + " 失敗 " + e); return Deck.bad("主機忙碌中，請再試一次"); }
+    }
+    @Override public String log() { synchronized (logs) { return TextUtils.join("\n", logs); } }
+
+    // ---------------- 主機觸控畫面 ----------------
+    Button bt(String s, int color, View.OnClickListener l) {
+        Button b = new Button(this); b.setText(s); b.setTextSize(20); b.setTextColor(0xffffffff); b.setAllCaps(false); b.setBackground(box(color, dp(12))); b.setOnClickListener(l); b.setPadding(0, 0, 0, 0); b.setStateListAnimator(null); return b;
+    }
+    Button key(String s, int color, final int n) { return bt(s, color, new View.OnClickListener() { public void onClick(View v) { deck.key(n); } }); }
+    LinearLayout row(LinearLayout to, int h, View... v) {
+        LinearLayout r = new LinearLayout(this);
+        for (View x : v) { LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(0, -1, 1); q.setMargins(dp(4), dp(4), dp(4), dp(4)); r.addView(x, q); }
+        to.addView(r, new LinearLayout.LayoutParams(-1, dp(h))); return r;
+    }
+    View.OnClickListener by(final int s) { return new View.OnClickListener() { public void onClick(View v) { Map<String, String> m = new HashMap<>(); m.put("by", "" + s); deck.handle("seek", m); } }; }
+
+    void buildPanel() {
+        LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.VERTICAL); r.setBackgroundColor(BG); r.setPadding(dp(14), dp(10), dp(14), dp(10));
+        title = tx(this, dp(30), 0xffffffff); title.setSingleLine(true); title.setEllipsize(TextUtils.TruncateAt.END); r.addView(title);
+        info = tx(this, dp(16), 0xffb8a8c8); r.addView(info);
+        LinearLayout mid = new LinearLayout(this);
+        inline = new FrameLayout(this); mid.addView(inline, new LinearLayout.LayoutParams(dp(480), dp(270)));
+        ScrollView sv = new ScrollView(this); queueT = tx(this, dp(20), 0xffeeeeee); queueT.setLineSpacing(dp(8), 1); queueT.setPadding(dp(8), dp(8), dp(8), dp(8)); sv.addView(queueT); sv.setBackground(box(PANEL, dp(12)));
+        LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(0, -1, 1); q.setMargins(dp(4), dp(8), dp(4), dp(4)); mid.addView(sv, q);
+        r.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout t = new LinearLayout(this); t.setGravity(Gravity.CENTER_VERTICAL);
+        bar = new SeekBar(this); bar.setMax(1000); times = tx(this, dp(20), GOLD);
+        t.addView(bar, new LinearLayout.LayoutParams(0, dp(44), 1)); t.addView(times); r.addView(t);
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar b, int v, boolean u) { if (u) times.setText(clock((int) ((long) dur() * v / 1000)) + " / " + clock(dur())); }
+            public void onStartTrackingTouch(SeekBar b) { dragging = true; }
+            public void onStopTrackingTouch(SeekBar b) { dragging = false; deck.seek((int) ((long) dur() * b.getProgress() / 1000)); }
+        });
+        row(r, 72, bt("倒退 30 秒", PANEL, by(-30)), bt("倒退 10 秒", PANEL, by(-10)), playB = key("暫停", PINK, 2), bt("快轉 10 秒", PANEL, by(10)), bt("快轉 30 秒", PANEL, by(30)), key("切歌", 0xffb3261e, 1));
+        row(r, 72, vocalB = key("伴唱", 0xff1f8a5b, 6), key("重唱", PANEL, 10), key("降調", PANEL, 11), key("原調", PANEL, 12), key("升調", PANEL, 13), key("音量 −", PANEL, 4), key("音量 ＋", PANEL, 3));
+        row(r, 60, key("原唱伴唱相反", PANEL, 20), bt("回原廠軟體", PANEL, new View.OnClickListener() { public void onClick(View v) { vendor(); } }), bt("結束播放器", PANEL, new View.OnClickListener() { public void onClick(View v) { finish(); } }));
+        setContentView(r);
+    }
+
+    void vendor() {
+        Intent i = getPackageManager().getLaunchIntentForPackage("com.player.boxplayer.karaok");
+        if (i != null) try { startActivity(i); return; } catch (Exception e) { log("開原廠軟體 " + e); }
+        Intent h = new Intent(Intent.ACTION_MAIN); h.addCategory(Intent.CATEGORY_HOME); startActivity(h);
+    }
+
+    static String clock(int ms) { int s = ms / 1000; return s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60; }
+
+    int beat;
+    final Runnable tick = new Runnable() { public void run() {
+        int d = dur(), p = pos();
+        if (!dragging) { bar.setProgress(d > 0 ? (int) (1000L * p / d) : 0); times.setText(d > 0 ? clock(p) + " / " + clock(d) : ""); }
+        if (++beat % 10 == 0) paintQr();
+        ui.postDelayed(this, 500);
+    } };
+
+    @Override public void changed() {
+        sp.edit().putString("deck", deck.save()).apply();
+        Deck.Song s = deck.now();
+        title.setText(s == null ? "請用手機點歌" : "正在播放　" + s.tv + "　" + s.tvs);
+        playB.setText(deck.paused ? "播放" : "暫停"); vocalB.setText(deck.vocal == 0 ? "現在：原唱" : "現在：伴唱");
+        StringBuilder b = new StringBuilder();
+        for (int i = 1; i < deck.list.size(); i++) b.append(i).append("　").append(deck.list.get(i).tv).append("　").append(deck.list.get(i).tvs).append('\n');
+        queueT.setText(b.length() == 0 ? "沒有待播的歌" : b);
+        paintQr();
+    }
+}

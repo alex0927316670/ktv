@@ -1,0 +1,29 @@
+name: 編譯播放器 App
+on:
+  push:
+    branches: [player-app]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          P=$(ls -d $ANDROID_HOME/platforms/android-3[4-9] | head -1); B=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          mkdir -p o/c o/d out
+          $B/aapt2 compile --dir res -o o/res.zip
+          $B/aapt2 link -I $P/android.jar --manifest AndroidManifest.xml -o o/a.apk o/res.zip
+          javac -encoding UTF-8 -source 8 -target 8 -bootclasspath $P/android.jar -d o/c $(find src -name '*.java')
+          $B/d8 --release --min-api 24 --lib $P/android.jar --output o/d $(find o/c -name '*.class')
+          (cd o/d && zip -q ../a.apk classes.dex)
+          $B/zipalign -f 4 o/a.apk out/unsigned.apk
+          cp $B/lib/apksigner.jar out/
+          $B/aapt2 dump badging out/unsigned.apk | head -5
+      - run: |
+          cd out && git init -q -b player-app-build
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -A && git commit -qm "編譯結果 ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" player-app-build

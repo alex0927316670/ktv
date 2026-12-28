@@ -1,0 +1,156 @@
+package tw.home.ktvplayer;
+
+import java.util.*;
+
+/** 點歌清單與指令。不碰 Android，方便在電腦上測試。所有方法都在同一條執行緒呼叫。 */
+class Deck {
+    static class Song {
+        String no = "", name = "", singer = "", tv = "", tvs = ""; long id; // tv＝電視上顯示的繁體歌名、歌手
+        String json(boolean local) { return "{\"ID\":" + id + ",\"song_no\":" + J.q(no) + ",\"song_name\":" + J.q(name) + ",\"singer_name\":" + J.q(singer) + ",\"localexist\":" + (local ? 1 : 0) + "}"; }
+    }
+    interface Out {
+        boolean has(String no);
+        void play(Song s);          // null＝沒有歌，顯示待機畫面
+        void pause(boolean on);
+        void seekTo(int ms);
+        void vocal(int type);       // 0 原唱、1 伴唱
+        void tone(int n);
+        int volume(int delta);      // 回傳目前音量 0～20
+        boolean mute();
+        int pos();
+        int dur();
+        void say(String s);
+        void changed();
+        void swap(String no);
+    }
+
+    final List<Song> list = new ArrayList<>(), sung = new ArrayList<>();
+    final Out out;
+    boolean on, paused, muted;
+    int vocal = 1, tone, vol, seq;
+    long next = System.currentTimeMillis();
+    String err = "", mac = "", room = "", model = "";
+
+    Deck(Out o) { out = o; }
+
+    Song now() { return list.isEmpty() ? null : list.get(0); }
+
+    void touch() { seq++; out.changed(); }
+
+    void start() { paused = false; vocal = 1; tone = 0; out.play(now()); touch(); }
+
+    void add(Song s) { s.id = ++next; list.add(s); if (list.size() == 1) start(); else touch(); }
+
+    /** 目前這首結束：good＝播完或切歌，記進唱過；false＝播不出來。 */
+    void advance(boolean good) {
+        if (list.isEmpty()) return;
+        Song s = list.remove(0);
+        if (good) {
+            for (Iterator<Song> i = sung.iterator(); i.hasNext(); ) if (i.next().no.equals(s.no)) i.remove();
+            sung.add(0, s);
+            while (sung.size() > 100) sung.remove(sung.size() - 1);
+        }
+        start();
+    }
+
+    void failed(String why) { if (now() != null) err = now().no + " " + now().name + "：" + why; advance(false); }
+
+    /** 同一首可能點兩次，從最後面找；播放中的不算。 */
+    int find(String no) { for (int i = list.size() - 1; i > 0; i--) if (list.get(i).no.equals(no)) return i; return -1; }
+
+    void seek(int ms) {
+        int d = out.dur();
+        if (now() == null || d <= 0) return;
+        ms = Math.max(0, Math.min(d - 3000, ms));
+        out.seekTo(ms);
+    }
+
+    static String ok(String extra) { return "{\"status\":200,\"message\":\"ok\"" + extra + "}"; }
+    static String bad(String m) { return "{\"status\":500,\"message\":" + J.q(m) + "}"; }
+    static int num(String s, int d) { try { return (int) Math.round(Double.parseDouble(s)); } catch (Exception e) { return d; } }
+
+    String key(int n) {
+        if (n == 3 || n == 4) { vol = out.volume(n == 3 ? 1 : -1); muted = false; out.say("音量 " + vol); touch(); return ok(""); }
+        if (n == 5) { muted = out.mute(); out.say(muted ? "靜音" : "取消靜音"); touch(); return ok(""); }
+        if (now() == null) return bad("現在沒有在播歌");
+        switch (n) {
+            case 1: advance(true); break;
+            case 2: paused = !paused; out.pause(paused); out.say(paused ? "暫停" : "播放"); break;
+            case 6: vocal = 1 - vocal; out.vocal(vocal); out.say(vocal == 0 ? "原唱" : "伴唱"); break;
+            case 10: seek(0); if (paused) { paused = false; out.pause(false); } out.say("重唱"); break;
+            case 11: case 12: case 13:
+                tone = n == 12 ? 0 : Math.max(-6, Math.min(6, tone + (n == 13 ? 1 : -1)));
+                out.tone(tone); out.say(tone == 0 ? "原調" : (tone > 0 ? "升 " : "降 ") + Math.abs(tone) + " 調"); break;
+            case 20: out.swap(now().no); out.vocal(vocal); out.say("已對調這首的原唱、伴唱"); break;
+            default: return bad("播放器還沒有這個功能");
+        }
+        touch();
+        return ok("");
+    }
+
+    String state() {
+        Song s = now();
+        return "{\"app\":\"ktvplayer\",\"v\":1,\"on\":" + on + ",\"seq\":" + seq + ",\"no\":" + J.q(s == null ? "" : s.no) + ",\"id\":" + (s == null ? 0 : s.id)
+            + ",\"pos\":" + out.pos() + ",\"dur\":" + out.dur() + ",\"paused\":" + paused + ",\"vocal\":" + vocal + ",\"tone\":" + tone + ",\"vol\":" + vol + ",\"muted\":" + muted + ",\"n\":" + list.size() + ",\"err\":" + J.q(err) + "}";
+    }
+
+    String handle(String cmd, Map<String, String> p) {
+        if (cmd.equals("state")) return state();
+        if (cmd.equals("areadysong_list")) {
+            StringBuilder a = new StringBuilder(), b = new StringBuilder();
+            for (Song s : list) a.append(a.length() > 0 ? "," : "").append(s.json(true));
+            for (Song s : sung) b.append(b.length() > 0 ? "," : "").append(s.json(true));
+            return ok(",\"result\":{\"items\":{\"song_list\":[" + a + "],\"sung_list\":[" + b + "]}}");
+        }
+        if (!on) return bad("主機上的播放器沒有開著");
+        String no = J.s(p, "songid");
+        switch (cmd) {
+            case "send_song": {
+                if (!no.matches("[A-Za-z0-9_]{1,24}")) return bad("歌號不對");
+                if (!out.has(no)) return bad("這首還沒下載到主機，請先回原廠軟體點一次");
+                if (!J.s(p, "mac").isEmpty()) { mac = J.s(p, "mac"); room = J.s(p, "roomid"); model = J.s(p, "model"); }
+                Song s = new Song(); s.no = no; s.name = J.s(p, "song_name"); s.singer = J.s(p, "singer_name");
+                if (s.name.isEmpty()) s.name = "歌號 " + no;
+                s.tv = J.s(p, "tv_name").isEmpty() ? s.name : J.s(p, "tv_name"); s.tvs = J.s(p, "tv_singer").isEmpty() ? s.singer : J.s(p, "tv_singer");
+                boolean first = list.isEmpty();
+                add(s);
+                if (!first) out.say("已點歌　" + s.tv);
+                return ok("");
+            }
+            case "areadysong": {
+                int i = find(no);
+                if (i < 0) return bad("清單裡找不到這首");
+                Song s = list.remove(i);
+                if (J.s(p, "msgtype").equals("order_insert")) { list.add(1, s); out.say("已插播　" + s.tv); }
+                touch();
+                return ok("");
+            }
+            case "send_remote": return key(num(J.s(p, "number"), 0));
+            case "seek": {
+                if (now() == null) return bad("現在沒有在播歌");
+                if (p.containsKey("by")) { int d = num(J.s(p, "by"), 0); seek(out.pos() + d * 1000); out.say((d > 0 ? "快轉 " : "倒退 ") + Math.abs(d) + " 秒"); }
+                else seek(num(J.s(p, "to"), 0));
+                return ok("");
+            }
+        }
+        return bad("不認得的指令");
+    }
+
+    /* 存檔：主機重開後清單還在 */
+    static String esc(String s) { return s.replaceAll("[\t\n\r]", " "); }
+    String save() {
+        StringBuilder b = new StringBuilder("D\t" + esc(mac) + "\t" + esc(room) + "\t" + esc(model) + "\n");
+        for (Song s : list) b.append("L\t").append(esc(s.no)).append('\t').append(esc(s.name)).append('\t').append(esc(s.singer)).append('\t').append(esc(s.tv)).append('\t').append(esc(s.tvs)).append('\n');
+        for (Song s : sung) b.append("S\t").append(esc(s.no)).append('\t').append(esc(s.name)).append('\t').append(esc(s.singer)).append('\t').append(esc(s.tv)).append('\t').append(esc(s.tvs)).append('\n');
+        return b.toString();
+    }
+    void load(String t) {
+        for (String l : t.split("\n")) {
+            String[] a = l.split("\t", -1);
+            if (a.length < 4) continue;
+            if (a[0].equals("D")) { mac = a[1]; room = a[2]; model = a[3]; continue; }
+            Song s = new Song(); s.no = a[1]; s.name = a[2]; s.singer = a[3]; s.tv = a.length > 4 ? a[4] : s.name; s.tvs = a.length > 5 ? a[5] : s.singer; s.id = ++next;
+            (a[0].equals("L") ? list : sung).add(s);
+        }
+    }
+}
