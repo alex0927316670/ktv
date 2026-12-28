@@ -17,14 +17,15 @@ import java.util.*;
 import java.util.concurrent.*;
 
 /** 播放器本體。做成服務＋最上層視窗：下載時原廠軟體在底下跑，畫面和播放都不中斷。 */
-public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.Host {
-    static final String VER = "1.5";
+public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.Host, Relay.Host {
+    static final String VER = "1.6";
     static final int BG = 0xff160d20, PINK = 0xffff3d8b, GOLD = 0xffffcf33, PANEL = 0xff2a1d38;
     final Handler ui = new Handler(Looper.getMainLooper());
     final Lib lib = new Lib();
     final Deck deck = new Deck(this);
     final ArrayDeque<String> logs = new ArrayDeque<>();
-    Fetch fetch;
+    Fetch fetch; final Relay relay = new Relay(this);
+    boolean under; String lcd = ""; long flipAt;   // 原廠在底下跑
     final Set<String> swapped = new HashSet<>();
     Http http;
     SharedPreferences sp;
@@ -50,8 +51,9 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
         am = (AudioManager) getSystemService(AUDIO_SERVICE);
         swapped.addAll(sp.getStringSet("swap", new HashSet<String>()));
         deck.load(sp.getString("deck", ""));
-        fetch = new Fetch(this, Fetch.mac());
-        deck.vol = volNow();
+        fetch = new Fetch(this);
+        gain = sp.getInt("gain", -1); if (sp.contains("music")) quiet(false); if (gain < 0) gain = volNow();
+        deck.vol = gain;
         den = getResources().getDisplayMetrics().density;
         http = new Http(this); http.start();
         new Thread() { public void run() {
@@ -73,12 +75,15 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
     /** 底下的空白畫面（Screen）打開時顯示，被別的程式蓋掉時收起；下載中是原廠在底下跑，不收。 */
     @Override public int onStartCommand(Intent i, int f, int id) {
         boolean show = i != null && i.getBooleanExtra("show", false);
-        if (show) show(); else if (!busy) hide();
+        if (show) { if (busy) { log("原廠已離開"); alone(); if (deck.on) { closeTv(); openTv(); } } show(); } else if (!busy) hide();
         return START_NOT_STICKY;
     }
+    /** 原廠不在底下了：聲音還原、螢幕換回來。 */
+    void alone() { busy = under = false; flipAt = 0; fetch.upAt = 0; quiet(false); }
+    static String prop(String k) { try { return String.valueOf(Class.forName("android.os.SystemProperties").getMethod("get", String.class).invoke(null, k)); } catch (Throwable e) { return ""; } }
     void show() {
         if (deck.on) return;
-        deck.on = true; am.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN); openTv(); deck.touch();
+        deck.on = true; am.requestAudioFocus(null, CH, AudioManager.AUDIOFOCUS_GAIN); openTv(); deck.touch();
     }
     void hide() { if (!deck.on) return; deck.on = false; closeTv(); am.abandonAudioFocus(null); }
 
@@ -104,7 +109,7 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
     static GradientDrawable box(int color, float r) { GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(r); return g; }
 
     /** 這台主機的「第二螢幕」其實是機身的觸控螢幕，所以預設：影片放在主視窗（電視），控制列放在第二螢幕。可以按鈕對調。 */
-    boolean flip() { return sp.getBoolean("flip", true); }
+    boolean flip() { return sp.getBoolean("flip", true) != under; } // 原廠執行時會把兩個螢幕對調
 
     void openTv() {
         if (built) return;
@@ -143,7 +148,7 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
 
     /** 遙控器：確認＝暫停、左右＝倒退快轉、音量。 */
     final View.OnKeyListener keys = new View.OnKeyListener() { public boolean onKey(View v, int k, KeyEvent e) {
-        if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
+        if (e.getAction() != KeyEvent.ACTION_DOWN || e.getDeviceId() <= 0) return true; // 原廠會自己送出假按鍵，不理它
         switch (k) {
             case KeyEvent.KEYCODE_VOLUME_UP: deck.key(3); break;
             case KeyEvent.KEYCODE_VOLUME_DOWN: deck.key(4); break;
@@ -170,7 +175,7 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
         } });
     }
 
-    void flipNow() { sp.edit().putBoolean("flip", !flip()).apply(); closeTv(); openTv(); }
+    void flipNow() { sp.edit().putBoolean("flip", !sp.getBoolean("flip", true)).apply(); closeTv(); openTv(); }
 
     void closeTv() {
         remember(); release(); holder = null; token++;
@@ -250,7 +255,7 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
         final int from = s.id == resumeId ? resumeAt : 0; resumeId = 0;
         try {
             final MediaPlayer m = new MediaPlayer(); mp = m;
-            m.setAudioStreamType(AudioManager.STREAM_MUSIC);
+            m.setAudioStreamType(CH);
             m.setOnErrorListener(new MediaPlayer.OnErrorListener() { public boolean onError(MediaPlayer x, int a, int b) { if (m == mp) later(token, "播放器錯誤 " + a + "," + b); return true; } });
             m.setOnCompletionListener(new MediaPlayer.OnCompletionListener() { public void onCompletion(MediaPlayer x) { if (m == mp && ready) deck.advance(true); } });
             m.setOnPreparedListener(new MediaPlayer.OnPreparedListener() { public void onPrepared(MediaPlayer x) {
@@ -258,7 +263,7 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
                 ready = true;
                 try {
                     if (from > 0) m.seekTo(from);
-                    m.start(); call(m, "enableTone", 1);
+                    applyGain(); m.start(); call(m, "enableTone", 1);
                     if (m.getVideoWidth() > 0) standby.setVisibility(View.GONE);
                     vocal(deck.vocal); if (deck.tone != 0) tone(deck.tone);
                     if (deck.paused) m.pause();
@@ -296,7 +301,7 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
             List<Integer> a = new ArrayList<>(); MediaPlayer.TrackInfo[] t = mp.getTrackInfo();
             for (int i = 0; i < t.length; i++) if (t[i].getTrackType() == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO) a.add(i);
             if (a.size() > 1) { call(mp, "switchChannel", 2); mp.selectTrack(a.get(type)); }
-            else if (!call(mp, "switchChannel", type == 0 ? 1 : 0)) { log("沒有 switchChannel，改用左右音量"); mp.setVolume(type == 0 ? 0 : 1, type == 0 ? 1 : 0); }
+            else if (!call(mp, "switchChannel", type == 0 ? 1 : 0)) { log("沒有 switchChannel，改用左右音量"); { float g = muted ? 0 : (float) Math.pow(10, (gain - 20) * 2.2 / 20); mp.setVolume(type == 0 ? 0 : g, type == 0 ? g : 0); } }
         } catch (Exception e) { log("原唱伴唱 " + e); }
     }
     @Override public void swap(String no) { if (!swapped.remove(no)) swapped.add(no); sp.edit().putStringSet("swap", new HashSet<>(swapped)).apply(); }
@@ -308,13 +313,23 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
     }
 
     int volNow() { return Math.round(am.getStreamVolume(3) * 20f / am.getStreamMaxVolume(3)); }
-    @Override public int volume(int d) {
-        am.adjustStreamVolume(3, AudioManager.ADJUST_UNMUTE, 0);
-        int max = am.getStreamMaxVolume(3), step = Math.max(1, Math.round(max / 20f));
-        am.setStreamVolume(3, Math.max(0, Math.min(max, am.getStreamVolume(3) + d * step)), 0);
-        return volNow();
+    /** 播放器用自己的聲道（鬧鈴），跟原廠的音樂聲道分開，這樣才能只關掉原廠的聲音。 */
+    static final int CH = AudioManager.STREAM_ALARM;
+    int gain = 12; boolean muted;
+    void applyGain() {
+        try { if (am.getStreamVolume(CH) != am.getStreamMaxVolume(CH)) am.setStreamVolume(CH, am.getStreamMaxVolume(CH), 0); } catch (Exception e) { log("音量 " + e); }
+        if (mp != null && ready) try { float g = muted || gain <= 0 ? 0 : (float) Math.pow(10, (gain - 20) * 2.2 / 20); mp.setVolume(g, g); } catch (Exception ignored) { }
     }
-    @Override public boolean mute() { boolean m = !am.isStreamMute(3); am.adjustStreamVolume(3, m ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE, 0); return m; }
+    @Override public int volume(int d) { muted = false; gain = Math.max(0, Math.min(20, gain + d)); sp.edit().putInt("gain", gain).apply(); applyGain(); return gain; }
+    @Override public boolean mute() { muted = !muted; applyGain(); return muted; }
+    /** 原廠的聲音開關；原本的音量記下來，離開時還原。 */
+    void quiet(boolean on) {
+        try {
+            int v = am.getStreamVolume(3);
+            if (on) { if (v > 0) { if (!sp.contains("music")) sp.edit().putInt("music", v).commit(); am.setStreamVolume(3, 0, 0); } }
+            else if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", v), 0); sp.edit().remove("music").commit(); }
+        } catch (Exception e) { log("原廠聲音 " + e); }
+    }
 
     // ---------------- 手機指令 ----------------
     @Override public String handle(final String cmd, final Map<String, String> p) {
@@ -388,19 +403,35 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
     static final ComponentName VENDOR = new ComponentName("com.player.boxplayer.karaok", "com.player.boxplayer.karaok.MainActivity");
     void open(Intent i) { try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { log("開啟失敗 " + e); } }
 
-    void vendor() { busy = false; hide(); open(new Intent().setComponent(VENDOR)); }
-    void quit() { busy = false; hide(); Intent h = new Intent(Intent.ACTION_MAIN); h.addCategory(Intent.CATEGORY_HOME); open(h); stopSelf(); }
+    void vendor() { alone(); hide(); open(new Intent().setComponent(VENDOR)); }
+    void quit() { alone(); hide(); Intent h = new Intent(Intent.ACTION_MAIN); h.addCategory(Intent.CATEGORY_HOME); open(h); stopSelf(); }
 
-    /** 開：原廠在我們的畫面底下啟動。關：把自己的空白畫面叫回來，原廠一離開畫面就會自己結束。 */
-    @Override public void engine(boolean run) {
-        log(run ? "在底下啟動原廠軟體" : "讓原廠軟體結束");
-        if (run) { busy = true; open(new Intent().setComponent(VENDOR)); }
-        else { open(new Intent(this, Screen.class)); ui.postDelayed(new Runnable() { public void run() { busy = !fetch.wait.isEmpty(); } }, 4000); }
+    /** 在我們的畫面底下啟動原廠，先關掉它的聲音（它沒歌時會自己公播）。 */
+    @Override public void engine() {
+        lcd = prop("app.ktv.lcdprimary"); log("在底下啟動原廠軟體，螢幕標記 [" + lcd + "]");
+        busy = true; quiet(true); flipAt = System.currentTimeMillis() + 6000; open(new Intent().setComponent(VENDOR));
     }
-    /** 原廠引擎有沒有在收指令：看它的 UDP 19967 開了沒。 */
-    @Override public boolean alive() {
-        for (String f : new String[]{"/proc/net/udp", "/proc/net/udp6"}) try (BufferedReader r = new BufferedReader(new FileReader(f))) { String l; while ((l = r.readLine()) != null) { String[] a = l.trim().split("\\s+"); if (a.length > 1 && a[1].endsWith(":4DFF")) return true; } } catch (Exception ignored) { }
-        return false;
+    void watchUnder(long now) {
+        if (!busy) return;
+        quiet(true);
+        String p = prop("app.ktv.lcdprimary");
+        if (!under && flipAt > 0 && (!p.equals(lcd) || now > flipAt)) { log("螢幕標記 [" + lcd + "]→[" + p + "]，跟著對調"); lcd = p; under = true; flipAt = 0; closeTv(); openTv(); }
+    }
+    @Override public void post(Runnable r) { ui.post(r); }
+    @Override public void order(Deck.Song s) {
+        relay.add("/wechat_client/send_song", "{" + s.raw + ",\"songid\":" + J.q(s.no) + ",\"stop\":0,\"song_lib_id\":" + J.q(s.lib) + ",\"openid\":\"\",\"singer_name\":" + J.q(s.singer) + ",\"song_name\":" + J.q(s.name) + ",\"type\":0}", 80000);
+    }
+    /** 抓好後原廠會想自己播這首：把它切掉，免得白白佔資源。 */
+    @Override public void unorder(Deck.Song s, boolean playing) {
+        for (Relay.Task t : new ArrayList<>(relay.list)) if (t.path.endsWith("send_song") && t.body.contains(J.q(s.no))) { relay.list.remove(t); return; }
+        relay.add("/wechat_client/areadysong", "{" + s.raw + ",\"msgtype\":\"order_del\",\"songid\":" + J.q(s.no) + "}", 12000);
+        if (playing) relay.add("/wechat_client/send_remote", "{" + s.raw + ",\"number\":\"1\",\"vername\":\"jlink\"}", 20000);
+    }
+    @Override public String ask() { return relay.ask(); }
+    @Override public String asked(String id, String st, String msg) {
+        int n = Deck.num(id, 0);
+        if (st.isEmpty()) return relay.claim(n) ? Deck.ok("") : Deck.bad("別支手機已經在送了");
+        relay.result(n, Deck.num(st, 0), "手機代送 " + msg); return Deck.ok("");
     }
 
     static String clock(int ms) { int s = ms / 1000; return s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60; }
@@ -410,7 +441,7 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
         if (bar == null || fetch == null) { ui.postDelayed(this, 500); return; }
         int d = dur(), p = pos();
         if (!dragging) { bar.setProgress(d > 0 ? (int) (1000L * p / d) : 0); times.setText(d > 0 ? clock(p) + " / " + clock(d) : ""); }
-        if (beat % 2 == 0) { boolean w = !fetch.wait.isEmpty(); if (deck.on) fetch.tick(System.currentTimeMillis()); if (w) changed(); }
+        if (beat % 2 == 0) { boolean w = !fetch.wait.isEmpty(); long now = System.currentTimeMillis(); if (deck.on) { watchUnder(now); fetch.tick(now); relay.tick(now); } if (w) changed(); }
         if (++beat % 10 == 0) {
             paintQr();
             if (deck.on && built && wins.size() < 2 && ((DisplayManager) getSystemService(DISPLAY_SERVICE)).getDisplays().length > 1 && retry++ < 3) again();

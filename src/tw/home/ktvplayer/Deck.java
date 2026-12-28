@@ -5,7 +5,7 @@ import java.util.*;
 /** 點歌清單與指令。不碰 Android，方便在電腦上測試。所有方法都在同一條執行緒呼叫。 */
 class Deck {
     static class Song {
-        String no = "", name = "", singer = "", tv = "", tvs = ""; long id; // tv＝電視上顯示的繁體歌名、歌手
+        String no = "", name = "", singer = "", tv = "", tvs = "", raw = "", lib = ""; long id; // tv＝電視上顯示的繁體歌名、歌手
         String json(boolean local) { return "{\"ID\":" + id + ",\"song_no\":" + J.q(no) + ",\"song_name\":" + J.q(name) + ",\"singer_name\":" + J.q(singer) + ",\"localexist\":" + (local ? 1 : 0) + "}"; }
     }
     interface Out {
@@ -24,6 +24,8 @@ class Deck {
         void swap(String no);
         String fetch(Song s);       // 排入下載；null＝成功
         boolean unfetch(String no);
+        String ask();               // 要請手機代送的雲端指令
+        String asked(String id, String status, String msg); // 手機認領（status 空白）或回報結果
         String waiting();           // 下載中的歌（JSON 陣列）
     }
 
@@ -94,7 +96,7 @@ class Deck {
     String state() {
         Song s = now();
         return "{\"app\":\"ktvplayer\",\"v\":1,\"on\":" + on + ",\"seq\":" + seq + ",\"no\":" + J.q(s == null ? "" : s.no) + ",\"id\":" + (s == null ? 0 : s.id)
-            + ",\"pos\":" + out.pos() + ",\"dur\":" + out.dur() + ",\"paused\":" + paused + ",\"vocal\":" + vocal + ",\"tone\":" + tone + ",\"vol\":" + vol + ",\"muted\":" + muted + ",\"n\":" + list.size() + ",\"wait\":" + out.waiting() + ",\"err\":" + J.q(err) + "}";
+            + ",\"pos\":" + out.pos() + ",\"dur\":" + out.dur() + ",\"paused\":" + paused + ",\"vocal\":" + vocal + ",\"tone\":" + tone + ",\"vol\":" + vol + ",\"muted\":" + muted + ",\"n\":" + list.size() + ",\"ask\":" + out.ask() + ",\"wait\":" + out.waiting() + ",\"err\":" + J.q(err) + "}";
     }
 
     String handle(String cmd, Map<String, String> p) {
@@ -115,6 +117,7 @@ class Deck {
                 if (s.name.isEmpty()) s.name = "歌號 " + no;
                 s.tv = J.s(p, "tv_name").isEmpty() ? s.name : J.s(p, "tv_name"); s.tvs = J.s(p, "tv_singer").isEmpty() ? s.singer : J.s(p, "tv_singer");
                 if (!out.has(no)) {
+                    s.raw = "\"mac\":" + J.q(J.s(p, "mac")) + ",\"roomid\":" + J.q(J.s(p, "roomid")) + ",\"model\":" + J.q(J.s(p, "model")) + ",\"set_lang\":1"; s.lib = J.s(p, "song_lib_id");
                     s.id = ++next; String why = out.fetch(s); if (why != null) return bad(why);
                     out.say("開始下載　" + s.tv); touch(); return ok(",\"wait\":1");
                 }
@@ -132,6 +135,7 @@ class Deck {
                 touch();
                 return ok("");
             }
+            case "asked": return out.asked(J.s(p, "id"), J.s(p, "status"), J.s(p, "message"));
             case "send_remote": return key(num(J.s(p, "number"), 0));
             case "seek": {
                 if (now() == null) return bad("現在沒有在播歌");
