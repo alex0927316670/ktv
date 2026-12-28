@@ -22,6 +22,9 @@ class Deck {
         void say(String s);
         void changed();
         void swap(String no);
+        String fetch(Song s);       // 排入下載；null＝成功
+        boolean unfetch(String no);
+        String waiting();           // 下載中的歌（JSON 陣列）
     }
 
     final List<Song> list = new ArrayList<>(), sung = new ArrayList<>();
@@ -91,7 +94,7 @@ class Deck {
     String state() {
         Song s = now();
         return "{\"app\":\"ktvplayer\",\"v\":1,\"on\":" + on + ",\"seq\":" + seq + ",\"no\":" + J.q(s == null ? "" : s.no) + ",\"id\":" + (s == null ? 0 : s.id)
-            + ",\"pos\":" + out.pos() + ",\"dur\":" + out.dur() + ",\"paused\":" + paused + ",\"vocal\":" + vocal + ",\"tone\":" + tone + ",\"vol\":" + vol + ",\"muted\":" + muted + ",\"n\":" + list.size() + ",\"err\":" + J.q(err) + "}";
+            + ",\"pos\":" + out.pos() + ",\"dur\":" + out.dur() + ",\"paused\":" + paused + ",\"vocal\":" + vocal + ",\"tone\":" + tone + ",\"vol\":" + vol + ",\"muted\":" + muted + ",\"n\":" + list.size() + ",\"wait\":" + out.waiting() + ",\"err\":" + J.q(err) + "}";
     }
 
     String handle(String cmd, Map<String, String> p) {
@@ -107,11 +110,14 @@ class Deck {
         switch (cmd) {
             case "send_song": {
                 if (!no.matches("[A-Za-z0-9_]{1,24}")) return bad("歌號不對");
-                if (!out.has(no)) return bad("這首還沒下載到主機，請先回原廠軟體點一次");
-                if (!J.s(p, "mac").isEmpty()) { mac = J.s(p, "mac"); room = J.s(p, "roomid"); model = J.s(p, "model"); }
+                                if (!J.s(p, "mac").isEmpty()) { mac = J.s(p, "mac"); room = J.s(p, "roomid"); model = J.s(p, "model"); }
                 Song s = new Song(); s.no = no; s.name = J.s(p, "song_name"); s.singer = J.s(p, "singer_name");
                 if (s.name.isEmpty()) s.name = "歌號 " + no;
                 s.tv = J.s(p, "tv_name").isEmpty() ? s.name : J.s(p, "tv_name"); s.tvs = J.s(p, "tv_singer").isEmpty() ? s.singer : J.s(p, "tv_singer");
+                if (!out.has(no)) {
+                    s.id = ++next; String why = out.fetch(s); if (why != null) return bad(why);
+                    out.say("開始下載　" + s.tv); touch(); return ok(",\"wait\":1");
+                }
                 boolean first = list.isEmpty();
                 add(s);
                 if (!first) out.say("已點歌　" + s.tv);
@@ -119,6 +125,7 @@ class Deck {
             }
             case "areadysong": {
                 int i = find(no);
+                if (i < 0 && J.s(p, "msgtype").equals("order_del") && out.unfetch(no)) { touch(); return ok(""); }
                 if (i < 0) return bad("清單裡找不到這首");
                 Song s = list.remove(i);
                 if (J.s(p, "msgtype").equals("order_insert")) { list.add(1, s); out.say("已插播　" + s.tv); }

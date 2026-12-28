@@ -10,19 +10,20 @@ import android.os.*;
 import android.text.TextUtils;
 import android.view.*;
 import android.widget.*;
+import java.io.*;
 import java.net.*;
 import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.concurrent.*;
 
-public class MainActivity extends Activity implements Deck.Out, Http.App {
-    static final String VER = "1.3";
+public class MainActivity extends Activity implements Deck.Out, Http.App, Fetch.Host {
+    static final String VER = "1.4";
     static final int BG = 0xff160d20, PINK = 0xffff3d8b, GOLD = 0xffffcf33, PANEL = 0xff2a1d38;
     final Handler ui = new Handler(Looper.getMainLooper());
     final Lib lib = new Lib();
     final Deck deck = new Deck(this);
     final ArrayDeque<String> logs = new ArrayDeque<>();
-    final Vendor watch = new Vendor();
+    Fetch fetch;
     final Set<String> swapped = new HashSet<>();
     Http http;
     SharedPreferences sp;
@@ -34,7 +35,7 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
     // 電視
     Presentation tv; boolean built; View panel; float den; SurfaceHolder holder; View standby; TextView banner, note, stTitle; ImageView stQr; FrameLayout inline;
     // 主機觸控畫面
-    TextView title, times, info, queueT; SeekBar bar; Button playB, vocalB, testB; boolean dragging; String shownUrl = "";
+    TextView title, times, info, queueT; SeekBar bar; Button playB, vocalB; boolean dragging; String shownUrl = "";
 
     int dp(float v) { return Math.round(v * den); }
 
@@ -46,6 +47,7 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         swapped.addAll(sp.getStringSet("swap", new HashSet<String>()));
         deck.load(sp.getString("deck", ""));
+        fetch = new Fetch(this, Fetch.mac());
         deck.vol = volNow();
         den = getResources().getDisplayMetrics().density;
         http = new Http(this); http.start();
@@ -56,7 +58,6 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
             ui.post(new Runnable() { public void run() { changed(); if (mp == null && deck.on) play(deck.now()); } });
         } }.start();
         ((DisplayManager) getSystemService(DISPLAY_SERVICE)).registerDisplayListener(dl, ui);
-        watch.app = this; watch.start();
         ui.post(tick);
     }
 
@@ -74,14 +75,17 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
     @Override protected void onDestroy() {
         ui.removeCallbacksAndMessages(null);
         ((DisplayManager) getSystemService(DISPLAY_SERVICE)).unregisterDisplayListener(dl);
-        watch.app = null; http.close(); super.onDestroy();
+        http.close(); super.onDestroy();
     }
 
     @Override public void onBackPressed() { moveTaskToBack(true); }
 
     void log(final String s) {
         String l = new SimpleDateFormat("MM/dd HH:mm:ss", Locale.US).format(new Date()) + "  " + s;
-        synchronized (logs) { logs.add(l); while (logs.size() > 300) logs.poll(); }
+        synchronized (logs) {
+            logs.add(l); while (logs.size() > 300) logs.poll();
+            try { File f = new File(getFilesDir(), "log.txt"); if (f.length() > 200000) f.renameTo(new File(getFilesDir(), "old.txt")); try (FileWriter w = new FileWriter(f, true)) { w.write(l + "\n"); } } catch (Exception ignored) { }
+        }
         android.util.Log.i("ktvplayer", l);
     }
 
@@ -290,8 +294,30 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
         ui.post(f);
         try { return f.get(3, TimeUnit.SECONDS); } catch (Exception e) { log("指令 " + cmd + " 失敗 " + e); return Deck.bad("主機忙碌中，請再試一次"); }
     }
-    @Override public byte[] report() { return Vendor.report(this, log()); }
-    @Override public String log() { synchronized (logs) { return TextUtils.join("\n", logs); } }
+    /** 存在檔案裡，播放器被系統關掉也看得到之前的記錄。 */
+    @Override public String log() {
+        synchronized (logs) { try (DataInputStream in = new DataInputStream(new FileInputStream(new File(getFilesDir(), "log.txt")))) { byte[] b = new byte[in.available()]; in.readFully(b); return "播放器 " + VER + "\n" + new String(b, "UTF-8"); } catch (Exception e) { return TextUtils.join("\n", logs); } }
+    }
+
+    // ---------------- 下載（由原廠軟體執行） ----------------
+    String base() { return lib.root.isEmpty() ? Lib.ROOTS[0] : lib.root; }
+    @Override public File done(String no) { File t = temp(no); if (t.exists() && t.lastModified() > System.currentTimeMillis() - 5000) return null; String p = lib.find(no); return p == null ? null : new File(p); }
+    @Override public File temp(String no) { return new File(base() + "/cloud/" + no + ".jlv.tmp"); }
+    @Override public void ready(Deck.Song s) { say("下載完成　" + s.tv); deck.add(s); }
+    @Override public void fail(Deck.Song s, String why) { log("下載失敗 " + s.no + " " + s.name + "：" + why); say(why + "　" + s.tv); deck.err = s.tv + "：" + why; deck.touch(); }
+    @Override public long used(long add) {
+        String d = new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date());
+        long n = d.equals(sp.getString("dlDay", "")) ? sp.getLong("dlSize", 0) : 0;
+        if (add > 0) { n += add; sp.edit().putString("dlDay", d).putLong("dlSize", n).apply(); }
+        return n;
+    }
+    @Override public String fetch(Deck.Song s) { return fetch.add(s); }
+    @Override public boolean unfetch(String no) { return fetch.remove(no); }
+    @Override public String waiting() {
+        StringBuilder b = new StringBuilder("[");
+        for (Deck.Song s : fetch.wait) b.append(b.length() > 1 ? "," : "").append("{\"no\":").append(J.q(s.no)).append(",\"name\":").append(J.q(s.tv)).append(",\"singer\":").append(J.q(s.tvs)).append(",\"mb\":").append(s == fetch.cur ? fetch.mb() : 0).append("}");
+        return b + "]";
+    }
 
     // ---------------- 主機觸控畫面 ----------------
     Context cx;
@@ -326,26 +352,9 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
         });
         row(r, 72, bt("倒退 30 秒", PANEL, by(-30)), bt("倒退 10 秒", PANEL, by(-10)), playB = key("暫停", PINK, 2), bt("快轉 10 秒", PANEL, by(10)), bt("快轉 30 秒", PANEL, by(30)), key("切歌", 0xffb3261e, 1));
         row(r, 72, vocalB = key("伴唱", 0xff1f8a5b, 6), key("重唱", PANEL, 10), key("降調", PANEL, 11), key("原調", PANEL, 12), key("升調", PANEL, 13), key("音量 −", PANEL, 4), key("音量 ＋", PANEL, 3));
-        row(r, 60, key("原唱伴唱相反", PANEL, 20), bt("回原廠軟體", PANEL, new View.OnClickListener() { public void onClick(View v) { vendor(); } }), bt("電視主機對調", PANEL, new View.OnClickListener() { public void onClick(View v) { ui.post(new Runnable() { public void run() { flipNow(); } }); } }), testB = bt("下載測試", PANEL, new View.OnClickListener() { public void onClick(View v) { cloudTest(); } }), bt("結束播放器", PANEL, new View.OnClickListener() { public void onClick(View v) { finish(); } }));
+        row(r, 60, key("原唱伴唱相反", PANEL, 20), bt("回原廠軟體", PANEL, new View.OnClickListener() { public void onClick(View v) { vendor(); } }), bt("電視主機對調", PANEL, new View.OnClickListener() { public void onClick(View v) { ui.post(new Runnable() { public void run() { flipNow(); } }); } }), bt("結束播放器", PANEL, new View.OnClickListener() { public void onClick(View v) { finish(); } }));
         inline.setVisibility(View.GONE);
         return r;
-    }
-
-    /** 只抓 2MB，不寫入硬碟。 */
-    void cloudTest() {
-        testB.setEnabled(false); queueT.setText("下載測試中…");
-        final StringBuilder b = new StringBuilder();
-        new Thread() { public void run() {
-            Cloud.Say o = new Cloud.Say() { public void p(final String s) { log(s); ui.post(new Runnable() { public void run() { b.append(s).append('\n'); queueT.setText(b); } }); } };
-            String no = null;
-            for (String n : new String[]{"1088461", "1086089", "9000032", "11007547"}) if (lib.find(n) != null) { no = n; break; }
-            for (String l : Vendor.about(MainActivity.this)) o.p(l);
-            if (no == null) o.p("歌曲還沒讀取完，請稍後再試"); else try {
-                LinkedHashSet<String> hs = new LinkedHashSet<>(Vendor.hosts); hs.add(Cloud.server());
-                for (String h : hs) if (Cloud.test(Cloud.mac(), h, Cloud.PORT, no, lib.find(no), o)) break;
-            } catch (Throwable e) { o.p("測試中斷 " + e); }
-            ui.post(new Runnable() { public void run() { testB.setEnabled(true); } });
-        } }.start();
     }
 
     void vendor() {
@@ -358,9 +367,10 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
 
     int beat, retry;
     final Runnable tick = new Runnable() { public void run() {
-        if (bar == null) { ui.postDelayed(this, 500); return; }
+        if (bar == null || fetch == null) { ui.postDelayed(this, 500); return; }
         int d = dur(), p = pos();
         if (!dragging) { bar.setProgress(d > 0 ? (int) (1000L * p / d) : 0); times.setText(d > 0 ? clock(p) + " / " + clock(d) : ""); }
+        if (beat % 2 == 0) { boolean w = !fetch.wait.isEmpty(); if (deck.on) fetch.tick(System.currentTimeMillis()); if (w) changed(); }
         if (++beat % 10 == 0) {
             paintQr();
             if (deck.on && built && (tv == null ? ((DisplayManager) getSystemService(DISPLAY_SERVICE)).getDisplays().length > 1 && retry++ < 3 : !tv.isShowing())) again();
@@ -376,6 +386,7 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
         playB.setText(deck.paused ? "播放" : "暫停"); vocalB.setText(deck.vocal == 0 ? "現在：原唱" : "現在：伴唱");
         StringBuilder b = new StringBuilder();
         for (int i = 1; i < deck.list.size(); i++) b.append(i).append("　").append(deck.list.get(i).tv).append("　").append(deck.list.get(i).tvs).append('\n');
+        for (Deck.Song w : fetch.wait) b.append(w == fetch.cur ? "下載中 " + (fetch.mb() > 0 ? fetch.mb() + "MB" : "…") : "等待下載").append("　").append(w.tv).append("　").append(w.tvs).append('\n');
         queueT.setText(b.length() == 0 ? "沒有待播的歌" : b);
         paintQr();
     }
