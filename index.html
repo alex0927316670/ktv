@@ -540,6 +540,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
     <div class="lpage" id="lpOther"><div id="lOther"></div></div>
   </div>
 
+  <div id="bxBar" hidden><span id="bxA"></span><input type="range" id="bxR" min="0" max="1000" value="0" aria-label="播放進度"><span id="bxB"></span></div>
   <div class="lb" id="lBar"></div>
 </div>
 <div class="ctoast" id="cToast"></div>
@@ -621,6 +622,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .lpm{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
 .lpm[hidden]{display:none}
 #skP{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--skb,180px) + 8px);z-index:60;box-sizing:border-box;width:min(420px,calc(100% - 24px));background:#241a2e;color:#fff;border:2px solid #1f8a5b;border-radius:18px;padding:10px 14px 14px;box-shadow:0 10px 40px #000a;-webkit-user-select:none;user-select:none}
+body.bxon #land{grid-template-rows:auto minmax(0,1fr) auto auto}#bxBar{display:flex;align-items:center;gap:10px;padding:0 12px;height:34px;background:#241a2e;color:#ffcf33;font-size:14px;font-variant-numeric:tabular-nums}#bxBar[hidden]{display:none}#bxR{flex:1;min-width:0;height:34px;margin:0;accent-color:#ff3d8b;touch-action:none}
 #skP[hidden]{display:none}#skP .skh{display:flex;align-items:center;justify-content:space-between;font-size:18px;font-weight:700}
 #skX{width:44px;height:44px;margin-right:-8px;border:0;border-radius:50%;background:transparent;color:#fff;font-size:24px;cursor:pointer}
 #skG{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#skG button{min-height:60px;padding:0 2px;white-space:nowrap;border:0;border-radius:14px;color:#fff;background:#7b5cff;font:inherit;font-size:17px;font-weight:700;cursor:pointer;touch-action:manipulation}#skG button.f{background:#ff3d8b}
@@ -669,6 +671,9 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
       <div id="devOff" hidden>
         <p class="big">請已經連上的朋友打開他的「設定 → 點歌機連線」，用你的手機相機掃他畫面上的 QR code；或點他傳給你的連結。</p>
       </div>
+      <div class="bxs"><p class="big"><b>我的 KTV 播放器</b>　<span id="bxSt"></span></p>
+        <p>主機打開「KTV 播放器」後，輸入主機畫面上的位址，或用手機掃電視上的 QR code。瀏覽器問要不要存取區域網路時，請按「允許」。</p>
+        <div class="row ix"><input id="bxIp" inputmode="decimal" placeholder="例如 192.168.10.124" autocomplete="off"><button class="add" id="bxGo">連接</button></div></div>
       <details class="adv"><summary>進階：手動輸入</summary>
         <p id="devIdTxt"></p>
         <p>貼上電視 QR code 開出來的網址，或輸入 MAC 和房號（中間空一格）。</p>
@@ -848,8 +853,10 @@ function parseUrl(u){
   }catch(e){return null}
 }
 /* 也可用網址 #cfg=<QR 網址> 一次帶入設定 */
+let bxNew='';
+if(location.hash.startsWith('#box=')){bxNew=location.hash.slice(5);history.replaceState(history.state,'',location.pathname+location.search)}
 if(location.hash.startsWith('#cfg=')){
-  const d=parseUrl(decodeURIComponent(location.hash.slice(5)));
+  const hv=decodeURIComponent(location.hash.slice(5)),d=parseUrl(hv);bxNew=(hv.match(/[&?]box=([\d.]+)/)||[])[1]||'';
   if(d){dev=d;store.set('ktv.dev',d);setTimeout(()=>{try{toast('已連上點歌機，可以開始點歌了')}catch(e){}},800)}
   history.replaceState(history.state,'',location.pathname+location.search);
 }
@@ -890,6 +897,7 @@ async function dbTrim(){try{Object.keys(localStorage).filter(x=>x.startsWith('kc
 setTimeout(dbTrim,8000);
 const okData=d=>{if(!d||d.status!==200)return false;const r=d.result||{};return !Array.isArray(r.items)||r.items.length>0};
 async function get(path,params){
+  {const bc=bxPath(path);if(bc)return bxReq(bc)}
   const u=new URL(API+path);
   for(const [k,v] of Object.entries({...base(),...params}))u.searchParams.set(k,v);
   if(/areadysong_list/.test(path))return (await fetch(u)).json();
@@ -905,7 +913,48 @@ async function get(path,params){
   memo.set(key,{t:Date.now(),p});p.catch(()=>memo.delete(key));
   return p;
 }
+/* ---- 我的 KTV 播放器（主機上自己的 APK）：開著就直接連它，沒開就照舊走原廠雲端 ---- */
+const PRIV=/^(10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+$/;
+let bxIp=store.get('ktv.box',''),bx=null,bxAt=0,bxSeq=-1,bxDrag=false,bxT=0;
+const bxOn=()=>!!bx&&bx.on;
+async function bxReq(cmd,body,ms=4000){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+  try{const r=await fetch(`http://${bxIp}:8898/${cmd}`,{targetAddressSpace:'local',cache:'no-store',signal:c.signal,...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});return await r.json()}finally{clearTimeout(t)}
+}
+function bxPos(){return bx?Math.min(bx.dur,bx.pos+(bx.paused?0:Date.now()-bxAt)):0}
+const bxClk=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function bxPaint(){
+  const b=$('bxBar'),v=bxOn()&&bx.dur>0,st=$('bxSt');
+  if(b.hidden===v){b.hidden=!v;document.body.classList.toggle('bxon',v)}
+  if(v){const p=bxDrag?bx.dur*$('bxR').value/1000:bxPos();$('bxA').textContent=bxClk(p);$('bxB').textContent=bxClk(bx.dur);if(!bxDrag)$('bxR').value=Math.round(p/bx.dur*1000)}
+  if(st){st.textContent=!bxIp?'尚未連接':bxOn()?'已連上':bx?'播放器沒有開在前面，目前用原廠':'連不到，目前用原廠';st.className=bxOn()?'ok':''}
+}
+function bxTake(j){
+  if(!j||j.app!=='ktvplayer')throw 0;
+  const was=bxOn();bx=j;bxAt=Date.now();
+  if(j.on){const k=j.no;nowId=k;paused=j.paused?k:'';tune={p:j.tone,id:k,t:Date.now(),s:Date.now()};paintTune();paintPlay();paintVocal()}
+  if(was!==bxOn()){qLast=null;paintVocal();if(!j.on){tune={p:0,id:'',t:0,s:0};paintTune()}}
+  if(was!==bxOn()||(j.on&&j.seq!==bxSeq)){bxSeq=j.seq;refreshCount()}
+}
+async function bxPoll(){
+  clearTimeout(bxT);
+  if(bxIp&&!document.hidden){try{bxTake(await bxReq('state',null,2500));bxPoll.f=0}catch(e){if(++bxPoll.f>=2&&bx){const was=bxOn();bx=null;bxSeq=-1;if(was){tune={p:0,id:'',t:0,s:0};paintTune();paintVocal();qLast=null;refreshCount()}}}bxPaint()}
+  if(bxIp)bxT=setTimeout(bxPoll,bxOn()?1500:bx?4000:15000);
+}
+bxPoll.f=0;
+function paintVocal(){const b=$('lBar').querySelector('[data-r="6"] span'),l=bxOn()?(bx.vocal?'伴唱中':'原唱中'):SHORT['6'];if(b&&b.textContent!==l)b.textContent=l}
+async function bxLink(ip){
+  ip=String(ip||'').trim().replace(/^https?:\/\//,'').replace(/[:/].*$/,'');
+  if(!PRIV.test(ip)){toast('位址不對，要像 192.168.10.124');return}
+  bxIp=ip;store.set('ktv.box',ip);$('bxIp').value=ip;toast('連接中…');
+  try{bxTake(await bxReq('state',null,20000));toast(bxOn()?'已連上播放器':'找到主機，但播放器沒有開在前面')}
+  catch(e){bx=null;toast('連不到播放器：請確認在同一個 WiFi，而且已按「允許」')}
+  bxPaint();bxPoll();
+}
+/* 原廠的指令名稱，播放器全部照收；回傳 null 表示要走原廠 */
+function bxPath(path){return bxOn()?(path.match(/(send_song|areadysong_list|areadysong|send_remote)$/)||[])[1]:null}
 async function post(path,body){
+  const bc=bxPath(path);if(bc){const j=await bxReq(bc,bc==='send_song'?{...body,tv_name:T(cleanT(body)),tv_singer:T(body.singer_name||'')}:body);bxT&&clearTimeout(bxT);bxT=setTimeout(bxPoll,250);return j}
   const r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({set_lang:1,...body})});
   return r.json();
 }
@@ -2258,6 +2307,7 @@ $('miTone').onclick=e=>{e.stopPropagation();store.set('ktv.toneAuto',toneAuto()?
 /* 換歌了：這支手機調過的升降調送一次「原調」給主機；沒送成功就等下次檢查再送 */
 let toneBusy=false,toneGone=0;
 async function toneCheck(id){
+  if(bxOn())return; /* 播放器換歌時自己會回原調 */
   if(!tune.p||toneBusy)return;
   if(!tune.id){if(id){tune.id=id;paintTune()}return}
   if(id===tune.id){toneGone=0;tune.s=Date.now();paintTune();return}
@@ -2297,13 +2347,19 @@ $('lBar').addEventListener('contextmenu',e=>e.preventDefault());
 $('skX').onclick=()=>skShow(false);
 $('skP').addEventListener('contextmenu',e=>e.preventDefault());
 $('skG').onclick=e=>{const b=e.target.closest('button');if(!b||skBusy)return;
-  if(/iPhone|iPad|Macintosh|Windows/.test(navigator.userAgent)){$('skM').textContent='快轉、倒退只有 Android 手機或平板能用';return}
+  if(!bxOn()&&/iPhone|iPad|Macintosh|Windows/.test(navigator.userAgent)){$('skM').textContent='快轉、倒退只有 Android 手機或平板能用';return}
+  if(bxOn()){bxReq('seek',{by:b.dataset.s}).then(j=>{if(j.status!==200)toast(T(j.message))}).catch(()=>toast('連不到播放器')).then(()=>bxPoll());return}
   const s=+b.dataset.s,ms=(s>0?3600:4100)+(Math.abs(s)/10-1)*500;let left=false;const mark=()=>{left=true};
   addEventListener('blur',mark);document.addEventListener('visibilitychange',mark);
   skBusy=1;$('skG').classList.add('busy');b.classList.add('on');$('skM').textContent=(s>0?'快轉':'倒退')+` ${Math.abs(s)} 秒中，請稍候…`;
   location.href='ktvremote://seek/'+s;
   const end=m=>{removeEventListener('blur',mark);document.removeEventListener('visibilitychange',mark);skBusy=0;$('skG').classList.remove('busy');b.classList.remove('on');$('skM').textContent=m};
   setTimeout(()=>{if(!left&&document.hasFocus())end('沒反應？這支手機要先安裝「KTV 快進遙控」1.7 版');else setTimeout(()=>end(''),Math.max(0,ms-1500))},1500)};
+$('bxR').oninput=()=>{bxDrag=true;bxPaint()};
+$('bxR').onchange=async()=>{if(!bxOn())return;const to=Math.round(bx.dur*$('bxR').value/1000);bx.pos=to;bxAt=Date.now();bxDrag=false;bxPaint();try{await bxReq('seek',{to})}catch(e){toast('連不到播放器')}bxPoll()};
+$('bxGo').onclick=()=>bxLink($('bxIp').value);$('bxIp').value=bxIp;
+setInterval(()=>{if(bxOn()&&!document.hidden)bxPaint()},500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&bxIp)bxPoll()});
 $('lBar').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;
   if(skLong){skLong=false;return}
@@ -2347,7 +2403,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261228025317';
+const BUILD='20261229005826';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
@@ -2584,6 +2640,7 @@ async function init(){
   landInit();
 }
 init().then(navInit,navInit);
+if(bxNew)bxLink(bxNew);else if(bxIp)bxPoll();bxPaint();
 setInterval(()=>{if(!document.hidden)refreshCount()},15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCount()});
 }
