@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 
 /** 播放器本體。做成服務＋最上層視窗：下載時原廠軟體在底下跑，畫面和播放都不中斷。 */
 public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.Host, Relay.Host {
-    static final String VER = "1.6";
+    static final String VER = "1.7";
     static final int BG = 0xff160d20, PINK = 0xffff3d8b, GOLD = 0xffffcf33, PANEL = 0xff2a1d38;
     final Handler ui = new Handler(Looper.getMainLooper());
     final Lib lib = new Lib();
@@ -75,9 +75,22 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
     /** 底下的空白畫面（Screen）打開時顯示，被別的程式蓋掉時收起；下載中是原廠在底下跑，不收。 */
     @Override public int onStartCommand(Intent i, int f, int id) {
         boolean show = i != null && i.getBooleanExtra("show", false);
-        if (show) { if (busy) { log("原廠已離開"); alone(); if (deck.on) { closeTv(); openTv(); } } show(); } else if (!busy) hide();
+        if (show) {
+            if (busy) { log("原廠已離開"); alone(); if (deck.on) { closeTv(); openTv(); } }
+            show(); ui.removeCallbacks(bring); ui.postDelayed(bring, 1500);
+        } else if (!busy) { ui.removeCallbacks(bring); hide(); }
         return START_NOT_STICKY;
     }
+    /** 播放器一打開就把原廠帶到底下待命；一直起不來就不再試，已下載的歌照樣能唱。 */
+    int starts; long firstStart;
+    final Runnable bring = new Runnable() { public void run() {
+        if (!deck.on || busy) return;
+        long now = System.currentTimeMillis();
+        if (now - firstStart > 600000) { firstStart = now; starts = 0; }
+        if (++starts > 3) { log("原廠一直離開，不再啟動；這次只能唱已下載的歌"); return; }
+        engine(); fetch.upAt = now;
+    } };
+
     /** 原廠不在底下了：聲音還原、螢幕換回來。 */
     void alone() { busy = under = false; flipAt = 0; fetch.upAt = 0; quiet(false); }
     static String prop(String k) { try { return String.valueOf(Class.forName("android.os.SystemProperties").getMethod("get", String.class).invoke(null, k)); } catch (Throwable e) { return ""; } }
@@ -220,7 +233,7 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
         String ip = ip(), u = Http.SITE + "/ktv/#";
         u += deck.mac.isEmpty() ? "box=" + ip : "cfg=mac=" + deck.mac + "&id=" + deck.room + "&model=" + deck.model + "&box=" + ip;
         info.setText((ip.isEmpty() ? "沒有連上網路" : "播放器 " + VER + "　主機位址 " + ip) + "　" + (lib.map.isEmpty() ? "讀取歌曲中…" : lib.map.size() + " 首歌") + (http == null || http.err.isEmpty() ? "" : "　連線服務錯誤：" + http.err));
-        if (stTitle != null) stTitle.setText(ip.isEmpty() ? "主機沒有連上網路" : lib.map.isEmpty() ? "讀取歌曲中…" : "手機掃描點歌");
+        if (stTitle != null) stTitle.setText(ip.isEmpty() ? "主機沒有連上網路" : lib.map.isEmpty() ? "讀取歌曲中…" : busy && !under ? "準備中，請稍候…" : "手機掃描點歌");
         if (u.equals(shownUrl) || stQr == null) return;
         shownUrl = u;
         try {
@@ -249,6 +262,7 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
         if (holder == null) return;
         ui.removeCallbacks(hideBanner);
         if (s == null) { standby.setVisibility(View.VISIBLE); banner.setVisibility(View.GONE); return; }
+        if (busy && !under) { standby.setVisibility(View.VISIBLE); return; } // 原廠正在啟動，螢幕對調完會自動開始
         final String path = lib.find(s.no);
         if (path == null && lib.map.isEmpty()) return; // 硬碟還沒準備好，掃完會再播
         if (path == null) { later(my, "找不到檔案"); return; }
@@ -347,7 +361,12 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
     @Override public File done(String no) { File t = temp(no); if (t.exists() && t.lastModified() > System.currentTimeMillis() - 5000) return null; String p = lib.find(no); return p == null ? null : new File(p); }
     @Override public File temp(String no) { return new File(base() + "/cloud/" + no + ".jlv.tmp"); }
     @Override public void ready(Deck.Song s) { say("下載完成　" + s.tv); deck.add(s); }
-    @Override public void fail(Deck.Song s, String why) { log("下載失敗 " + s.no + " " + s.name + "：" + why); say(why + "　" + s.tv); deck.err = s.tv + "：" + why; deck.touch(); }
+    void newest() {
+        File[] f = new File(base(), "cloud").listFiles(); if (f == null) { log("看不到下載資料夾"); return; }
+        Arrays.sort(f, new Comparator<File>() { public int compare(File a, File b) { return Long.compare(b.lastModified(), a.lastModified()); } });
+        for (int i = 0; i < Math.min(3, f.length); i++) log("  最近的檔案 " + f[i].getName() + " " + (f[i].length() >> 20) + "MB " + new SimpleDateFormat("MM/dd HH:mm", Locale.US).format(new Date(f[i].lastModified())));
+    }
+    @Override public void fail(Deck.Song s, String why) { newest(); log("下載失敗 " + s.no + " " + s.name + "：" + why); say(why + "　" + s.tv); deck.err = s.tv + "：" + why; deck.touch(); }
     @Override public long used(long add) {
         String d = new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date());
         long n = d.equals(sp.getString("dlDay", "")) ? sp.getLong("dlSize", 0) : 0;
@@ -393,9 +412,9 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
             public void onStartTrackingTouch(SeekBar b) { dragging = true; }
             public void onStopTrackingTouch(SeekBar b) { dragging = false; deck.seek((int) ((long) dur() * b.getProgress() / 1000)); }
         });
-        row(r, 72, bt("倒退 30 秒", PANEL, by(-30)), bt("倒退 10 秒", PANEL, by(-10)), playB = key("暫停", PINK, 2), bt("快轉 10 秒", PANEL, by(10)), bt("快轉 30 秒", PANEL, by(30)), key("切歌", 0xffb3261e, 1));
-        row(r, 72, vocalB = key("伴唱", 0xff1f8a5b, 6), key("重唱", PANEL, 10), key("降調", PANEL, 11), key("原調", PANEL, 12), key("升調", PANEL, 13), key("音量 −", PANEL, 4), key("音量 ＋", PANEL, 3));
-        row(r, 60, key("原唱伴唱相反", PANEL, 20), bt("回原廠軟體", PANEL, new View.OnClickListener() { public void onClick(View v) { vendor(); } }), bt("電視主機對調", PANEL, new View.OnClickListener() { public void onClick(View v) { ui.post(new Runnable() { public void run() { flipNow(); } }); } }), bt("結束播放器", PANEL, new View.OnClickListener() { public void onClick(View v) { quit(); } }));
+        row(r, 80, playB = key("暫停", PINK, 2), key("切歌", 0xffb3261e, 1), vocalB = key("伴唱", 0xff1f8a5b, 6), key("重唱", PANEL, 10));
+        row(r, 56, key("原唱伴唱相反", PANEL, 20), bt("電視主機對調", PANEL, new View.OnClickListener() { public void onClick(View v) { ui.post(new Runnable() { public void run() { flipNow(); } }); } }),
+            bt("回原廠軟體", PANEL, new View.OnClickListener() { public void onClick(View v) { vendor(); } }), bt("結束播放器", PANEL, new View.OnClickListener() { public void onClick(View v) { quit(); } }));
         inline.setVisibility(View.GONE);
         return r;
     }
@@ -403,8 +422,8 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
     static final ComponentName VENDOR = new ComponentName("com.player.boxplayer.karaok", "com.player.boxplayer.karaok.MainActivity");
     void open(Intent i) { try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { log("開啟失敗 " + e); } }
 
-    void vendor() { alone(); hide(); open(new Intent().setComponent(VENDOR)); }
-    void quit() { alone(); hide(); Intent h = new Intent(Intent.ACTION_MAIN); h.addCategory(Intent.CATEGORY_HOME); open(h); stopSelf(); }
+    void vendor() { ui.removeCallbacks(bring); alone(); hide(); open(new Intent().setComponent(VENDOR)); }
+    void quit() { ui.removeCallbacks(bring); alone(); hide(); Intent h = new Intent(Intent.ACTION_MAIN); h.addCategory(Intent.CATEGORY_HOME); open(h); stopSelf(); }
 
     /** 在我們的畫面底下啟動原廠，先關掉它的聲音（它沒歌時會自己公播）。 */
     @Override public void engine() {
