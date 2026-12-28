@@ -9,7 +9,7 @@ import java.util.concurrent.*;
 class Http extends Thread {
     static final int PORT = 8898;
     static final String SITE = "https://alex0927316670.github.io";
-    interface App { String handle(String cmd, Map<String, String> p); String log(); }
+    interface App { String handle(String cmd, Map<String, String> p); String log(); byte[] report(); }
     final App app;
     final ExecutorService pool = Executors.newFixedThreadPool(6);
     volatile ServerSocket ss;
@@ -40,7 +40,7 @@ class Http extends Thread {
     }
 
     void serve(Socket s) throws Exception {
-        s.setSoTimeout(4000); s.setTcpNoDelay(true);
+        s.setSoTimeout(15000); s.setTcpNoDelay(true);
         InputStream in = new BufferedInputStream(s.getInputStream());
         String[] a = line(in).split(" ");
         int len = 0; String origin = "", l;
@@ -49,7 +49,7 @@ class Http extends Thread {
             String k = l.substring(0, i).trim().toLowerCase(Locale.US), v = l.substring(i + 1).trim();
             if (k.equals("content-length")) len = Integer.parseInt(v); else if (k.equals("origin")) origin = v;
         }
-        String m = a[0], path = a.length > 1 ? a[1] : "/", body = "", type = "application/json; charset=utf-8", st = "200 OK";
+        byte[] file = null; String m = a[0], path = a.length > 1 ? a[1] : "/", body = "", type = "application/json; charset=utf-8", st = "200 OK";
         int q = path.indexOf('?'); if (q >= 0) path = path.substring(0, q);
         String cmd = path.substring(path.lastIndexOf('/') + 1);
         boolean read = cmd.equals("state") || cmd.equals("areadysong_list");
@@ -57,15 +57,16 @@ class Http extends Thread {
         else if (m.equals("OPTIONS")) st = "204 No Content";
         else if (m.equals("GET") && read) body = app.handle(cmd, new HashMap<String, String>());
         else if (m.equals("GET") && cmd.equals("log")) { body = app.log(); type = "text/plain; charset=utf-8"; }
+        else if (m.equals("GET") && cmd.equals("report")) { file = app.report(); type = "application/zip"; }
         else if (m.equals("POST") && origin.equals(site)) {
             byte[] b = new byte[len]; int n = 0, r;
             while (n < len && (r = in.read(b, n, len - n)) > 0) n += r;
             body = app.handle(cmd, J.parse(new String(b, 0, n, "UTF-8")));
         } else st = "403 Forbidden";
-        byte[] b = body.getBytes("UTF-8");
+        byte[] b = file != null ? file : body.getBytes("UTF-8");
         String cors = origin.equals(site) ? "Access-Control-Allow-Origin: " + site + "\r\nVary: Origin\r\nAccess-Control-Allow-Methods: GET, POST\r\nAccess-Control-Allow-Headers: Content-Type\r\nAccess-Control-Allow-Private-Network: true\r\nAccess-Control-Max-Age: 600\r\n" : "";
         OutputStream o = s.getOutputStream();
-        o.write(("HTTP/1.1 " + st + "\r\nContent-Type: " + type + "\r\nContent-Length: " + b.length + "\r\nCache-Control: no-store\r\n" + cors + "Connection: close\r\n\r\n").getBytes("UTF-8"));
+        o.write(("HTTP/1.1 " + st + "\r\nContent-Type: " + type + "\r\nContent-Length: " + b.length + "\r\nCache-Control: no-store\r\n" + (file != null ? "Content-Disposition: attachment; filename=ktv-report.zip\r\n" : "") + cors + "Connection: close\r\n\r\n").getBytes("UTF-8"));
         o.write(b); o.flush();
     }
 }

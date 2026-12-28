@@ -16,11 +16,13 @@ import java.util.*;
 import java.util.concurrent.*;
 
 public class MainActivity extends Activity implements Deck.Out, Http.App {
+    static final String VER = "1.3";
     static final int BG = 0xff160d20, PINK = 0xffff3d8b, GOLD = 0xffffcf33, PANEL = 0xff2a1d38;
     final Handler ui = new Handler(Looper.getMainLooper());
     final Lib lib = new Lib();
     final Deck deck = new Deck(this);
     final ArrayDeque<String> logs = new ArrayDeque<>();
+    final Vendor watch = new Vendor();
     final Set<String> swapped = new HashSet<>();
     Http http;
     SharedPreferences sp;
@@ -54,13 +56,14 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
             ui.post(new Runnable() { public void run() { changed(); if (mp == null && deck.on) play(deck.now()); } });
         } }.start();
         ((DisplayManager) getSystemService(DISPLAY_SERVICE)).registerDisplayListener(dl, ui);
+        watch.app = this; watch.start();
         ui.post(tick);
     }
 
     final DisplayManager.DisplayListener dl = new DisplayManager.DisplayListener() {
-        public void onDisplayAdded(int id) { log("接上螢幕 " + id); if (deck.on) { closeTv(); openTv(); } }
-        public void onDisplayRemoved(int id) { log("拔掉螢幕 " + id); if (deck.on) { closeTv(); openTv(); } }
-        public void onDisplayChanged(int id) { }
+        public void onDisplayAdded(int id) { log("接上螢幕 " + id); again(); }
+        public void onDisplayRemoved(int id) { log("拔掉螢幕 " + id); again(); }
+        public void onDisplayChanged(int id) { log("螢幕設定改變 " + id); }
     };
 
     @Override protected void onStart() { super.onStart(); deck.on = true; am.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN); openTv(); deck.touch(); }
@@ -71,7 +74,7 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
     @Override protected void onDestroy() {
         ui.removeCallbacksAndMessages(null);
         ((DisplayManager) getSystemService(DISPLAY_SERVICE)).unregisterDisplayListener(dl);
-        http.close(); super.onDestroy();
+        watch.app = null; http.close(); super.onDestroy();
     }
 
     @Override public void onBackPressed() { moveTaskToBack(true); }
@@ -99,6 +102,7 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
                 Display d = ds[ds.length - 1];
                 Presentation p = new Presentation(this, d);
                 p.setCancelable(false);
+                try { p.getWindow().setType(WindowManager.LayoutParams.TYPE_SYSTEM_ALERT); } catch (Exception e) { log("視窗等級 " + e); } // 跟原廠一樣放最上層，切換螢幕設定時才不會被收掉
                 Context c = new ContextThemeWrapper(p.getContext(), android.R.style.Theme_Material_NoActionBar_Fullscreen);
                 boolean f = flip();
                 Point z = new Point(); (f ? ds[0] : d).getRealSize(z);
@@ -107,7 +111,9 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
                 forward(v);
                 p.setContentView(f ? panel : v);
                 setContentView(f ? v : panel);
-                p.show(); tv = p; log("兩個螢幕，影片在" + (f ? "主視窗" : "第二螢幕")); changed(); return;
+                p.setOnDismissListener(new DialogInterface.OnDismissListener() { public void onDismiss(DialogInterface x) { if (tv == x) { log("第二螢幕的視窗被系統收掉，重新開啟"); again(); } } });
+                try { p.show(); } catch (RuntimeException e) { log("最上層視窗不能用，改一般視窗：" + e); p.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION); p.show(); }
+                tv = p; log("兩個螢幕，影片在" + (f ? "主視窗" : "第二螢幕")); changed(); return;
             } catch (Exception e) { log("兩個螢幕輸出失敗，改用一個：" + e); tv = null; }
         }
         panel = buildPanel(this);
@@ -116,6 +122,10 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
         inline.addView(tvView(this, 0.5f));
         changed();
     }
+
+    /** 螢幕有變動時，稍等一下再重開畫面；短時間內連續變動只做一次。 */
+    final Runnable reopen = new Runnable() { public void run() { if (deck.on) { closeTv(); openTv(); } } };
+    void again() { ui.removeCallbacks(reopen); ui.postDelayed(reopen, 1200); }
 
     /** 主機會把觸控都算在主視窗：碰到影片視窗時，把同一個位置轉給控制列。 */
     void forward(View v) {
@@ -131,7 +141,7 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
 
     void closeTv() {
         remember(); release(); holder = null; token++;
-        if (tv != null) { try { tv.dismiss(); } catch (Exception ignored) { } tv = null; }
+        if (tv != null) { Presentation p = tv; tv = null; try { p.dismiss(); } catch (Exception ignored) { } }
         setContentView(new View(this)); built = false;
     }
 
@@ -172,7 +182,7 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
         if (info == null) return;
         String ip = ip(), u = Http.SITE + "/ktv/#";
         u += deck.mac.isEmpty() ? "box=" + ip : "cfg=mac=" + deck.mac + "&id=" + deck.room + "&model=" + deck.model + "&box=" + ip;
-        info.setText((ip.isEmpty() ? "沒有連上網路" : "主機位址 " + ip) + "　" + (lib.map.isEmpty() ? "讀取歌曲中…" : lib.map.size() + " 首歌") + (http == null || http.err.isEmpty() ? "" : "　連線服務錯誤：" + http.err));
+        info.setText((ip.isEmpty() ? "沒有連上網路" : "播放器 " + VER + "　主機位址 " + ip) + "　" + (lib.map.isEmpty() ? "讀取歌曲中…" : lib.map.size() + " 首歌") + (http == null || http.err.isEmpty() ? "" : "　連線服務錯誤：" + http.err));
         if (stTitle != null) stTitle.setText(ip.isEmpty() ? "主機沒有連上網路" : lib.map.isEmpty() ? "讀取歌曲中…" : "手機掃描點歌");
         if (u.equals(shownUrl) || stQr == null) return;
         shownUrl = u;
@@ -280,6 +290,7 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
         ui.post(f);
         try { return f.get(3, TimeUnit.SECONDS); } catch (Exception e) { log("指令 " + cmd + " 失敗 " + e); return Deck.bad("主機忙碌中，請再試一次"); }
     }
+    @Override public byte[] report() { return Vendor.report(this, log()); }
     @Override public String log() { synchronized (logs) { return TextUtils.join("\n", logs); } }
 
     // ---------------- 主機觸控畫面 ----------------
@@ -328,7 +339,11 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
             Cloud.Say o = new Cloud.Say() { public void p(final String s) { log(s); ui.post(new Runnable() { public void run() { b.append(s).append('\n'); queueT.setText(b); } }); } };
             String no = null;
             for (String n : new String[]{"1088461", "1086089", "9000032", "11007547"}) if (lib.find(n) != null) { no = n; break; }
-            if (no == null) o.p("歌曲還沒讀取完，請稍後再試"); else try { Cloud.test(Cloud.mac(), Cloud.server(), Cloud.PORT, no, lib.find(no), o); } catch (Throwable e) { o.p("測試中斷 " + e); }
+            for (String l : Vendor.about(MainActivity.this)) o.p(l);
+            if (no == null) o.p("歌曲還沒讀取完，請稍後再試"); else try {
+                LinkedHashSet<String> hs = new LinkedHashSet<>(Vendor.hosts); hs.add(Cloud.server());
+                for (String h : hs) if (Cloud.test(Cloud.mac(), h, Cloud.PORT, no, lib.find(no), o)) break;
+            } catch (Throwable e) { o.p("測試中斷 " + e); }
             ui.post(new Runnable() { public void run() { testB.setEnabled(true); } });
         } }.start();
     }
@@ -341,12 +356,15 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
 
     static String clock(int ms) { int s = ms / 1000; return s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60; }
 
-    int beat;
+    int beat, retry;
     final Runnable tick = new Runnable() { public void run() {
         if (bar == null) { ui.postDelayed(this, 500); return; }
         int d = dur(), p = pos();
         if (!dragging) { bar.setProgress(d > 0 ? (int) (1000L * p / d) : 0); times.setText(d > 0 ? clock(p) + " / " + clock(d) : ""); }
-        if (++beat % 10 == 0) paintQr();
+        if (++beat % 10 == 0) {
+            paintQr();
+            if (deck.on && built && (tv == null ? ((DisplayManager) getSystemService(DISPLAY_SERVICE)).getDisplays().length > 1 && retry++ < 3 : !tv.isShowing())) again();
+        }
         ui.postDelayed(this, 500);
     } };
 
