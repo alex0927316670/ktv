@@ -16,8 +16,9 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.concurrent.*;
 
-public class MainActivity extends Activity implements Deck.Out, Http.App, Fetch.Host {
-    static final String VER = "1.4";
+/** 播放器本體。做成服務＋最上層視窗：下載時原廠軟體在底下跑，畫面和播放都不中斷。 */
+public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.Host {
+    static final String VER = "1.5";
     static final int BG = 0xff160d20, PINK = 0xffff3d8b, GOLD = 0xffffcf33, PANEL = 0xff2a1d38;
     final Handler ui = new Handler(Looper.getMainLooper());
     final Lib lib = new Lib();
@@ -33,18 +34,20 @@ public class MainActivity extends Activity implements Deck.Out, Http.App, Fetch.
     int token, resumeAt;
     long resumeId;
     // 電視
-    Presentation tv; boolean built; View panel; float den; SurfaceHolder holder; View standby; TextView banner, note, stTitle; ImageView stQr; FrameLayout inline;
+    boolean built, busy; View panel; final List<View> wins = new ArrayList<>(); final List<WindowManager> wms = new ArrayList<>(); Context ui0; float den; SurfaceHolder holder; View standby; TextView banner, note, stTitle; ImageView stQr; FrameLayout inline;
     // 主機觸控畫面
     TextView title, times, info, queueT; SeekBar bar; Button playB, vocalB; boolean dragging; String shownUrl = "";
 
     int dp(float v) { return Math.round(v * den); }
 
-    @Override public void onCreate(Bundle b) {
-        super.onCreate(b);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        ui0 = new ContextThemeWrapper(this, android.R.style.Theme_Material_NoActionBar_Fullscreen);
+        startForeground(1, new Notification.Builder(this).setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("KTV 播放器").build());
         sp = getSharedPreferences("ktv", 0);
         am = (AudioManager) getSystemService(AUDIO_SERVICE);
-        setVolumeControlStream(AudioManager.STREAM_MUSIC);
         swapped.addAll(sp.getStringSet("swap", new HashSet<String>()));
         deck.load(sp.getString("deck", ""));
         fetch = new Fetch(this, Fetch.mac());
@@ -67,18 +70,24 @@ public class MainActivity extends Activity implements Deck.Out, Http.App, Fetch.
         public void onDisplayChanged(int id) { log("螢幕設定改變 " + id); }
     };
 
-    @Override protected void onStart() { super.onStart(); deck.on = true; am.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN); openTv(); deck.touch(); }
+    /** 底下的空白畫面（Screen）打開時顯示，被別的程式蓋掉時收起；下載中是原廠在底下跑，不收。 */
+    @Override public int onStartCommand(Intent i, int f, int id) {
+        boolean show = i != null && i.getBooleanExtra("show", false);
+        if (show) show(); else if (!busy) hide();
+        return START_NOT_STICKY;
+    }
+    void show() {
+        if (deck.on) return;
+        deck.on = true; am.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN); openTv(); deck.touch();
+    }
+    void hide() { if (!deck.on) return; deck.on = false; closeTv(); am.abandonAudioFocus(null); }
 
-    /** 切回原廠軟體時：停止播放並讓出電視，回來再從同一秒接著播。 */
-    @Override protected void onStop() { deck.on = false; closeTv(); am.abandonAudioFocus(null); super.onStop(); }
-
-    @Override protected void onDestroy() {
+    @Override public void onDestroy() {
+        hide();
         ui.removeCallbacksAndMessages(null);
         ((DisplayManager) getSystemService(DISPLAY_SERVICE)).unregisterDisplayListener(dl);
         http.close(); super.onDestroy();
     }
-
-    @Override public void onBackPressed() { moveTaskToBack(true); }
 
     @Override public void log(final String s) {
         String l = new SimpleDateFormat("MM/dd HH:mm:ss", Locale.US).format(new Date()) + "  " + s;
@@ -104,28 +113,48 @@ public class MainActivity extends Activity implements Deck.Out, Http.App, Fetch.
         if (ds.length > 1) {
             try {
                 Display d = ds[ds.length - 1];
-                Presentation p = new Presentation(this, d);
-                p.setCancelable(false);
-                try { p.getWindow().setType(WindowManager.LayoutParams.TYPE_SYSTEM_ALERT); } catch (Exception e) { log("視窗等級 " + e); } // 跟原廠一樣放最上層，切換螢幕設定時才不會被收掉
-                Context c = new ContextThemeWrapper(p.getContext(), android.R.style.Theme_Material_NoActionBar_Fullscreen);
+                Context c = new ContextThemeWrapper(createDisplayContext(d), android.R.style.Theme_Material_NoActionBar_Fullscreen);
                 boolean f = flip();
                 Point z = new Point(); (f ? ds[0] : d).getRealSize(z);
-                panel = buildPanel(f ? c : this);
-                View v = tvView(f ? this : c, z.y / 720f);
+                panel = buildPanel(f ? c : ui0);
+                View v = tvView(f ? ui0 : c, z.y / 720f);
                 forward(v);
-                p.setContentView(f ? panel : v);
-                setContentView(f ? v : panel);
-                p.setOnDismissListener(new DialogInterface.OnDismissListener() { public void onDismiss(DialogInterface x) { if (tv == x) { log("第二螢幕的視窗被系統收掉，重新開啟"); again(); } } });
-                try { p.show(); } catch (RuntimeException e) { log("最上層視窗不能用，改一般視窗：" + e); p.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION); p.show(); }
-                tv = p; log("兩個螢幕，影片在" + (f ? "主視窗" : "第二螢幕")); changed(); return;
-            } catch (Exception e) { log("兩個螢幕輸出失敗，改用一個：" + e); tv = null; }
+                window(f ? c : ui0, panel); window(f ? ui0 : c, v);
+                log("兩個螢幕，影片在" + (f ? "主視窗" : "第二螢幕")); changed(); return;
+            } catch (Exception e) { log("兩個螢幕輸出失敗，改用一個：" + e); drop(); }
         }
-        panel = buildPanel(this);
-        setContentView(panel);
+        panel = buildPanel(ui0);
         inline.setVisibility(View.VISIBLE);
-        inline.addView(tvView(this, 0.5f));
+        inline.addView(tvView(ui0, 0.5f));
+        try { window(ui0, panel); } catch (Exception e) { log("畫面開不起來 " + e); drop(); }
         changed();
     }
+
+    /** 最上層的全螢幕視窗，會蓋在原廠畫面上面。 */
+    void window(Context c, View v) {
+        WindowManager w = (WindowManager) c.getSystemService(WINDOW_SERVICE);
+        WindowManager.LayoutParams a = new WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_SYSTEM_ERROR,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | WindowManager.LayoutParams.FLAG_FULLSCREEN | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT);
+        v.setSystemUiVisibility(View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        v.setFocusableInTouchMode(true); v.setOnKeyListener(keys);
+        w.addView(v, a); wins.add(v); wms.add(w); v.requestFocus();
+    }
+    void drop() { for (int i = 0; i < wins.size(); i++) try { wms.get(i).removeViewImmediate(wins.get(i)); } catch (Exception ignored) { } wins.clear(); wms.clear(); }
+
+    /** 遙控器：確認＝暫停、左右＝倒退快轉、音量。 */
+    final View.OnKeyListener keys = new View.OnKeyListener() { public boolean onKey(View v, int k, KeyEvent e) {
+        if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
+        switch (k) {
+            case KeyEvent.KEYCODE_VOLUME_UP: deck.key(3); break;
+            case KeyEvent.KEYCODE_VOLUME_DOWN: deck.key(4); break;
+            case KeyEvent.KEYCODE_VOLUME_MUTE: deck.key(5); break;
+            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: if (e.getRepeatCount() == 0) deck.key(2); break;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: by(10).onClick(v); break;
+            case KeyEvent.KEYCODE_DPAD_LEFT: by(-10).onClick(v); break;
+            case KeyEvent.KEYCODE_MEDIA_NEXT: deck.key(1); break;
+        }
+        return true;
+    } };
 
     /** 螢幕有變動時，稍等一下再重開畫面；短時間內連續變動只做一次。 */
     final Runnable reopen = new Runnable() { public void run() { if (deck.on) { closeTv(); openTv(); } } };
@@ -145,8 +174,7 @@ public class MainActivity extends Activity implements Deck.Out, Http.App, Fetch.
 
     void closeTv() {
         remember(); release(); holder = null; token++;
-        if (tv != null) { Presentation p = tv; tv = null; try { p.dismiss(); } catch (Exception ignored) { } }
-        setContentView(new View(this)); built = false;
+        drop(); built = false;
     }
 
     View tvView(Context c, float k) {
@@ -352,15 +380,27 @@ public class MainActivity extends Activity implements Deck.Out, Http.App, Fetch.
         });
         row(r, 72, bt("倒退 30 秒", PANEL, by(-30)), bt("倒退 10 秒", PANEL, by(-10)), playB = key("暫停", PINK, 2), bt("快轉 10 秒", PANEL, by(10)), bt("快轉 30 秒", PANEL, by(30)), key("切歌", 0xffb3261e, 1));
         row(r, 72, vocalB = key("伴唱", 0xff1f8a5b, 6), key("重唱", PANEL, 10), key("降調", PANEL, 11), key("原調", PANEL, 12), key("升調", PANEL, 13), key("音量 −", PANEL, 4), key("音量 ＋", PANEL, 3));
-        row(r, 60, key("原唱伴唱相反", PANEL, 20), bt("回原廠軟體", PANEL, new View.OnClickListener() { public void onClick(View v) { vendor(); } }), bt("電視主機對調", PANEL, new View.OnClickListener() { public void onClick(View v) { ui.post(new Runnable() { public void run() { flipNow(); } }); } }), bt("結束播放器", PANEL, new View.OnClickListener() { public void onClick(View v) { finish(); } }));
+        row(r, 60, key("原唱伴唱相反", PANEL, 20), bt("回原廠軟體", PANEL, new View.OnClickListener() { public void onClick(View v) { vendor(); } }), bt("電視主機對調", PANEL, new View.OnClickListener() { public void onClick(View v) { ui.post(new Runnable() { public void run() { flipNow(); } }); } }), bt("結束播放器", PANEL, new View.OnClickListener() { public void onClick(View v) { quit(); } }));
         inline.setVisibility(View.GONE);
         return r;
     }
 
-    void vendor() {
-        Intent i = getPackageManager().getLaunchIntentForPackage("com.player.boxplayer.karaok");
-        if (i != null) try { startActivity(i); return; } catch (Exception e) { log("開原廠軟體 " + e); }
-        Intent h = new Intent(Intent.ACTION_MAIN); h.addCategory(Intent.CATEGORY_HOME); startActivity(h);
+    static final ComponentName VENDOR = new ComponentName("com.player.boxplayer.karaok", "com.player.boxplayer.karaok.MainActivity");
+    void open(Intent i) { try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { log("開啟失敗 " + e); } }
+
+    void vendor() { busy = false; hide(); open(new Intent().setComponent(VENDOR)); }
+    void quit() { busy = false; hide(); Intent h = new Intent(Intent.ACTION_MAIN); h.addCategory(Intent.CATEGORY_HOME); open(h); stopSelf(); }
+
+    /** 開：原廠在我們的畫面底下啟動。關：把自己的空白畫面叫回來，原廠一離開畫面就會自己結束。 */
+    @Override public void engine(boolean run) {
+        log(run ? "在底下啟動原廠軟體" : "讓原廠軟體結束");
+        if (run) { busy = true; open(new Intent().setComponent(VENDOR)); }
+        else { open(new Intent(this, Screen.class)); ui.postDelayed(new Runnable() { public void run() { busy = !fetch.wait.isEmpty(); } }, 4000); }
+    }
+    /** 原廠引擎有沒有在收指令：看它的 UDP 19967 開了沒。 */
+    @Override public boolean alive() {
+        for (String f : new String[]{"/proc/net/udp", "/proc/net/udp6"}) try (BufferedReader r = new BufferedReader(new FileReader(f))) { String l; while ((l = r.readLine()) != null) { String[] a = l.trim().split("\\s+"); if (a.length > 1 && a[1].endsWith(":4DFF")) return true; } } catch (Exception ignored) { }
+        return false;
     }
 
     static String clock(int ms) { int s = ms / 1000; return s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60; }
@@ -373,7 +413,7 @@ public class MainActivity extends Activity implements Deck.Out, Http.App, Fetch.
         if (beat % 2 == 0) { boolean w = !fetch.wait.isEmpty(); if (deck.on) fetch.tick(System.currentTimeMillis()); if (w) changed(); }
         if (++beat % 10 == 0) {
             paintQr();
-            if (deck.on && built && (tv == null ? ((DisplayManager) getSystemService(DISPLAY_SERVICE)).getDisplays().length > 1 && retry++ < 3 : !tv.isShowing())) again();
+            if (deck.on && built && wins.size() < 2 && ((DisplayManager) getSystemService(DISPLAY_SERVICE)).getDisplays().length > 1 && retry++ < 3) again();
         }
         ui.postDelayed(this, 500);
     } };
