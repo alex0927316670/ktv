@@ -32,7 +32,7 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
     // 電視
     Presentation tv; SurfaceHolder holder; View standby; TextView banner, note, stTitle; ImageView stQr; FrameLayout inline;
     // 主機觸控畫面
-    TextView title, times, info, queueT; SeekBar bar; Button playB, vocalB; boolean dragging; String shownUrl = "";
+    TextView title, times, info, queueT; SeekBar bar; Button playB, vocalB, testB; boolean dragging; String shownUrl = "";
 
     int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
@@ -285,8 +285,21 @@ public class MainActivity extends Activity implements Deck.Out, Http.App {
         });
         row(r, 72, bt("倒退 30 秒", PANEL, by(-30)), bt("倒退 10 秒", PANEL, by(-10)), playB = key("暫停", PINK, 2), bt("快轉 10 秒", PANEL, by(10)), bt("快轉 30 秒", PANEL, by(30)), key("切歌", 0xffb3261e, 1));
         row(r, 72, vocalB = key("伴唱", 0xff1f8a5b, 6), key("重唱", PANEL, 10), key("降調", PANEL, 11), key("原調", PANEL, 12), key("升調", PANEL, 13), key("音量 −", PANEL, 4), key("音量 ＋", PANEL, 3));
-        row(r, 60, key("原唱伴唱相反", PANEL, 20), bt("回原廠軟體", PANEL, new View.OnClickListener() { public void onClick(View v) { vendor(); } }), bt("結束播放器", PANEL, new View.OnClickListener() { public void onClick(View v) { finish(); } }));
+        row(r, 60, key("原唱伴唱相反", PANEL, 20), bt("回原廠軟體", PANEL, new View.OnClickListener() { public void onClick(View v) { vendor(); } }), testB = bt("下載測試", PANEL, new View.OnClickListener() { public void onClick(View v) { cloudTest(); } }), bt("結束播放器", PANEL, new View.OnClickListener() { public void onClick(View v) { finish(); } }));
         setContentView(r);
+    }
+
+    /** 只抓 2MB，不寫入硬碟。 */
+    void cloudTest() {
+        testB.setEnabled(false); queueT.setText("下載測試中…");
+        final StringBuilder b = new StringBuilder();
+        new Thread() { public void run() {
+            Cloud.Say o = new Cloud.Say() { public void p(final String s) { log(s); ui.post(new Runnable() { public void run() { b.append(s).append('\n'); queueT.setText(b); } }); } };
+            String no = null;
+            for (String n : new String[]{"1088461", "1086089", "9000032", "11007547"}) if (lib.find(n) != null) { no = n; break; }
+            if (no == null) o.p("歌曲還沒讀取完，請稍後再試"); else try { Cloud.test(Cloud.mac(), Cloud.server(), Cloud.PORT, no, lib.find(no), o); } catch (Throwable e) { o.p("測試中斷 " + e); }
+            ui.post(new Runnable() { public void run() { testB.setEnabled(true); } });
+        } }.start();
     }
 
     void vendor() {
