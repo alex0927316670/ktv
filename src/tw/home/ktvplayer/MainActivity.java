@@ -80,7 +80,7 @@ public class MainActivity extends Activity implements Deck.Out, Http.App, Fetch.
 
     @Override public void onBackPressed() { moveTaskToBack(true); }
 
-    void log(final String s) {
+    @Override public void log(final String s) {
         String l = new SimpleDateFormat("MM/dd HH:mm:ss", Locale.US).format(new Date()) + "  " + s;
         synchronized (logs) {
             logs.add(l); while (logs.size() > 300) logs.poll();
