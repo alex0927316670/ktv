@@ -935,6 +935,7 @@ function bxTake(j){
   if(j.on){const k=j.no;nowId=k;paused=j.paused?k:'';tune={p:j.tone,id:k,t:Date.now(),s:Date.now()};paintTune();paintPlay();paintVocal()}
   if(was!==bxOn()){qLast=null;paintVocal();if(!j.on){tune={p:0,id:'',t:0,s:0};paintTune()}}
   if(j.on)(j.wait||[]).forEach(w=>{const e=document.querySelector(`#queue [data-wt="${w.no}"]`);if(e)e.textContent=w.mb?'下載中 '+w.mb+'MB':'等待下載'});
+  if(j.on)bxAsk(j.ask);
   if(j.on&&j.err&&j.err!==bxErr&&bxErr!==null)otoast('沒有播出',T(j.err),5000);bxErr=j.on?j.err||'':bxErr;
   if(was!==bxOn()||(j.on&&j.seq!==bxSeq)){bxSeq=j.seq;refreshCount()}
 }
@@ -954,6 +955,14 @@ async function bxLink(ip){
   bxPaint();bxPoll();
 }
 /* 原廠的指令名稱，播放器全部照收；回傳 null 表示要走原廠 */
+/* 主機的 Android 太舊、連不到雲端時，由手機替它送點歌指令給原廠 */
+let bxAskB=false;
+async function bxAsk(a){
+  if(!a||bxAskB||!/^\/wechat_client\/(send_song|areadysong|send_remote)$/.test(a.path))return;bxAskB=true;
+  try{const c=await bxReq('asked',{id:a.id});if(c.status!==200)return;
+    let st=0,ms='';try{const j=await (await fetch(API+a.path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a.body)})).json();st=j.status;ms=j.message||''}catch(e){ms=String(e)}
+    await bxReq('asked',{id:a.id,status:st||1,message:ms})}catch(e){}finally{bxAskB=false}
+}
 function bxPath(path){return bxOn()?(path.match(/(send_song|areadysong_list|areadysong|send_remote)$/)||[])[1]:null}
 async function post(path,body){
   const bc=bxPath(path);if(bc){const j=await bxReq(bc,bc==='send_song'?{...body,tv_name:T(cleanT(body)),tv_singer:T(body.singer_name||'')}:body);bxT&&clearTimeout(bxT);bxT=setTimeout(bxPoll,250);return j}
@@ -2409,7 +2418,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261229013838';
+const BUILD='20261229020652';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
