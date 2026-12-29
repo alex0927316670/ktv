@@ -22,7 +22,7 @@ class NewCore implements Core, Player.Listener {
         volatile int side = -1; // -1 不動、0 左、1 右
         @Override protected AudioProcessor.AudioFormat onConfigure(AudioProcessor.AudioFormat f) { return f.encoding == C.ENCODING_PCM_16BIT && f.channelCount == 2 ? f : AudioProcessor.AudioFormat.NOT_SET; }
         @Override public void queueInput(ByteBuffer in) {
-            int n = in.remaining(), s = side; ByteBuffer o = replaceOutputBuffer(n);
+            if (!in.hasRemaining()) return; int n = in.remaining(), s = side; ByteBuffer o = replaceOutputBuffer(n);
             if (s < 0) o.put(in); else for (int i = in.position(), e = in.limit(); i + 3 < e; i += 4) { short v = in.getShort(i + s * 2); o.putShort(v); o.putShort(v); }
             in.position(in.limit()); o.flip();
         }
@@ -43,7 +43,7 @@ class NewCore implements Core, Player.Listener {
         final Ear ear; int n, z; short last; Meter(Ear e) { ear = e; }
         @Override protected AudioProcessor.AudioFormat onConfigure(AudioProcessor.AudioFormat f) { return f; }
         @Override public void queueInput(ByteBuffer in) {
-            int c = inputAudioFormat.channelCount, r = inputAudioFormat.sampleRate; ByteBuffer o = replaceOutputBuffer(in.remaining());
+            if (!in.hasRemaining()) return; int c = inputAudioFormat.channelCount, r = inputAudioFormat.sampleRate; ByteBuffer o = replaceOutputBuffer(in.remaining());
             for (int i = in.position(), e = in.limit(); i + 1 < e; i += 2 * c) { short v = in.getShort(i); if (last < 0 && v >= 0) z++; last = v; if (++n >= r) { final int hz = z; n = z = 0; ear.log("音高 " + hz + "Hz"); } }
             o.put(in); o.flip();
         }
