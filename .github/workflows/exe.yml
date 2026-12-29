@@ -1,0 +1,36 @@
+name: ktv-maker-exe
+on:
+  push:
+    branches: [karaoke-app]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: {run: {shell: bash}}
+    env: {PYTHONUTF8: '1', GH_TOKEN: '${{ github.token }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: |
+          pip install -q pyinstaller onnxruntime-directml==1.24.4 "numpy<2.4" tkinterdnd2 pillow imageio-ffmpeg
+          python -c "import imageio_ffmpeg,shutil;shutil.copy(imageio_ffmpeg.get_ffmpeg_exe(),'ffmpeg.exe')"
+          curl -sSfL -o model.onnx https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR-MDX-NET-Inst_HQ_3.onnx
+          echo "317554b07fe1ae5279b0f2a8c0ba5dd4 (參考) $(md5sum model.onnx)"
+          pyinstaller --noconfirm --onefile --windowed --name KTVMaker --icon icon.ico --splash splash.png --add-data "icon.ico;." --add-data "model.onnx;." --add-binary "ffmpeg.exe;." --collect-binaries onnxruntime --collect-all tkinterdnd2 app.py 2>&1 | tail -5
+          ls -l dist
+      - name: 測試
+        run: |
+          mkdir -p t shots; ./ffmpeg.exe -v error -y -f lavfi -i testsrc=s=1280x720:r=25:d=15 -f lavfi -i "sine=440:d=15" -c:v libx264 -pix_fmt yuv420p -c:a aac "t/測試歌-小明.mp4"
+          ./ffmpeg.exe -v error -y -f lavfi -i testsrc=s=640x360:r=25:d=6 -f lavfi -i "sine=440:d=6" -c:v libvpx-vp9 -deadline realtime -c:a libopus "t/第二首-小華.webm"; echo x > "t/壞掉-檔案.mp4"
+          W() { powershell -c "\$p=Start-Process -FilePath dist/KTVMaker.exe -ArgumentList '$1' -PassThru; if(!\$p.WaitForExit(400000)){\$p.Kill()}; 'exit '+\$p.ExitCode"; }
+          W '--cli "t/測試歌-小明.mp4" t/dml.mp4'; W '--cli "t/測試歌-小明.mp4" t/cpu.mp4 --cpu'
+          for f in t/dml.mp4 t/cpu.mp4; do ./ffmpeg.exe -hide_banner -i $f 2>&1 | grep -E "Stream|handler|Duration"; done
+          W '--shot shots "t/測試歌-小明.mp4" "t/第二首-小華.webm" "t/壞掉-檔案.mp4"'
+          ls -R t shots; cat "$TEMP/ktvmaker.log" || cat "$(cygpath "$LOCALAPPDATA")/Temp/ktvmaker.log"
+        continue-on-error: true
+      - run: |
+          gh release delete ktv-maker-tmp -y --cleanup-tag 2>/dev/null || true
+          gh release create ktv-maker-tmp --draft --title "tmp" --notes "tmp" dist/KTVMaker.exe shots/*.png
