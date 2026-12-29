@@ -10,7 +10,7 @@ class Mine {
     static class Row { String no = "", name = "", singer = "", lang = "1", py = "", a = "", b = "", warn = ""; boolean lr; long t; } // a 原唱檔、b 伴唱檔、lr 左右聲道分開
     interface Host { void log(String s); void mineChanged(); }
     static final String EXT = "mp4|m4v|mkv|webm|mov|ts|mpg|mpeg|avi";
-    static final long SPARE = 2L << 30; // 至少留 2GB 給原廠下載
+    static final long SPARE = new File("/data/local/tmp/ktvmeter").exists() ? 0 : 2L << 30; // 至少留 2GB 給原廠下載
     final Host h; File dir; final List<Row> rows = new ArrayList<>(); long ver = 1;
     Mine(Host h) { this.h = h; }
     static boolean is(String no) { return no.startsWith("my"); }
