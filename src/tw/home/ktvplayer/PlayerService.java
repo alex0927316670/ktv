@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 
 /** 播放器本體。做成服務＋最上層視窗：下載時原廠軟體在底下跑，畫面和播放都不中斷。 */
 public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.Host, Relay.Host, Lan.Host {
-    static final String VER = "2.5", PREF = "ktv";
+    static final String VER = "2.6", PREF = "ktv";
     static final int BG = 0xff160d20, PINK = 0xffff3d8b, GOLD = 0xffffcf33, PANEL = 0xff2a1d38;
     final Handler ui = new Handler(Looper.getMainLooper());
     final Lib lib = new Lib();
@@ -103,8 +103,17 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
     void show() {
         if (deck.on) return;
         deck.on = true; am.requestAudioFocus(null, CH, AudioManager.AUDIOFOCUS_GAIN); openTv(); deck.touch();
+        ui.removeCallbacks(bring); ui.postDelayed(bring, 1500);
     }
-    void hide() { if (!deck.on) return; deck.on = false; closeTv(); am.abandonAudioFocus(null); }
+    /** 打開播放器時就把原廠帶到底下待命：螢幕對調和它的公播聲只在這時發生一次，唱歌中點沒下載的歌就不會再閃。已下載的歌不用等它。 */
+    int starts; long firstStart;
+    final Runnable bring = new Runnable() { public void run() {
+        if (!deck.on || busy) return;
+        long now = System.currentTimeMillis(); if (now - firstStart > 600000) { firstStart = now; starts = 0; }
+        if (++starts > 3) { log("原廠一直離開，先不帶起來；點到沒下載的歌再啟動"); return; }
+        fetch.upAt = now; engine();
+    } };
+    void hide() { ui.removeCallbacks(bring); if (!deck.on) return; deck.on = false; closeTv(); am.abandonAudioFocus(null); }
 
     @Override public void onDestroy() {
         hide();
@@ -236,10 +245,10 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
     /** 掃一次就連上播放器；手機點過歌後，QR 也會帶上點歌機資料，朋友掃了就能用。 */
     void paintQr() {
         if (info == null) return;
-        String ip = ip(), u = Http.SITE + "/ktv/#";
+        String ip = ip(), u = ip.isEmpty() ? Http.SITE + "/ktv/#" : "http://" + ip + ":8898/#";
         u += deck.mac.isEmpty() ? "box=" + ip : "cfg=mac=" + deck.mac + "&id=" + deck.room + "&model=" + deck.model + "&box=" + ip;
         info.setText((ip.isEmpty() ? "沒有連上網路" : "播放器 " + VER + "　主機位址 " + ip) + "　" + (lib.map.isEmpty() ? "讀取歌曲中…" : lib.map.size() + " 首歌") + (http == null || http.err.isEmpty() ? "" : "　連線服務錯誤：" + http.err));
-        if (stTitle != null) stTitle.setText(ip.isEmpty() ? "主機沒有連上網路" : lib.map.isEmpty() ? "讀取歌曲中…" : "手機掃描點歌");
+        if (stTitle != null) stTitle.setText(ip.isEmpty() ? "主機沒有連上網路" : lib.map.isEmpty() ? "讀取歌曲中…" : "連同一個 WiFi，用手機相機掃描點歌");
         if (u.equals(shownUrl) || stQr == null) return;
         shownUrl = u;
         try {
