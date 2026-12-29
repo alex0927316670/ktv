@@ -584,10 +584,12 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 #cfg .pg[hidden]{display:none!important}
 #cfg .pg.ed{display:flex;flex-direction:column;overflow:hidden}
 #cfg .mi{display:flex;align-items:center;gap:10px;width:100%;min-height:60px;padding:0 4px;background:none;border:0;border-top:1px solid var(--line);color:var(--ink);font-size:17px;font-weight:600;text-align:left}
+#cfg .mi[hidden]{display:none}
 #cfg .mi:first-child{border-top:0}
 #cfg .mi em{margin-left:auto;font-style:normal;font-weight:400;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
 #cfg .mi em.ok{color:var(--ok)}
-#cfg #miTone::after{display:none}#cfg #miTone em{padding:.25em 1em;border-radius:99px;border:1px solid var(--line);font-weight:700}#cfg #miTone[aria-checked=true] em{background:var(--ok);border-color:var(--ok);color:#000}
+#cfgTitle{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;padding:10px 12px 10px 0}
+#cfg #miTone::after,#cfg #bxBoot::after,#cfg #miNew:not(.nw)::after{display:none}#cfg #miNew.nw em{background:var(--acc);color:#fff;font-weight:700;padding:.25em 1em;border-radius:99px}#cfg #miTone em{padding:.25em 1em;border-radius:99px;border:1px solid var(--line);font-weight:700}#cfg #miTone[aria-checked=true] em{background:var(--ok);border-color:var(--ok);color:#000}
 #cfg .mi::after{content:"›";color:var(--mute);font-size:22px}
 #cfg .edbar{display:flex;gap:8px;align-items:center;flex:none;margin:4px 0}
 #cfg .edbar input{flex:1;min-width:0;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px}
@@ -653,17 +655,22 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
   <div class="box" role="dialog" aria-label="設定">
     <div class="dh"><button class="back" id="cfgBack" hidden>‹ 返回</button><b id="cfgTitle">設定</b></div>
     <div class="pg" data-pg="menu">
-      <button class="mi" id="miNew" hidden><span>有新版本，按這裡更新</span><em>更新</em></button>
+      <button class="mi" id="miNew"><span>系統版本</span><em id="verState"></em></button>
       <button class="mi" data-go="dev"><span>點歌機連線</span><em id="devState"></em></button>
-      <button class="mi" data-go="local"><span>已下載歌單</span><em id="locState"></em></button>
+      <button class="mi" data-go="app"><span>安裝成 APP</span><em id="appState"></em></button>
+      <button class="mi" data-go="plays"><span>點播記錄</span><em id="pxState"></em></button>
+      <button class="mi" id="miTone" role="switch"><span>下一首自動調回原調</span><em id="toneState"></em></button>
+      <button class="mi" data-go="adm" id="miAdm" hidden><span>管理選單</span><em></em></button>
+    </div>
+    <div class="pg" data-pg="adm" hidden>
+      <button class="mi" data-go="pubm"><span>公播</span><em id="pmState"></em></button>
       <button class="mi" data-go="songs"><span>歌曲排行</span><em id="srState"></em></button>
       <button class="mi" data-go="singers"><span>歌手排行</span><em id="rkState"></em></button>
-      <button class="mi" data-go="pubm"><span>公播</span><em id="pmState"></em></button>
-      <button class="mi" id="miAdd"><span>加入自己的歌</span><em id="addState"></em></button>
-      <button class="mi" data-go="plays"><span>點播記錄</span><em id="pxState"></em></button>
       <button class="mi" data-go="pub"><span>公版同步</span><em id="pubState"></em></button>
-      <button class="mi" id="miTone" role="switch"><span>下一首自動回原調</span><em id="toneState"></em></button>
-      <button class="mi" data-go="app"><span>安裝成 APP</span><em id="appState"></em></button>
+      <button class="mi" id="miAdd"><span>加入自己的歌</span><em id="addState"></em></button>
+      <button class="mi" data-go="local"><span>已下載歌單</span><em id="locState"></em></button>
+      <button class="mi" id="bxBoot" role="switch"><span>開機自動啟動</span><em id="bootState"></em></button>
+      <button class="mi" id="bxTw"><span>升降調方式</span><em id="twState"></em></button>
     </div>
     <div class="pg" data-pg="dev" hidden>
       <div id="devOn" hidden>
@@ -676,9 +683,9 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
       </div>
       <div class="bxs"><p class="big"><b>我的 KTV 播放器</b>　<span id="bxSt"></span></p>
         <p>主機打開「KTV 播放器」後，輸入主機畫面上的位址，或用手機掃電視上的 QR code。瀏覽器問要不要存取區域網路時，請按「允許」。</p>
-        <div class="row ix"><input id="bxIp" inputmode="decimal" placeholder="例如 192.168.1.50" autocomplete="off"><button class="add" id="bxGo">連接</button></div>
-        <div class="row" id="bxCtl" hidden><button id="bxBoot"></button><button id="bxOff">主機關機</button></div>
-        <div class="row" id="bxCtl2" hidden><button id="bxCore" hidden></button><button id="bxTw"></button></div></div>
+        <div class="row ix"><input id="bxIp" inputmode="decimal" placeholder="例如 192.168.10.124" autocomplete="off"><button class="add" id="bxGo">連接</button></div>
+        <div class="row" id="bxCtl" hidden><button id="bxOff">主機關機</button></div>
+      </div>
       <details class="adv"><summary>進階：手動輸入</summary>
         <p id="devIdTxt"></p>
         <p>貼上電視 QR code 開出來的網址，或輸入 MAC 和房號（中間空一格）。</p>
@@ -935,7 +942,7 @@ async function get(path,params){
 const PRIV=/^(10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+$/;
 /* 從主機直接開的網頁（http://主機:8898）：一定連這台播放器 */
 const LOCAL=location.protocol==='http:'&&location.port==='8898';
-let bxIp=LOCAL?location.hostname:store.get('ktv.box',''),bx=null,bxAt=0,bxSeq=-1,bxDrag=false,bxT=0,bxErr=null;
+let bxIp=LOCAL?location.hostname:store.get('ktv.box','')||'192.168.10.124',bx=null,bxAt=0,bxSeq=-1,bxDrag=false,bxT=0,bxErr=null;
 const bxOn=()=>!!bx&&bx.on;
 async function bxReq(cmd,body,ms=4000){
   const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
@@ -948,8 +955,9 @@ function bxPaint(){
   if(b.hidden===v)b.hidden=!v;
   if(v){const p=bxDrag?bx.dur*$('bxR').value/1000:bxPos();$('bxA').textContent=bxClk(p);$('bxB').textContent=bxClk(bx.dur);if(!bxDrag)$('bxR').value=Math.round(p/bx.dur*1000)}
   if(st){st.textContent=!bxIp?'尚未連接':bxOn()?'已連上':bx?'播放器沒有開在前面，目前用原廠':'連不到，目前用原廠';st.className=bxOn()?'ok':''}
-  const c=$('bxCtl'),n=bxOn()&&typeof bx.boot==='boolean';if(c.hidden===n)c.hidden=!n;if(n)$('bxBoot').textContent='開機自動啟動：'+(bx.boot?'開':'關');
-  const d=$('bxCtl2'),q=bxOn()&&typeof bx.core==='boolean';if(d.hidden===q)d.hidden=!q;if(q)$('bxCore').textContent='播放核心：'+(bx.core?'新':'舊');if(q)$('bxTw').textContent='升降調方式：'+(bx.tw||1)
+  const c=$('bxCtl'),n=bxOn();if(c.hidden===n)c.hidden=!n;
+  const bt=n&&typeof bx.boot==='boolean'?(bx.boot?'開':'關'):'播放器沒連上',tt=n&&bx.tw?'方式 '+bx.tw:'播放器沒連上';
+  if($('bootState').textContent!==bt)$('bootState').textContent=bt;if($('twState').textContent!==tt)$('twState').textContent=tt
 }
 function bxTake(j){
   if(!j||j.app!=='ktvplayer')throw 0;
@@ -965,14 +973,14 @@ function bxTake(j){
 }
 async function bxPoll(){
   clearTimeout(bxT);
-  if(bxIp&&!document.hidden){try{bxTake(await bxReq('state',null,2500));bxPoll.f=0}catch(e){if(++bxPoll.f>=2&&bx){const was=bxOn();bx=null;bxSeq=-1;if(was){tune={p:0,id:'',t:0,s:0};paintTune();paintVocal();qLast=null;refreshCount()}}}bxPaint()}
+  if(bxIp&&(dev||LOCAL)&&!document.hidden){try{bxTake(await bxReq('state',null,2500));bxPoll.f=0}catch(e){if(++bxPoll.f>=2&&bx){const was=bxOn();bx=null;bxSeq=-1;if(was){tune={p:0,id:'',t:0,s:0};paintTune();paintVocal();qLast=null;refreshCount()}}}bxPaint()}
   if(bxIp)bxT=setTimeout(bxPoll,bxOn()?1500:bx?4000:15000);
 }
 bxPoll.f=0;
 function paintVocal(){const b=$('lBar').querySelector('[data-r="6"] span'),l=bxOn()?(bx.vocal?'伴唱中':'原唱中'):SHORT['6'];if(b&&b.textContent!==l)b.textContent=l}
 async function bxLink(ip){
   ip=String(ip||'').trim().replace(/^https?:\/\//,'').replace(/[:/].*$/,'');
-  if(!PRIV.test(ip)){toast('位址不對，要像 192.168.1.50');return}
+  if(!PRIV.test(ip)){toast('位址不對，要像 192.168.10.124');return}
   bxIp=ip;store.set('ktv.box',ip);$('bxIp').value=ip;toast('連接中…');
   try{bxTake(await bxReq('state',null,20000));toast(bxOn()?'已連上播放器':'找到主機，但播放器沒有開在前面')}
   catch(e){bx=null;toast('連不到播放器：請確認在同一個 WiFi，而且已按「允許」')}
@@ -1017,15 +1025,18 @@ function devStateText(){const e=$('devState');if(!e)return;if(dev){e.textContent
 $('devCopy').onclick=async()=>{if(!dev)return;const t=inviteUrl();
   try{await navigator.clipboard.writeText(t);toast('已複製連結')}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('已複製連結')}catch(_){toast('複製失敗')}ta.remove()}};
 $('devShare').onclick=async()=>{if(!dev)return;const url=inviteUrl();if(navigator.share){try{await navigator.share({title:'KTV 點歌',text:bxIp?'連上家裡同一個 WiFi，點這個連結就能用手機點歌：':'點這個連結就能用手機點歌：',url})}catch(e){}}else $('devCopy').click()};
-const PGT={pub:'公版同步',app:'安裝成 APP',menu:'設定',dev:'點歌機連線',local:'已下載歌單',songs:'歌曲排行',singers:'歌手排行',plays:'點播記錄',pubm:'公播'};
-let cfgPg='menu',cfgDirty=false;
+const PGT={pub:'公版同步',app:'安裝成 APP',menu:'設定',adm:'管理選單',dev:'點歌機連線',local:'已下載歌單',songs:'歌曲排行',singers:'歌手排行',plays:'點播記錄',pubm:'公播'};
+const ADMP=['pubm','songs','singers','pub','local'];let cfgPg='menu',cfgDirty=false,admOn=false;
 const PMN={off:'關閉',zh:'國語排行',tw:'台語排行',all:'國＋台語排行',my:'自訂清單'},pmCfg=()=>{const c=store.get('ktv.pubm',{});return PMN[c.src]?c:{src:'off',t:0}},pmSet=o=>store.set('ktv.pubm',{...pmCfg(),...o,t:Date.now()}),pmMy=()=>store.get('ktv.pubMy',[]);
 function cfgGo(p){cfgPg=p;document.querySelectorAll('#cfg .pg').forEach(x=>x.hidden=x.dataset.pg!==p);$('cfgTitle').textContent=PGT[p];$('cfgBack').hidden=p==='menu';
-  if(p==='dev')devStateText();if(p==='local')fillLocBox();if(p==='songs')openSongEd();if(p==='singers')openSingerEd();if(p==='plays')fillPlays();if(p==='pubm')pmDraw();if(p==='app')fillApp();if(p==='pub')fillPub();if(p==='menu')fillMenu()}
-function fillMenu(){$('pubState').textContent=localStorage.getItem('ktv.ghTok')?'自動發佈中':'';$('appState').textContent=isApp()?'已是 APP':'';devStateText();fillLocBox();if(typeof fillMenuRanks==='function')fillMenuRanks()}
+  if(p==='dev')devStateText();if(p==='local')fillLocBox();if(p==='songs')openSongEd();if(p==='singers')openSingerEd();if(p==='plays')fillPlays();if(p==='pubm')pmDraw();if(p==='app')fillApp();if(p==='pub')fillPub();if(p==='menu'||p==='adm')fillMenu()}
+function fillMenu(){$('miAdm').hidden=!(admOn||localStorage.getItem('ktv.ghTok'));paintVer();$('pubState').textContent=localStorage.getItem('ktv.ghTok')?'自動發佈中':'';$('appState').textContent=isApp()?'已是 APP':'';devStateText();fillLocBox();if(typeof fillMenuRanks==='function')fillMenuRanks()}
 function openCfg(page){if(typeof page!=='string')page=null;cfgShown=true;$('cfgUrl').value='';$('cfg').classList.remove('hide');cfgGo(page||(dev?'menu':'dev'))}
 $('btnCfg').onclick=openCfg;
-$('cfgCancel').onclick=closeCfg;$('cfgBack').onclick=()=>cfgGo('menu');document.querySelector('#cfg [data-pg=menu]').onclick=e=>{const b=e.target.closest('[data-go]');if(b)cfgGo(b.dataset.go)};$('cfg').addEventListener('click',e=>{if(e.target.id==='cfg')closeCfg()});
+$('cfgCancel').onclick=closeCfg;$('cfgBack').onclick=()=>cfgGo(ADMP.includes(cfgPg)?'adm':'menu');document.querySelectorAll('#cfg [data-pg=menu],#cfg [data-pg=adm]').forEach(x=>x.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)cfgGo(b.dataset.go)}));
+/* 管理選單：會發佈公版的手機直接看得到，其他手機長按「設定」標題 3 秒 */
+let admT=0;$('cfgTitle').addEventListener('pointerdown',()=>{clearTimeout(admT);if(cfgPg==='menu')admT=setTimeout(()=>{admOn=true;fillMenu();toast('已打開管理選單');$('miAdm').scrollIntoView({block:'nearest'})},3000)});
+for(const v of ['pointerup','pointercancel','pointerleave'])$('cfgTitle').addEventListener(v,()=>clearTimeout(admT));$('cfgTitle').addEventListener('contextmenu',e=>e.preventDefault());$('cfg').addEventListener('click',e=>{if(e.target.id==='cfg')closeCfg()});
 $('cfgSave').onclick=()=>{
   const d=parseUrl($('cfgUrl').value);
   if(!d){toast('找不到 MAC 和房號，請重新輸入');return}
@@ -1570,7 +1581,9 @@ async function loadCat(i,keep){
 }
 let hShow=60;
 function moreHome(){const all=(catCache[hCat]||[]).filter(lenPass(hLen)),a=hView.length;if(a>=all.length)return;hShow=a+40;hView=all.slice(0,hShow);$('hList').insertAdjacentHTML('beforeend',hView.slice(a).map((s,i)=>rankRow(s,a+i)).join(''))}
+let hWait=false; /* 點歌、公版同步後榜單會重算：還沒算好就先去算，不要畫成 0 首 */
 function renderHome(){
+  if(dev&&!catCache[hCat]){if(!hWait){hWait=true;if(!$('hList').querySelector('.srow'))$('hList').innerHTML='<div class="lempty">讀取中…</div>';loadCat(hCat,true).finally(()=>{hWait=false;if(!catCache[hCat]&&!$('hList').querySelector('.srow'))$('hList').innerHTML='<div class="lempty">讀取失敗，請檢查網路</div>'})}return}
   const box=$('hList');
   const all=(catCache[hCat]||[]).filter(lenPass(hLen));
   if(swipe()){
@@ -2049,8 +2062,12 @@ async function fetchCat(i){
     const lg=CATS[i][2],l=buildHot(lg);
     if(CATS[i][1]==='HOT')return l;
     /* 合唱 = 熱門榜裡的合唱歌 → 再接合唱歌單 */
-    const del=store.get('ktv.rkDel',{}),out=l.filter(s=>isDuet(s)),ids=new Set(out.map(s=>s.song_no)),ks=new Set(out.map(hotKey));
-    const VR=store.get('ktv.rkVer',{});((seedData||{})[lg+'_duet']||[]).forEach(s=>{s=verRow(s,VR);if(del[s.song_no]||ids.has(s.song_no)||ks.has(hotKey(s)))return;ids.add(s.song_no);ks.add(hotKey(s));out.push({...s})});
+    const del=store.get('ktv.rkDel',{}),VR=store.get('ktv.rkVer',{}),D=((seedData||{})[lg+'_duet']||[]).map(s=>verRow(s,VR)),DB=new Map();
+    D.forEach(s=>{const k=normT(s.song_name);DB.has(k)?DB.get(k).push(s):DB.set(k,[s])});
+    /* 榜上常只寫主唱一個人（例如「不該」只寫周杰倫）：在合唱歌單裡、又有共同歌手的，一樣算合唱，照熱門名次排 */
+    const used=new Set(),out=[];for(const s of l){const d=(DB.get(normT(s.song_name))||[]).find(x=>sameSong(x,s));if(d)used.add(d);if(isDuet(s))out.push(s);else if(d&&isDuet(d))out.push({...s,singer_name:d.singer_name})}
+    const ids=new Set(out.map(s=>s.song_no)),ks=new Set(out.map(hotKey));
+    D.forEach(s=>{if(used.has(s)||del[s.song_no]||ids.has(s.song_no)||ks.has(hotKey(s)))return;ids.add(s.song_no);ks.add(hotKey(s));out.push({...s})});
     return out;
   }
   if(CATS[i][1]==='VT'){await ensureHotData();return ((seedData||{}).vtest||[]).map(s=>({...s}))}
@@ -2437,9 +2454,8 @@ $('skG').onclick=e=>{const b=e.target.closest('button');if(!b||skBusy)return;
 $('bxR').oninput=()=>{bxDrag=true;bxPaint()};
 $('bxR').onchange=async()=>{if(!bxOn())return;const to=Math.round(bx.dur*$('bxR').value/1000);bx.pos=to;bxAt=Date.now();bxDrag=false;bxPaint();try{await bxReq('seek',{to})}catch(e){toast('連不到播放器')}bxPoll()};
 $('miAdd').onclick=()=>{if(!bxIp){toast('請先到「點歌機連線」連上 KTV 播放器');return}const u=`http://${bxIp}:8898/add`;alert(`請用電腦的瀏覽器打開：\n\n${u}\n\n把影片拖進去就好（電腦要連家裡同一個網路，播放器要開著）。`)};
-$('bxBoot').onclick=async()=>{const on=!bx.boot;try{const j=await bxReq('boot',{on:on?1:0});if(j.status!==200)throw 0;bx.boot=on;bxPaint();toast(on?'下次主機開機會自動打開播放器':'已關閉開機自動啟動')}catch(e){toast('連不到播放器')}};
-$('bxCore').onclick=async()=>{const on=!bx.core;try{const j=await bxReq('core',{on:on?1:0});if(j.status!==200)throw 0;bx.core=on;bxPaint();toast(on?'已改用新核心':'已改用舊核心')}catch(e){toast('連不到播放器')}};
-$('bxTw').onclick=async()=>{const n=bx.tw===2?1:2;try{const j=await bxReq('toneway',{on:n});if(j.status!==200)throw 0;bx.tw=n;bxPaint();toast('升降調改用方式 '+n+'，請再按升調試試')}catch(e){toast('連不到播放器')}};
+$('bxBoot').onclick=async()=>{if(!bxOn()){toast('要先連上 KTV 播放器');return}const on=!bx.boot;try{const j=await bxReq('boot',{on:on?1:0});if(j.status!==200)throw 0;bx.boot=on;bxPaint();toast(on?'下次主機開機會自動打開播放器':'已關閉開機自動啟動')}catch(e){toast('連不到播放器')}};
+$('bxTw').onclick=async()=>{if(!bxOn()){toast('要先連上 KTV 播放器');return}const n=bx.tw===2?1:2;try{const j=await bxReq('toneway',{on:n});if(j.status!==200)throw 0;bx.tw=n;bxPaint();toast('升降調改用方式 '+n+'，請再按升調試試')}catch(e){toast('連不到播放器')}};
 $('bxOff').onclick=async()=>{if(!confirm('會結束播放器並打開主機的原廠軟體，再請你在主機上按它的「關機」。要繼續嗎？'))return;try{const j=await bxReq('power',{x:1});toast(j.status===200?'請到主機上按原廠的「關機」':T(j.message))}catch(e){toast('連不到播放器')}bxPoll()};
 $('bxGo').onclick=()=>bxLink($('bxIp').value);$('bxIp').value=bxIp;
 setInterval(()=>{if(bxOn()&&!document.hidden)bxPaint()},500);
@@ -2487,12 +2503,19 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261229143348';
+const BUILD='20261229145344';
 /* 有新版時只在背景準備好，不打斷使用者；下次打開（或在設定裡按更新）才換上 */
-let newBuild='';$('miNew').onclick=()=>{saveLast();location.reload()};
+let newBuild='',verChk=false;
+const verTx=b=>`${+b.slice(4,6)}/${+b.slice(6,8)} ${b.slice(8,10)}:${b.slice(10,12)}`;
+function paintVer(){$('miNew').classList.toggle('nw',!!newBuild);$('verState').textContent=newBuild?'有新版，按這裡更新':verChk?'檢查中…':verTx(BUILD)+' 已是最新版本'}
+$('miNew').onclick=async()=>{if(newBuild){saveLast();location.reload();return}verChk=true;paintVer();await checkUpdate();verChk=false;paintVer();if(!newBuild)toast('已是最新版本')};
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
-if(v.build&&v.build!==BUILD&&newBuild!==v.build){newBuild=v.build;try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});$('miNew').hidden=false}}catch(e){}
+/* 網站剛更新時，version.json 會比網頁早換；要真的拿到新網頁、也存好了，才說有新版，不然按了更新還是舊的 */
+if(v.build&&v.build>BUILD&&newBuild!==v.build){
+  if(!LOCAL){const r=await fetch('./?v='+v.build,{cache:'reload'}),h=r.ok?await r.text():'';if(!h.includes("const BUILD='"+v.build+"'"))return;
+    try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k);await (await caches.open('ktv-shell')).put(new URL('./',location.href.split(/[?#]/)[0]).href,new Response(h,{headers:{'Content-Type':'text/html; charset=utf-8'}}))}catch(e){}}
+  newBuild=v.build;paintVer()}}catch(e){}
 }
 checkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});setInterval(()=>{if(!document.hidden)checkUpdate()},60000);
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>{if(kbOpen()){keepInput();return}sizeRoot();relayout()});

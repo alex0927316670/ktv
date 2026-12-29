@@ -3,7 +3,11 @@
 const SHELL='ktv-shell',LIB='ktv-lib';
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
-async function net(key,req){const r=await fetch(req);if(r.ok){const c=await caches.open(SHELL);await c.put(key,r.clone())}return r}
+const bd=t=>(t.match(/const BUILD='(\d+)'/)||[])[1]||'';
+/* 網站剛更新的十分鐘內可能還拿到舊網頁：不要讓舊的蓋掉已經存好的新版 */
+async function net(key,req){const r=await fetch(req);if(r.ok){const c=await caches.open(SHELL);
+  if(key.endsWith('/')){const o=await c.match(key);if(o&&bd(await r.clone().text())<bd(await o.clone().text()))return o}
+  await c.put(key,r.clone())}return r}
 self.addEventListener('fetch',e=>{
   const q=e.request,u=new URL(q.url);
   if(q.method!=='GET')return;
