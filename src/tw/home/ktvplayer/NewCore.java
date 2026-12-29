@@ -82,7 +82,7 @@ class NewCore implements Core, Player.Listener {
         if (s == Player.STATE_READY && !ready) { ready = true; Format f = p.getVideoFormat(), a = p.getAudioFormat(); ear.log("新核心 影像 " + (f == null ? "無" : f.sampleMimeType + " " + f.width + "x" + f.height) + "，聲音 " + (a == null ? "無" : a.sampleMimeType + " " + a.channelCount + " 聲道 " + a.sampleRate)); ear.ready(f == null ? w : f.width, f == null ? h : f.height); }
         else if (s == Player.STATE_ENDED && ready) ear.done();
     }
-    @Override public void onPlayerError(PlaybackException e) { if (p != null) ear.error("新核心 " + e.getErrorCodeName() + " " + e.getCause()); }
+    @Override public void onPlayerError(PlaybackException e) { if (p != null) { StringBuilder b = new StringBuilder("新核心 " + e.getErrorCodeName() + " " + e.getCause()); if (e.getCause() != null) { StackTraceElement[] k = e.getCause().getStackTrace(); for (int i = 0; i < Math.min(5, k.length); i++) b.append(" < ").append(k[i].getClassName().replaceAll(".*\\.", "")).append('.').append(k[i].getMethodName()).append(':').append(k[i].getLineNumber()); } ear.error(b.toString()); } }
     @Override public void play(boolean on) { if (p != null) p.setPlayWhenReady(on); }
     @Override public void seek(int ms) { if (p != null) p.seekTo(ms); }
     @Override public int pos() { return p == null ? 0 : (int) p.getCurrentPosition(); }

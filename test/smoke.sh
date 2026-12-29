@@ -17,4 +17,5 @@ echo "== 舊核心"; S core '{"on":"0"}'; sleep 6; st; S core '{"on":"1"}'; slee
 echo "== 播放器紀錄"; curl -s http://127.0.0.1:8898/log
 echo "== 記憶體"; adb shell dumpsys meminfo tw.home.ktvplayer | grep -E "TOTAL|Native Heap|Dalvik Heap" | head -4
 echo "== 當機"; adb logcat -d | grep -E "FATAL|AndroidRuntime|tombstone" | head -20
+adb logcat -d | grep -A25 "Playback error" | head -40
 true
