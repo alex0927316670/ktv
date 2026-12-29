@@ -623,7 +623,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .lpm[hidden]{display:none}
 #skP{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--skb,180px) + 8px);z-index:60;box-sizing:border-box;width:min(420px,calc(100% - 24px));background:#241a2e;color:#fff;border:2px solid #1f8a5b;border-radius:18px;padding:10px 14px 14px;box-shadow:0 10px 40px #000a;-webkit-user-select:none;user-select:none}
 body.bxon #land{grid-template-rows:auto minmax(0,1fr) auto auto}#bxBar{display:flex;align-items:center;gap:10px;padding:0 12px;height:34px;background:#241a2e;color:#ffcf33;font-size:14px;font-variant-numeric:tabular-nums}#bxBar[hidden]{display:none}#bxR{flex:1;min-width:0;height:34px;margin:0;accent-color:#ff3d8b;touch-action:none}
-#cfg [data-pg=pubm] .edbar,#cfg .edbar #pmSrc{display:flex;flex-wrap:wrap;overflow:visible;max-width:none;width:auto;min-width:0}#cfg .edbar #pmSrc{gap:8px;flex:1 1 100%}#cfg #pmSrc button{flex:0 0 auto}
+#cfg [data-pg=pubm] .edbar,#cfg .edbar #pmSrc{display:flex;flex-wrap:wrap;overflow:visible;max-width:none;width:auto;min-width:0}#cfg .edbar #pmSrc{gap:8px;flex:1 1 100%}#cfg #pmSrc button,#cfg .pmo button{flex:0 0 auto}#cfg .edbar .pmo{display:flex;flex-wrap:wrap;overflow:visible;gap:8px;flex:1 1 100%}#cfg .pml{flex:1 1 100%;font-size:15px;color:var(--mute)}#cfg [data-pg=pubm] .edbar[hidden]{display:none}
 #skP[hidden]{display:none}#skP .skh{display:flex;align-items:center;justify-content:space-between;font-size:18px;font-weight:700}
 #skX{width:44px;height:44px;margin-right:-8px;border:0;border-radius:50%;background:transparent;color:#fff;font-size:24px;cursor:pointer}
 #skG{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#skG button{min-height:60px;padding:0 2px;white-space:nowrap;border:0;border-radius:14px;color:#fff;background:#7b5cff;font:inherit;font-size:17px;font-weight:700;cursor:pointer;touch-action:manipulation}#skG button.f{background:#ff3d8b}
@@ -704,6 +704,8 @@ body.bxon #land{grid-template-rows:auto minmax(0,1fr) auto auto}#bxBar{display:f
     <div class="pg ed" data-pg="pubm" hidden>
       <p class="hint">沒有人點歌時，KTV 播放器會循環播這裡選的歌（只播已下載的）。公播中有人點歌不會切斷，按「切歌」才開始唱。</p>
       <div class="edbar"><span class="phc" id="pmSrc"><button data-s="off">關閉</button><button data-s="zh">國語排行</button><button data-s="tw">台語排行</button><button data-s="all">國＋台語</button><button data-s="my">自訂清單</button></span></div>
+      <div class="edbar" id="pmTopR"><b class="pml">取幾名</b><span class="phc pmo" id="pmTop"><button data-n="0">全部</button><button data-n="30">前 30</button><button data-n="50">前 50</button><button data-n="100">前 100</button><button data-n="200">前 200</button><button data-n="x" id="pmTopX">自訂</button></span></div>
+      <div class="edbar" id="pmOrdR"><b class="pml">順序</b><span class="phc pmo" id="pmOrd"><button data-o="seq">順序播放</button><button data-o="rnd">隨機播放</button></span></div>
       <p class="hint" id="pmInfo"></p>
       <div class="elist" id="pmList"></div>
     </div>
@@ -1003,7 +1005,7 @@ $('devCopy').onclick=async()=>{if(!dev)return;const t=inviteUrl();
 $('devShare').onclick=async()=>{if(!dev)return;const url=inviteUrl();if(navigator.share){try{await navigator.share({title:'KTV 點歌',text:'點這個連結就能用手機點歌：',url})}catch(e){}}else $('devCopy').click()};
 const PGT={pub:'公版同步',app:'安裝成 APP',menu:'設定',dev:'點歌機連線',local:'已下載歌單',songs:'歌曲排行',singers:'歌手排行',plays:'點播記錄',pubm:'公播'};
 let cfgPg='menu',cfgDirty=false;
-const PMN={off:'關閉',zh:'國語排行',tw:'台語排行',all:'國＋台語排行',my:'自訂清單'},pmCfg=()=>{const c=store.get('ktv.pubm',{});return PMN[c.src]?c:{src:'off',t:0}},pmMy=()=>store.get('ktv.pubMy',[]);
+const PMN={off:'關閉',zh:'國語排行',tw:'台語排行',all:'國＋台語排行',my:'自訂清單'},pmCfg=()=>{const c=store.get('ktv.pubm',{});return PMN[c.src]?c:{src:'off',t:0}},pmSet=o=>store.set('ktv.pubm',{...pmCfg(),...o,t:Date.now()}),pmMy=()=>store.get('ktv.pubMy',[]);
 function cfgGo(p){cfgPg=p;document.querySelectorAll('#cfg .pg').forEach(x=>x.hidden=x.dataset.pg!==p);$('cfgTitle').textContent=PGT[p];$('cfgBack').hidden=p==='menu';
   if(p==='dev')devStateText();if(p==='local')fillLocBox();if(p==='songs')openSongEd();if(p==='singers')openSingerEd();if(p==='plays')fillPlays();if(p==='pubm')pmDraw();if(p==='app')fillApp();if(p==='pub')fillPub();if(p==='menu')fillMenu()}
 function fillMenu(){$('pubState').textContent=localStorage.getItem('ktv.ghTok')?'自動發佈中':'';$('appState').textContent=isApp()?'已是 APP':'';devStateText();fillLocBox();if(typeof fillMenuRanks==='function')fillMenuRanks()}
@@ -1226,7 +1228,7 @@ function packName(raw,q){ /* 歌名：打字比對繁體歌名，注音／英文
   if(!pack)return [];const cjk=/[\u3400-\u9fff]/.test(raw),w=(cjk?T(raw):q).replace(/\s+/g,'').toLowerCase(),o=[];if(!w)return o;
   for(let i=0;i<pack.length;i++){const l=pack[i];if(packN[i].includes(w)||(!cjk&&l.slice(l.lastIndexOf('|')+1).startsWith(w))){const r=packRow(l);r._t=packN[i];o.push(r)}}
   return o}
-function packSinger(test){const o=[];if(pack)for(const e of packIx.values())if(test(e.f))e.r.forEach(i=>o.push(packRow(pack[i])));return o}
+function packSinger(test){const o=[];if(pack)for(const e of packIx.values())if(test(e.f,e))e.r.forEach(i=>o.push(packRow(pack[i])));return o}
 function packSingers(){if(!pack)return [];if(!packSg){const st=new Set();for(const g of packIx.keys())g.split(/[,，]/).forEach(n=>st.add(n.trim()));packSg=[...st].map(n=>({singer_name:n}))}return packSg}
 /* 完全同名的排最前面，其次開頭相同；同一級裡維持原本順序 */
 function rankQ(list,raw,q){const cjk=/[\u3400-\u9fff]/.test(raw),w=cjk?normT(raw):q.replace(/\s+/g,'').toLowerCase();
@@ -1865,10 +1867,13 @@ async function openSingerSongs(name,img){
   try{
     const sq=((phSingers||[]).find(x=>x.singer_name===name)||{}).q||{'瘦子 E.SO':'瘦子E.SO','高尔宣 OSN':'高尔宣'}[name]||name;
     const nT=T(sq).toLowerCase(),pk=pKey(name),whole=[...sq].length===1||/^[a-z]+$/i.test(sq); /* 「信」「Tank」這種短名要整個名字相同，才不會混進張信哲 */
-    const okF=f=>whole?f.split(/[,，、&\/]/).some(x=>x.trim().replace(/\s*[(（].*$/,'')===nT):f.includes(nT),okS=s=>okF(T(s.singer_name||'').toLowerCase());
+    const okF=f=>singersOf({singer_name:f}).some(y=>sgKey(y)===pk)||(whole?f.split(/[,，、&\/]/).some(x=>x.trim().replace(/\s*[(（].*$/,'')===nT):f.includes(nT)),okS=s=>okF(T(s.singer_name||'').toLowerCase());
     const srt=l=>l.sort((a,b)=>nameLen(a.song_name)-nameLen(b.song_name)||strokeC.compare(cleanName(a.song_name),cleanName(b.song_name)));
     let first=packSinger(okF);if(first.length){sItems=srt(first.slice());sLoading='';sMore='・雲端查詢中…';renderSearchRight()}
     let it;try{it=await pullAll('/wechat_service/search',{_query:'',singer_name:sq,song_lib_id:lib},3000,()=>tok===sTok)}catch(e){if(!first.length)throw e;if(tok===sTok){sMore='・雲端沒有回應';renderSearchRight()}return}
+    /* 同一位歌手在雲端有好幾種寫法，分開登記，都要問 */
+    const spell=new Set(/[a-z]/i.test(sq)&&/[-\s.]/.test(sq)?[sq.replace(/[-.]+/g,' ').trim(),sq.replace(/[-\s.]+/g,'')]:[]);if(pack)for(const g of packIx.keys())if(!/[,，]/.test(g)&&pKey(g)===pk)spell.add(g);
+    {const lc=new Set([sq.toLowerCase()]);for(const g of [...spell].slice(0,8)){if(tok!==sTok)return;if(lc.has(g.toLowerCase()))continue;lc.add(g.toLowerCase());try{it=addNew(it,await pullAll('/wechat_service/search',{_query:'',singer_name:g,song_lib_id:lib},1000,()=>tok===sTok))}catch(e){}}}
     if(tok!==sTok)return;sMore='';
     let hit=it.filter(okS);if(!hit.length&&!first.length)hit=it;
     if(first.length){const all=addNew(first,hit);if(all.length>first.length){mergeAt=Date.now();sItems=srt(all)}renderSearchRight();return}
@@ -2031,6 +2036,11 @@ function rankVer(s){
 const verOld=setInterval(async()=>{if(!pack)return;clearInterval(verOld);if(store.get('ktv.rkVerInit',0))return;
   try{await ensureHotData();const P=verPicks().slice().reverse(),w=new Set(P),m=new Map();for(const l of pack){const n=l.slice(0,l.indexOf('|'));if(w.has(n))m.set(n,packRow(l))}
     P.forEach(n=>{if(m.has(n))rankVer(m.get(n))});store.set('ktv.rkVerInit',1);refreshHot()}catch(e){}},4000);
+/* 指定的版本不在常用歌單裡時，上面那次補套用會漏掉：用歌名去雲端找出來再套 */
+const VERQ={t036815:'挚友'};
+const verMiss=setInterval(async()=>{if(!pack||!dev||document.hidden)return;clearInterval(verMiss);const D=store.get('ktv.rkVerMiss',[]),VR=Object.values(store.get('ktv.rkVer',{})).map(x=>String(x.song_no));
+  for(const n of verPicks()){if(!VERQ[n]||D.includes(n)||VR.includes(n))continue;
+    try{await ensureHotData();const r=await pullAll('/wechat_service/search',{_query:VERQ[n],song_lib_id:lib},300),s=r.find(x=>String(x.song_no)===n);if(!r.length)continue;D.push(n);store.set('ktv.rkVerMiss',D);if(s&&rankVer({...s,song_no:n}))refreshHot()}catch(e){}}},6000);
 /* 基本順序（不含點播加權）：本週榜 → 你加的 → 種子歌單；有自訂順序就照自訂，新出現的歌插回預設位置 */
 function buildBase(lg,ordX){
   const want=lg==='tw'?'3':'1';
@@ -2429,7 +2439,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261229031900';
+const BUILD='20261229105324';
 async function checkUpdate(){
   try{const v=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
     if(v.build&&v.build!==BUILD&&sessionStorage.getItem('ktv.upd')!==v.build){sessionStorage.setItem('ktv.upd',v.build);try{for(const k of await caches.keys())if(!['ktv-lib','ktv-pics','ktv-pack','ktv-build'].includes(k))await caches.delete(k)}catch(e){}await fetch('./',{cache:'reload'}).catch(()=>{});location.reload()}}catch(e){}
@@ -2539,24 +2549,34 @@ $('lpmPm').onclick=()=>{const s=lpSong;if(!s)return;const no=String(s.song_no);l
   if(!had&&!isLocal(s)){closeLp();toast('這首還沒下載到主機，下載後才能加入公播');return}
   l=had?l.filter(x=>x.song_no!==no):[...l,{song_no:no,song_name:s.song_name,singer_name:s.singer_name||''}];store.set('ktv.pubMy',l);closeLp();
   if(pmCfg().src==='my')pmTouch();toast(had?'已移出公播清單':pmCfg().src==='my'?'已加入公播清單':'已加入。到「設定→公播」選「自訂清單」才會播')};
-function pmTouch(){store.set('ktv.pubm',{src:pmCfg().src,t:Date.now()});pmSync()}
+function pmTouch(){pmSet({});pmSync()}
 /* 排行榜當公播：名次有變就跟著更新；t＝在哪支手機最後設定的，舊設定不會蓋掉新的 */
+let pmPick=0; /* 選了幾名（含沒下載的） */
 async function pmItems(){
-  const c=pmCfg().src;if(c==='off')return[];
-  let l=[];if(c==='my')l=pmMy();else{const a=c!=='tw'?await catData(0):[],b=c!=='zh'?await catData(1):[];const f=x=>x.filter(isLocal).slice(0,c==='all'?100:200);l=[...f(a),...f(b)]}
+  const {src:c,n=0}=pmCfg();if(c==='off')return[];
+  let l=[];if(c==='my'){l=pmMy();pmPick=l.length}else{const top=x=>n?x.slice(0,n):x,a=c!=='tw'?top(await catData(0)):[],b=c!=='zh'?top(await catData(1)):[];
+    /* 國＋台語照順序播時一首國語、一首台語輪流 */
+    for(let i=0;i<Math.max(a.length,b.length);i++){if(a[i])l.push(a[i]);if(b[i])l.push(b[i])}pmPick=l.length;l=l.filter(isLocal)}
   return l.map(s=>[s.song_no,T(cleanT(s)),T(s.singer_name||'')].map(x=>String(x).replace(/[\t\n]/g,' ')));
 }
-let pmBusy=false;
+let pmBusy=false,pmMore=false;
 async function pmSync(){
-  const c=pmCfg();if(!bxOn()||!c.t||pmBusy||typeof bx.pubv!=='string')return;if(+(bx.pubv.split('-')[0]||0)>c.t)return;pmBusy=true;
-  try{const items=(await pmItems()).map(x=>x.join('\t')).sort().join('\n');let h=0;for(let i=0;i<items.length;i++)h=(h*31+items.charCodeAt(i))|0;const v=c.t+'-'+(h>>>0).toString(36);
-    if(v!==bx.pubv){const j=await bxReq('pub',{v,items},8000);if(j.status===200)bx.pubv=v}}catch(e){}finally{pmBusy=false}
+  const c=pmCfg();if(pmBusy){pmMore=true;return}if(!bxOn()||!c.t||typeof bx.pubv!=='string')return;if(+(bx.pubv.split('-')[0]||0)>c.t)return;pmBusy=true;
+  try{const items=(await pmItems()).map(x=>x.join('\t')).sort(c.ord==='seq'?()=>0:undefined).join('\n');let h=c.ord==='seq'?7:0;for(let i=0;i<items.length;i++)h=(h*31+items.charCodeAt(i))|0;const v=c.t+'-'+(h>>>0).toString(36);
+    if(v!==bx.pubv){const j=await bxReq('pub',{v,items,ord:c.ord||'rnd'},8000);if(j.status===200)bx.pubv=v}}catch(e){}finally{pmBusy=false}
+  if(pmMore){pmMore=false;return pmSync()} /* 送出途中又改了設定，再送一次最新的 */
   if(cfgPg==='pubm')pmInfo()}
-async function pmInfo(){const c=pmCfg().src,n=c==='off'?0:(await pmItems().catch(()=>[])).length;
-  $('pmInfo').textContent=(c==='off'?'目前不播公播。':`共 ${n} 首，隨機順序播放。`)+(bxOn()?'':'　目前沒有連上 KTV 播放器，連上後會自動套用。')+(c==='my'?'　在歌名上長按就能加入。':'')}
+const pmOld=()=>bxOn()&&!(parseFloat(bx.ver)>=2.1);
+async function pmInfo(){const {src:c,ord}=pmCfg(),n=c==='off'?0:(await pmItems().catch(()=>[])).length;
+  $('pmInfo').textContent=(c==='off'?'目前不播公播。':`${c!=='my'&&pmPick>n?`選了 ${pmPick} 首，其中 ${n} 首已下載會播`:`共 ${n} 首`}，${ord==='seq'?'照順序':'隨機'}播放。`)+(ord==='seq'&&pmOld()?'　照順序播放需要播放器 2.1 以上。':'')+(bxOn()?'':'　目前沒有連上 KTV 播放器，連上後會自動套用。')+(c==='my'?'　在歌名上長按就能加入。':'')}
 function pmDraw(){const c=pmCfg().src;[...$('pmSrc').children].forEach(b=>b.classList.toggle('on',b.dataset.s===c));pmInfo();
+  const {ord='rnd',n=0}=pmCfg(),std=[...$('pmTop').children].some(b=>+b.dataset.n===n);[...$('pmOrd').children].forEach(b=>b.classList.toggle('on',b.dataset.o===ord));[...$('pmTop').children].forEach(b=>b.classList.toggle('on',b.dataset.n==='x'?!std:+b.dataset.n===n));$('pmTopX').textContent=std?'自訂':`前 ${n} 名`;$('pmOrdR').hidden=c==='off';$('pmTopR').hidden=c==='off'||c==='my';
   $('pmList').hidden=c!=='my';$('pmList').innerHTML=pmMy().map((x,i)=>`<div class="er" data-k="${esc(x.song_no)}"><span class="no">${i+1}</span><div class="tx"><b>${esc(T(cleanT(x)))}</b><i>${esc(T(x.singer_name||''))}</i></div><button class="rm">刪除</button></div>`).join('')||'<div class="lempty">還沒有歌。長按歌名，按「加入公播」</div>'}
-$('pmSrc').onclick=e=>{const b=e.target.closest('button');if(!b)return;store.set('ktv.pubm',{src:b.dataset.s,t:Date.now()});pmDraw();pmSync()};
+$('pmSrc').onclick=e=>{const b=e.target.closest('button');if(!b)return;pmSet({src:b.dataset.s});pmDraw();pmSync()};
+$('pmOrd').onclick=e=>{const b=e.target.closest('button');if(!b)return;pmSet({ord:b.dataset.o});pmDraw();pmSync()};
+$('pmTop').onclick=e=>{const b=e.target.closest('button');if(!b)return;let n=b.dataset.n;
+  if(n==='x'){const v=prompt('要播前幾名？',pmCfg().n||50);if(v===null)return;n=parseInt(v,10);if(!(n>=1)){toast('請輸入數字');return}n=Math.min(n,2000)}
+  pmSet({n:+n});pmDraw();pmSync()};
 $('pmList').onclick=e=>{const b=e.target.closest('.rm');if(!b)return;const k=b.closest('.er').dataset.k;store.set('ktv.pubMy',pmMy().filter(x=>x.song_no!==k));pmDraw();pmTouch()};
 $('sgmPic').onclick=()=>{if(lpSg)pickPic(lpSg.singer_name)};
 $('sgmPicX').onclick=()=>{if(!lpSg)return;const nx={...sgPic},k=pKey(lpSg.singer_name);if(pubPic[k])nx[k]='';else delete nx[k];sgPic=nx;store.set('ktv.sgPic',nx);picDone('已恢復原本照片')};
@@ -2564,7 +2584,7 @@ $('lpmRk').onclick=()=>{if(lpSong)songRank()};$('sgmRk').onclick=sgRank;$('sgmAd
 /* 查詢其他版本：到歌名搜尋、填入歌名，並把這首的各個版本直接展開在最前面 */
 $('lpmFind').onclick=()=>{const s=lpSong;if(!s)return;const n=T(s.song_name),q=n.replace(/[（(\[【].*$/,'').trim()||n;
   $('lpMenu').hidden=true;lpSong=null;lpSg=null;openSearch('song','',true);sLen=0;$('sQ').value=q;expNo=String(s.song_no);expQ=q;saveHist();updHist();renderSearchLeft();queueSearch(0)};
-$('lpmVer').onclick=()=>{const s=lpSong;if(!s)return;const no=String(s.song_no);store.set('ktv.verPicks',[no,...verPicks().filter(n=>n!==no)].slice(0,2000));let hit=false;try{hit=rankVer(s)}catch(e){}closeLp();toast(hit?'已換成這個版本，排行榜也一起換了':'之後這首歌都會用這個版本');if(hit)refreshHot();if(lv==='search'||lv==='singer')renderSearchRight()};
+$('lpmVer').onclick=async()=>{const s=lpSong;if(!s)return;try{await ensureHotData()}catch(e){}const no=String(s.song_no);store.set('ktv.verPicks',[no,...verPicks().filter(n=>n!==no)].slice(0,2000));let hit=false;try{hit=rankVer(s)}catch(e){}closeLp();toast(hit?'已換成這個版本，排行榜也一起換了':'之後這首歌都會用這個版本');if(hit)refreshHot();if(lv==='search'||lv==='singer')renderSearchRight()};
 /* 歌曲排名：找出基本順序裡的位置，讓加上點播次數之後剛好排在指定名次 */
 function songRank(){
   const s=lpSong,lg=s._lg,cur=buildHot(lg);
