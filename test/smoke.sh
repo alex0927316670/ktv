@@ -20,6 +20,9 @@ U() { curl -s -m 60 -H "Origin: https://alex0927316670.github.io" --data-binary 
 U /tmp/a.mp4 "name=%E6%B8%AC%E8%A9%A6&singer=%E7%94%B2&kind=a&ext=mp4"; U /tmp/b.mp4 "name=%E6%B8%AC%E8%A9%A6&singer=%E7%94%B2&kind=b&ext=mp4"; U /tmp/a.mp4 "name=%E5%96%AE%E4%B8%80&singer=%E4%B9%99&kind=a&ext=mp4"; U /tmp/a.mp4 "name=x&kind=a&ext=apk"
 curl -s http://127.0.0.1:8898/mine; echo; N1=$(curl -s http://127.0.0.1:8898/mine | grep -oE '"no":"my[a-z0-9]*' | cut -d'"' -f4 | head -1); N2=$(curl -s http://127.0.0.1:8898/mine | grep -oE '"no":"my[a-z0-9]*' | cut -d'"' -f4 | tail -1)
 S send_song "{$O,\"songid\":\"$N1\",\"song_name\":\"對唱\"}"; S send_song "{$O,\"songid\":\"$N2\",\"song_name\":\"單一\"}"; R 1; sleep 1; for i in 1 2 3; do st | grep -q "$N1" || R 1; sleep 1; done; sleep 5; st; R 6; sleep 4; R 6; sleep 4; R 13; sleep 3; S mine_del "{\"songid\":\"$N1\"}"; R 1; sleep 5; st; R 6; sleep 3; R 13; sleep 3; R 1; sleep 1; S mine_del "{\"songid\":\"$N1\"}"; S send_song "{$O,\"songid\":\"$N1\"}"; curl -s http://127.0.0.1:8898/mine | cut -c1-200; echo; adb shell "find / -name ktv_mine 2>/dev/null | head; ls -la \$(find / -name ktv_mine 2>/dev/null | head -1)"
+V() { adb shell dumpsys audio | grep -A6 "STREAM_MUSIC:" | grep -E "Current|Index|streamVolume" | head -2; }
+echo "== 重開：準備中被關掉"; V; S send_song "{$O,\"songid\":\"9000001\",\"song_name\":\"戊\",\"singer_name\":\"測\"}"; sleep 1; for i in 1 2; do adb shell am force-stop tw.home.ktvplayer; sleep 1; adb shell am start -n tw.home.ktvplayer/.Screen; sleep 7; echo "第 $i 次準備中"; V; st; done
+sleep 25; echo "準備好"; V; st
 echo "== 播放器紀錄"; curl -s http://127.0.0.1:8898/log
 echo "== 記憶體"; adb shell dumpsys meminfo tw.home.ktvplayer | grep -E "TOTAL|Native Heap|Dalvik Heap" | head -4
 echo "== 當機"; adb logcat -d | grep -E "FATAL|AndroidRuntime|tombstone" | head -20
