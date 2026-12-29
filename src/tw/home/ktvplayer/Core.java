@@ -31,7 +31,7 @@ class OldCore implements Core {
     OldCore(Ear e) { ear = e; }
     static String ret = "";
     boolean call(String fn, int v) { try { Object o = MediaPlayer.class.getMethod(fn, int.class).invoke(mp, v); ret = String.valueOf(o); return !(o instanceof Integer && (Integer) o < 0) && !Boolean.FALSE.equals(o); } catch (Throwable e) { ret = "沒有這個功能"; return false; } }
-    boolean plain;
+    boolean plain; int tracks; static int lastTone;
     @Override public void open(String path, String path2, boolean plain, SurfaceHolder v, final int from, final int type, final int n) throws Exception {
         this.plain = plain; if (path2 != null && type == 1) path = path2;
         boolean first = keep == null || keepOn != v || keepWay != way;
@@ -43,8 +43,10 @@ class OldCore implements Core {
             if (mp == null) return;
             ready = true; if (from > 0) mp.seekTo(from);
             if (way == 2) call("enableTone", 1);
-            gain(g); mp.start(); if (way == 2) call("enableTone", 1);
-            vocal(type); tone(n);
+            /* 先選好伴唱和音調才開始播：播了再換音軌，主機會重新讀檔，開頭就卡一下 */
+            gain(g); vocal(type); if (n != 0 || lastTone != 0) tone(n);
+            mp.start(); if (way == 2) call("enableTone", 1);
+            if (tracks < 2) vocal(type); if (n != 0) tone(n); // 聲道和音調要播放中才保證有效，這兩個不會重新讀檔
             ear.ready(mp.getVideoWidth(), mp.getVideoHeight());
         } });
         if (first) { mp.setVolume(1, 1); mp.setDisplay(v); call("enableTone", 1); ear.log("建立播放器，載入歌曲前開啟韌體變調（方式 " + way + "）：" + ret); }
@@ -61,12 +63,13 @@ class OldCore implements Core {
         if (!ready) return;
         List<Integer> a = new ArrayList<>(); MediaPlayer.TrackInfo[] t = mp.getTrackInfo();
         for (int i = 0; i < t.length; i++) if (t[i].getTrackType() == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO) a.add(i);
-        if (a.size() > 1) { mp.selectTrack(a.get(type)); call("switchChannel", 2); if (tone != 0) tone(tone); }
+        tracks = a.size();
+        if (a.size() > 1) { int now = -1; try { now = mp.getSelectedTrack(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO); } catch (Exception ignored) { } if (now != a.get(type)) mp.selectTrack(a.get(type)); call("switchChannel", 2); if (tone != 0) tone(tone); }
         else if (plain) call("switchChannel", 2);
         else if (!call("switchChannel", type == 0 ? 1 : 0)) mp.setVolume(type == 0 ? 0 : g, type == 0 ? g : 0);
     }
     @Override public void tone(int n) {
-        int was = tone; tone = n; if (!ready) return;
+        int was = tone; tone = n; if (!ready) return; lastTone = n;
         if (way == 2) call("enableTone", 1);
         call("setPitch", n); if (n != 0 || was != 0) ear.log("升降調 " + n + "，方式 " + way + "：" + ret);
     }

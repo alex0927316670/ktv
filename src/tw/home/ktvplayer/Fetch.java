@@ -6,7 +6,6 @@ import java.util.*;
 /** 沒下載的歌：在底下啟動原廠軟體，用雲端點歌請它去抓，抓好後取消原廠那筆，改由播放器播。原廠啟動後就留在底下待命。 */
 class Fetch {
     interface Host { File done(String no); File temp(String no); void log(String s); void ready(Deck.Song s); void fail(Deck.Song s, String why); long used(long add); void engine(); void order(Deck.Song s); void unorder(Deck.Song s, boolean playing); boolean pending(String no); }
-    static final long DAY = 500L << 20;
     final List<Deck.Song> wait = new ArrayList<>();
     final Host h;
     long warm = 12000, start = 100000, stall = 120000;     // 等原廠啟動、多久沒開始、多久沒進度就放棄
@@ -16,7 +15,6 @@ class Fetch {
 
     /** 回傳 null＝已排入下載，否則是不能下載的原因。 */
     String add(Deck.Song s) {
-        if (h.used(0) >= DAY) return "今天已下載約 500MB，明天再抓這首";
         for (Deck.Song w : wait) if (w.no.equals(s.no)) return "這首已經在下載了";
         wait.add(s); return null;
     }

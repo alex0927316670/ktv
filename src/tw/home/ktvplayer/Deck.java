@@ -153,11 +153,9 @@ class Deck {
                 if (!out.has(no)) {
                     s.raw = "\"mac\":" + J.q(J.s(p, "mac")) + ",\"roomid\":" + J.q(J.s(p, "roomid")) + ",\"model\":" + J.q(J.s(p, "model")) + ",\"set_lang\":1"; s.lib = J.s(p, "song_lib_id");
                     s.id = ++next; String why = out.fetch(s); if (why != null) return bad(why);
-                    out.say("開始下載　" + s.tv); touch(); return ok(",\"wait\":1");
+                    touch(); return ok(",\"wait\":1");
                 }
-                boolean first = list.isEmpty();
                 add(s);
-                if (!first) out.say("已點歌　" + s.tv + (pubNow() && waiting() == 1 ? "\n按「切歌」就開始唱" : ""));
                 return ok("");
             }
             case "areadysong": {
@@ -165,7 +163,7 @@ class Deck {
                 if (i < 0 && J.s(p, "msgtype").equals("order_del") && out.unfetch(no)) { touch(); return ok(""); }
                 if (i < 0) return bad("清單裡找不到這首");
                 Song s = list.remove(i);
-                if (J.s(p, "msgtype").equals("order_insert")) { list.add(1, s); out.say("已插播　" + s.tv); }
+                if (J.s(p, "msgtype").equals("order_insert")) list.add(1, s);
                 touch();
                 return ok("");
             }
