@@ -7,7 +7,7 @@ import java.util.*;
 class Lan extends Thread {
     interface Host { void log(String s); String lanIp(); }
     final Host h; final String code; int port = 19967;
-    volatile boolean on, heard, fast; // fast＝正在下載，每秒都送 final Set<String> seen = new HashSet<>();
+    volatile boolean on, heard, fast; final Set<String> seen = new HashSet<>();
     volatile DatagramSocket s;
     Lan(Host h, String mac) { this.h = h; code = mac.length() == 12 ? mac.substring(4) : ""; setDaemon(true); }
 
