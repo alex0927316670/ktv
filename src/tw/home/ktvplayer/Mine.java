@@ -74,11 +74,14 @@ class Mine {
 
     /** 收影片：先寫成 .part，收齊才改名、加進清單；中途斷線不會留下壞歌。 */
     String receive(InputStream in, long len, Map<String, String> p) {
+        try { return take(in, len, p); } catch (RuntimeException e) { h.log("收影片出錯：" + e); return Deck.bad("主機收檔案時出錯：" + e.getMessage()); }
+    }
+    private String take(InputStream in, long len, Map<String, String> p) {
         if (dir == null) return Deck.bad("主機找不到可以存歌的地方");
         String name = c(J.s(p, "name")), singer = c(J.s(p, "singer")), ext = J.s(p, "ext").toLowerCase(Locale.US); boolean b = J.s(p, "kind").equals("b");
         if (name.isEmpty()) return Deck.bad("沒有歌名"); if (!ext.matches(EXT)) return Deck.bad("不支援這種檔案"); if (len < 10000) return Deck.bad("檔案是空的");
         if (dir.getUsableSpace() - len < SPARE) return Deck.bad("硬碟空間不夠");
-        File t; try { t = File.createTempFile("up", ".part", dir); } catch (IOException e) { return Deck.bad("主機寫不進硬碟"); }
+        File t; try { t = File.createTempFile("up-", ".part", dir); } catch (IOException e) { return Deck.bad("主機寫不進硬碟"); }
         long got = 0;
         try (FileOutputStream o = new FileOutputStream(t)) { byte[] k = new byte[1 << 17]; int r; while (got < len && (r = in.read(k, 0, (int) Math.min(k.length, len - got))) > 0) { o.write(k, 0, r); got += r; } o.getFD().sync(); }
         catch (IOException e) { t.delete(); h.log("收影片中斷 " + name + "：" + e); return Deck.bad("傳到一半中斷了"); }
