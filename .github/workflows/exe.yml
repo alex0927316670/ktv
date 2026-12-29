@@ -15,11 +15,11 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: |
-          pip install -q pyinstaller onnxruntime-directml==1.24.4 "numpy<2.4" tkinterdnd2 pillow imageio-ffmpeg
+          pip install -q pyinstaller onnxruntime-directml==1.24.4 "numpy<2.4" tkinterdnd2 pillow imageio-ffmpeg pypinyin
           python -c "import imageio_ffmpeg,shutil;shutil.copy(imageio_ffmpeg.get_ffmpeg_exe(),'ffmpeg.exe')"
           curl -sSfL -o model.onnx https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR-MDX-NET-Inst_HQ_3.onnx
           echo "81452e3891782d67b1ce7fd05d6ac757  model.onnx" | md5sum -c
-          pyinstaller --noconfirm --onefile --windowed --name KTVMaker --icon icon.ico --splash splash.png --add-data "icon.ico;." --add-data "model.onnx;." --add-binary "ffmpeg.exe;." --collect-binaries onnxruntime --collect-all tkinterdnd2 app.py 2>&1 | tail -5
+          pyinstaller --noconfirm --onefile --windowed --name KTVMaker --icon icon.ico --splash splash.png --add-data "icon.ico;." --add-data "model.onnx;." --add-binary "ffmpeg.exe;." --collect-binaries onnxruntime --collect-all tkinterdnd2 --collect-data pypinyin app.py 2>&1 | tail -5
           ls -l dist
       - name: 測試
         run: |
@@ -28,6 +28,9 @@ jobs:
           W() { powershell -c "\$p=Start-Process -FilePath dist/KTVMaker.exe -ArgumentList '$1' -PassThru; if(!\$p.WaitForExit(400000)){\$p.Kill()}; 'exit '+\$p.ExitCode"; }
           W '--cli "t/測試歌-小明.mp4" t/dml.mp4'; W '--cli "t/測試歌-小明.mp4" t/cpu.mp4 --cpu'
           for f in t/dml.mp4 t/cpu.mp4; do ./ffmpeg.exe -hide_banner -i $f 2>&1 | grep -E "Stream|handler|Duration"; done
+          W '--cli t/cpu.mp4 t/again.mp4'; ./ffmpeg.exe -hide_banner -i t/again.mp4 2>&1 | grep -E "Stream|handler"
+          python fakehost.py & sleep 2; export KTVM_PORT=8898
+          mkdir -p "$APPDATA"; echo '{"ip":"127.0.0.1"}' > "$(cygpath "$APPDATA")/KTVMaker.json"
           W '--shot shots "t/測試歌-小明.mp4" "t/第二首-小華.webm" "t/壞掉-檔案.mp4"'
           ls -R t shots; cat dist/*.txt || cat "$TEMP/ktvmaker.log" || cat "$(cygpath "$LOCALAPPDATA")/Temp/ktvmaker.log"
         continue-on-error: true

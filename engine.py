@@ -21,7 +21,7 @@ def probe(f):
         if 'Video:' in l and 'attached pic' not in l:
             s=re.search(r'\b(\d{2,5})x(\d{2,5})\b',l);v={'codec':re.search(r'Video: (\w+)',l)[1],'ok8':'yuv420p' in l and '10le' not in l,'w':int(s[1]) if s else 0,'h':int(s[2]) if s else 0};break
     a=[re.search(r'Audio: (\w+)',l)[1] for l in t.splitlines() if 'Audio:' in l]
-    return {'dur':dur,'video':v,'audio':a}
+    return {'dur':dur,'video':v,'audio':a,'two':len(a)>1 and '伴唱' in t}
 
 def decode(f):
     """整首讀成 44.1kHz 雙聲道；開頭沒對齊的補齊，聲音和畫面才不會錯開"""
@@ -105,6 +105,7 @@ def make(src,dst,karaoke,remover,cb,stop,preview=None):
     if not i['video'] and not i['audio']:raise Bad('打不開，檔案可能壞了')
     if not i['video']:raise Bad('這個檔案沒有畫面')
     if not i['audio']:raise Bad('這個檔案沒有聲音')
+    if i['two']:karaoke=False # 本來就是做好的導唱＋伴唱，不重做
     v=i['video'];copy=v['codec']=='h264' and v['ok8'] and v['h']<=1080 and v['w']<=1920
     tmp=tempfile.mkdtemp(prefix='ktvmaker_');part=dst+'.part'
     try:
@@ -120,10 +121,11 @@ def make(src,dst,karaoke,remover,cb,stop,preview=None):
                 s=max(0,(int(on[0]) if len(on) else 0)*b-2*SR);wav16(preview,y[:,s:s+60*SR])
             del x,voc,y
             cmd+=['-f','f32le','-ar',str(SR),'-ac','2','-i',f]
-        cmd+=['-map','0:v:0','-map','0:a:0']+(['-map','1:a:0'] if karaoke else [])
+        cmd+=['-map','0:v:0']+(['-map','0:a:0','-map','1:a:0'] if karaoke else ['-map','0:a'])
         cmd+=['-c:v','copy'] if copy else ['-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-vf',"scale='min(1920,iw)':'min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2"]
-        cmd+=['-c:a:0','copy'] if i['audio'][0]=='aac' else ['-c:a:0','aac','-b:a:0','256k','-ac:a:0','2']
-        if karaoke:cmd+=['-c:a:1','aac','-b:a:1','256k','-metadata:s:a:0','handler_name=導唱','-metadata:s:a:1','handler_name=伴唱','-disposition:a:0','default','-disposition:a:1','0']
+        for k,z in enumerate(i['audio'][:1] if karaoke else i['audio']):cmd+=[f'-c:a:{k}','copy'] if z=='aac' else [f'-c:a:{k}','aac',f'-b:a:{k}','256k',f'-ac:a:{k}','2']
+        if karaoke:cmd+=['-c:a:1','aac','-b:a:1','256k']
+        if karaoke or i['two']:cmd+=['-metadata:s:a:0','handler_name=導唱','-metadata:s:a:1','handler_name=伴唱','-disposition:a:0','default','-disposition:a:1','0']
         cmd+=['-map_metadata','-1','-movflags','+faststart','-f','mp4',part]
         a0=.86 if karaoke else .02;txt='存檔' if copy else '轉換影片格式';cb(a0,txt)
         ef=open(os.path.join(tmp,'e.txt'),'w+b');p=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=ef,stdin=subprocess.DEVNULL,**NOWIN)
