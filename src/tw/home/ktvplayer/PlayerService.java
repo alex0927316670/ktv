@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 
 /** 播放器本體。做成服務＋最上層視窗：下載時原廠軟體在底下跑，畫面和播放都不中斷。 */
 public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.Host, Relay.Host, Lan.Host {
-    static final String VER = "2.0";
+    static final String VER = "2.1";
     static final int BG = 0xff160d20, PINK = 0xffff3d8b, GOLD = 0xffffcf33, PANEL = 0xff2a1d38;
     final Handler ui = new Handler(Looper.getMainLooper());
     final Lib lib = new Lib();
@@ -51,7 +51,7 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
         sp = getSharedPreferences("ktv", 0);
         am = (AudioManager) getSystemService(AUDIO_SERVICE);
         swapped.addAll(sp.getStringSet("swap", new HashSet<String>()));
-        deck.load(sp.getString("deck", ""));
+        Deck.VER = VER; deck.load(sp.getString("deck", ""));
         lan = new Lan(this, Lan.mac()); lan.start();
         fetch = new Fetch(this);
 if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.edit().remove("music").commit(); } // 只做一次：1.6、1.7 關掉的音量

@@ -38,17 +38,18 @@ class Deck {
 
     Deck(Out o) { out = o; }
 
+    static String VER = "2.1";
     Song now() { return list.isEmpty() ? null : list.get(0); }
 
     void touch() { seq++; out.changed(); }
 
-    /* 公播：沒人點歌時循環播這份清單，順序打亂 */
-    final List<Song> pubs = new ArrayList<>(); int pubI, pubBad; String pubv = "";
+    /* 公播：沒人點歌時循環播這份清單；依手機設定照順序或隨機 */
+    final List<Song> pubs = new ArrayList<>(); int pubI, pubBad; String pubv = "", pubLast = "";
     Song nextPub() {
         if (pubBad >= 5) return null; // 連續播不出來就停，避免一直跳
         for (int k = 0; k < pubs.size(); k++) {
             Song a = pubs.get(pubI++ % pubs.size()); if (!out.has(a.no)) continue;
-            Song s = new Song(); s.no = a.no; s.name = s.tv = a.name; s.singer = s.tvs = a.singer; s.pub = true; s.id = ++next; return s;
+            Song s = new Song(); s.no = a.no; s.name = s.tv = a.name; s.singer = s.tvs = a.singer; s.pub = true; s.id = ++next; pubLast = s.no; return s;
         }
         return null;
     }
@@ -60,10 +61,11 @@ class Deck {
     }
     /** 畫面準備好但沒有歌：有公播就開始播。 */
     boolean idle() { if (!list.isEmpty() || pubs.isEmpty()) return false; Song p = nextPub(); if (p == null) return false; list.add(p); vocal = 0; paused = false; tone = 0; out.play(p); touch(); return true; }
-    void setPub(String v, String items) {
+    void setPub(String v, String items, boolean seq) {
         pubs.clear(); pubI = pubBad = 0; pubv = v;
         for (String l : items.split("\n")) { String[] a = l.split("\t", -1); if (a.length < 3 || !a[0].matches("[A-Za-z0-9_]{1,24}")) continue; Song s = new Song(); s.no = a[0]; s.name = a[1]; s.singer = a[2]; pubs.add(s); }
-        Collections.shuffle(pubs);
+        if (!seq) Collections.shuffle(pubs);
+        else for (int i = 0; i < pubs.size(); i++) if (pubs.get(i).no.equals(pubLast)) pubI = i + 1; // 名次更新時從剛才那首接著播，不從頭來
         if (pubs.isEmpty() && pubNow()) { list.remove(0); start(); } else if (list.isEmpty()) start(); else touch();
     }
 
@@ -120,7 +122,7 @@ class Deck {
     String state() {
         Song s = now();
         return "{\"app\":\"ktvplayer\",\"v\":1,\"on\":" + on + ",\"seq\":" + seq + ",\"no\":" + J.q(s == null ? "" : s.no) + ",\"id\":" + (s == null ? 0 : s.id)
-            + ",\"pos\":" + out.pos() + ",\"dur\":" + out.dur() + ",\"paused\":" + paused + ",\"vocal\":" + vocal + ",\"tone\":" + tone + ",\"vol\":" + vol + ",\"muted\":" + muted + ",\"n\":" + waiting() + ",\"pub\":" + pubNow() + ",\"pubv\":" + J.q(pubv) + ",\"ask\":" + out.ask() + ",\"wait\":" + out.waiting() + ",\"err\":" + J.q(err) + "}";
+            + ",\"pos\":" + out.pos() + ",\"dur\":" + out.dur() + ",\"paused\":" + paused + ",\"vocal\":" + vocal + ",\"tone\":" + tone + ",\"vol\":" + vol + ",\"muted\":" + muted + ",\"n\":" + waiting() + ",\"pub\":" + pubNow() + ",\"ver\":" + J.q(VER) + ",\"pubv\":" + J.q(pubv) + ",\"ask\":" + out.ask() + ",\"wait\":" + out.waiting() + ",\"err\":" + J.q(err) + "}";
     }
 
     String handle(String cmd, Map<String, String> p) {
@@ -159,7 +161,7 @@ class Deck {
                 touch();
                 return ok("");
             }
-            case "pub": setPub(J.s(p, "v"), J.s(p, "items")); return ok(",\"n\":" + pubs.size());
+            case "pub": setPub(J.s(p, "v"), J.s(p, "items"), J.s(p, "ord").equals("seq")); return ok(",\"n\":" + pubs.size());
             case "asked": return out.asked(J.s(p, "id"), J.s(p, "status"), J.s(p, "message"));
             case "send_remote": return key(num(J.s(p, "number"), 0));
             case "seek": {
