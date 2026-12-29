@@ -17,6 +17,8 @@ class Deck {
         void tone(int n);
         int volume(int delta);      // 回傳目前音量 0～20
         boolean mute();
+        String mine(String cmd, Map<String, String> p); // 自己加的歌：list、set、del
+        long mineVer();
         boolean power();            // 打開原廠軟體，讓使用者用它關機
         boolean core(int set);      // 播放核心：1 新、0 舊、-1 只查詢
         int toneWay(int set);       // 升降調方式：1 主機韌體、2 Android 標準、0 只查詢
@@ -126,11 +128,12 @@ class Deck {
     String state() {
         Song s = now();
         return "{\"app\":\"ktvplayer\",\"v\":1,\"on\":" + on + ",\"seq\":" + seq + ",\"no\":" + J.q(s == null ? "" : s.no) + ",\"id\":" + (s == null ? 0 : s.id)
-            + ",\"pos\":" + out.pos() + ",\"dur\":" + out.dur() + ",\"paused\":" + paused + ",\"vocal\":" + vocal + ",\"tone\":" + tone + ",\"vol\":" + vol + ",\"muted\":" + muted + ",\"n\":" + waiting() + ",\"pub\":" + pubNow() + ",\"core\":" + out.core(-1) + ",\"tw\":" + out.toneWay(0) + ",\"boot\":" + out.boot(-1) + ",\"ver\":" + J.q(VER) + ",\"pubv\":" + J.q(pubv) + ",\"ask\":" + out.ask() + ",\"wait\":" + out.waiting() + ",\"err\":" + J.q(err) + "}";
+            + ",\"pos\":" + out.pos() + ",\"dur\":" + out.dur() + ",\"paused\":" + paused + ",\"vocal\":" + vocal + ",\"tone\":" + tone + ",\"vol\":" + vol + ",\"muted\":" + muted + ",\"n\":" + waiting() + ",\"pub\":" + pubNow() + ",\"core\":" + out.core(-1) + ",\"tw\":" + out.toneWay(0) + ",\"mine\":" + out.mineVer() + ",\"boot\":" + out.boot(-1) + ",\"ver\":" + J.q(VER) + ",\"pubv\":" + J.q(pubv) + ",\"ask\":" + out.ask() + ",\"wait\":" + out.waiting() + ",\"err\":" + J.q(err) + "}";
     }
 
     String handle(String cmd, Map<String, String> p) {
         if (cmd.equals("state")) return state();
+        if (cmd.equals("mine")) return out.mine("list", p);
         if (cmd.equals("areadysong_list")) {
             StringBuilder a = new StringBuilder(), b = new StringBuilder();
             for (Song s : list) a.append(a.length() > 0 ? "," : "").append(s.json(true));
@@ -146,6 +149,7 @@ class Deck {
                 Song s = new Song(); s.no = no; s.name = J.s(p, "song_name"); s.singer = J.s(p, "singer_name");
                 if (s.name.isEmpty()) s.name = "歌號 " + no;
                 s.tv = J.s(p, "tv_name").isEmpty() ? s.name : J.s(p, "tv_name"); s.tvs = J.s(p, "tv_singer").isEmpty() ? s.singer : J.s(p, "tv_singer");
+                if (Mine.is(no) && !out.has(no)) return bad("找不到這首自己加的歌，可能已經刪除");
                 if (!out.has(no)) {
                     s.raw = "\"mac\":" + J.q(J.s(p, "mac")) + ",\"roomid\":" + J.q(J.s(p, "roomid")) + ",\"model\":" + J.q(J.s(p, "model")) + ",\"set_lang\":1"; s.lib = J.s(p, "song_lib_id");
                     s.id = ++next; String why = out.fetch(s); if (why != null) return bad(why);
@@ -166,6 +170,10 @@ class Deck {
                 return ok("");
             }
             case "pub": setPub(J.s(p, "v"), J.s(p, "items"), J.s(p, "ord").equals("seq")); return ok(",\"n\":" + pubs.size());
+            case "mine_set": return out.mine("set", p);
+            case "mine_del":
+                if (now() != null && now().no.equals(no) || find(no) > 0) return bad("這首正在播或在已點清單裡，請先切歌或刪除");
+                return out.mine("del", p);
             case "power": return out.power() ? ok("") : bad("播放器沒有開在前面");
             case "toneway": out.toneWay(num(J.s(p, "on"), 1)); touch(); return ok("");
             case "core": out.core(num(J.s(p, "on"), 1)); touch(); return ok("");

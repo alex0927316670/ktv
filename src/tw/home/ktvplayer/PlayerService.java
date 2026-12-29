@@ -17,8 +17,8 @@ import java.util.*;
 import java.util.concurrent.*;
 
 /** 播放器本體。做成服務＋最上層視窗：下載時原廠軟體在底下跑，畫面和播放都不中斷。 */
-public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.Host, Relay.Host, Lan.Host {
-    static final String VER = "2.6", PREF = "ktv";
+public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.Host, Relay.Host, Lan.Host, Mine.Host {
+    static final String VER = "2.7", PREF = "ktv";
     static final int BG = 0xff160d20, PINK = 0xffff3d8b, GOLD = 0xffffcf33, PANEL = 0xff2a1d38;
     final Handler ui = new Handler(Looper.getMainLooper());
     final Lib lib = new Lib();
@@ -54,6 +54,7 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
         OldCore.way = sp.getInt("tw2", 1); Deck.VER = VER; deck.load(sp.getString("deck", ""));
         lan = new Lan(this, Lan.mac()); lan.start();
         fetch = new Fetch(this);
+        mine = new Mine(this);
 if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.edit().remove("music").commit(); } // 只做一次：1.6、1.7 關掉的音量
         gainNow(); deck.vol = want;
         den = getResources().getDisplayMetrics().density;
@@ -62,6 +63,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
             long t = System.currentTimeMillis();
             for (int i = 0; i < 20 && lib.map.isEmpty(); i++) { lib.scan(); if (lib.map.isEmpty()) try { Thread.sleep(3000); } catch (InterruptedException e) { return; } }
             log("歌曲檔 " + lib.map.size() + " 首，" + lib.root + "，" + (System.currentTimeMillis() - t) + "ms");
+            mine.open(getExternalFilesDirs(null));
             ui.post(new Runnable() { public void run() { changed(); if (mp == null && deck.on) play(deck.now()); } });
         } }.start();
         ((DisplayManager) getSystemService(DISPLAY_SERVICE)).registerDisplayListener(dl, ui);
@@ -269,21 +271,28 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
 
     void release() { ready = false; if (mp != null) { Core m = mp; mp = null; try { m.release(); } catch (Exception e) { log("關閉播放 " + e); } } }
 
-    @Override public boolean has(String no) { return lib.find(no) != null; }
+    Mine mine;
+    @Override public void mineChanged() { ui.post(new Runnable() { public void run() { deck.touch(); } }); }
+    @Override public long mineVer() { return mine == null || mine.dir == null ? 0 : mine.ver; }
+    @Override public String mine(String cmd, Map<String, String> p) { return cmd.equals("list") ? mine.json() : cmd.equals("set") ? mine.set(p) : mine.del(J.s(p, "songid")); }
+    @Override public String receive(InputStream in, long len, Map<String, String> p) { return mine.receive(in, len, p); }
+    @Override public boolean has(String no) { return Mine.is(no) ? mine.files(no) != null : lib.find(no) != null; }
 
     @Override public void play(final Deck.Song s) {
         release();
-        final int my = ++token;
+        final int tk = ++token;
         if (holder == null) return;
         ui.removeCallbacks(hideBanner);
         if (s == null && deck.idle()) return;
         if (s == null) { standby.setVisibility(View.VISIBLE); banner.setVisibility(View.GONE); return; }
-final String path = lib.find(s.no);
-        if (path == null && lib.map.isEmpty()) return; // 硬碟還沒準備好，掃完會再播
-        if (path == null) { later(my, "找不到檔案"); return; }
+        final boolean my = Mine.is(s.no); final String[] mf = my ? mine.files(s.no) : null; final Mine.Row mr = my ? mine.row(s.no) : null;
+        if (my && mine.dir == null && lib.map.isEmpty()) return; // 硬碟還沒準備好
+        final String path = my ? (mf == null ? null : mf[0]) : lib.find(s.no);
+        if (path == null && !my && lib.map.isEmpty()) return; // 硬碟還沒準備好，掃完會再播
+        if (path == null) { later(tk, "找不到檔案"); return; }
         final int from = s.id == resumeId ? resumeAt : 0; resumeId = 0;
         try {
-            final boolean old = !newCore() || useOld.contains(s.no); final Core[] me = new Core[1];
+            final boolean old = !(newCore() || my) || useOld.contains(s.no); final Core[] me = new Core[1];
             final Core.Ear ear = new Core.Ear() {
                 public void log(String x) { PlayerService.this.log(x); }
                 public void done() { if (me[0] == mp && ready) deck.advance(true); }
@@ -305,9 +314,9 @@ final String path = lib.find(s.no);
                 }
             };
             final Core m = old ? new OldCore(ear) : new NewCore(this, ear); me[0] = mp = m; applyGain();
-            m.open(path, holder, from, side(s.no, deck.vocal), deck.tone);
+            m.open(path, my ? mf[1] : null, my && !mr.lr, holder, from, side(s.no, deck.vocal), deck.tone);
             ui.postDelayed(new Runnable() { public void run() { if (m == mp && !ready) later(token, "15 秒內沒有開始播放"); } }, 15000);
-        } catch (Exception e) { later(my, "打不開檔案 " + e.getMessage()); }
+        } catch (Exception e) { later(tk, "打不開檔案 " + e.getMessage()); }
     }
 
     /** 播不出來就跳下一首；延後一下，避免整串壞歌瞬間跳光。 */

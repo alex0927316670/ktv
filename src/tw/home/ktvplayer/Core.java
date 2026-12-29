@@ -8,7 +8,8 @@ import java.util.*;
 /** 播放核心：新（自己解碼、自己變調）和舊（主機內建播放器）共用的介面。 */
 interface Core {
     interface Ear { void ready(int w, int h); void done(); void error(String why); void log(String s); }
-    void open(String path, SurfaceHolder v, int from, int type, int tone) throws Exception;
+    /** path2：另一個伴唱檔（沒有就 null）；plain：一般立體聲影片，不要把左右聲道當成原唱伴唱。 */
+    void open(String path, String path2, boolean plain, SurfaceHolder v, int from, int type, int tone) throws Exception;
     void play(boolean on);
     void seek(int ms);
     int pos();
@@ -30,7 +31,9 @@ class OldCore implements Core {
     OldCore(Ear e) { ear = e; }
     static String ret = "";
     boolean call(String fn, int v) { try { Object o = MediaPlayer.class.getMethod(fn, int.class).invoke(mp, v); ret = String.valueOf(o); return !(o instanceof Integer && (Integer) o < 0) && !Boolean.FALSE.equals(o); } catch (Throwable e) { ret = "沒有這個功能"; return false; } }
-    @Override public void open(String path, SurfaceHolder v, final int from, final int type, final int n) throws Exception {
+    boolean plain;
+    @Override public void open(String path, String path2, boolean plain, SurfaceHolder v, final int from, final int type, final int n) throws Exception {
+        this.plain = plain; if (path2 != null && type == 1) path = path2;
         boolean first = keep == null || keepOn != v || keepWay != way;
         if (first) { drop(); keep = new MediaPlayer(); keepOn = v; keepWay = way; }
         mp = keep;
@@ -59,6 +62,7 @@ class OldCore implements Core {
         List<Integer> a = new ArrayList<>(); MediaPlayer.TrackInfo[] t = mp.getTrackInfo();
         for (int i = 0; i < t.length; i++) if (t[i].getTrackType() == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO) a.add(i);
         if (a.size() > 1) { mp.selectTrack(a.get(type)); call("switchChannel", 2); if (tone != 0) tone(tone); }
+        else if (plain) call("switchChannel", 2);
         else if (!call("switchChannel", type == 0 ? 1 : 0)) mp.setVolume(type == 0 ? 0 : g, type == 0 ? g : 0);
     }
     @Override public void tone(int n) {

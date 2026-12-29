@@ -61,9 +61,13 @@ class NewCore implements Core, Player.Listener {
         LoadControl l = new DefaultLoadControl.Builder().setBufferDurationsMs(4000, 8000, 300, 600).setTargetBufferBytes(10 << 20).setPrioritizeTimeOverSizeThresholds(false).build();
         p = new ExoPlayer.Builder(c, f).setLoadControl(l).build(); p.addListener(this);
     }
-    @Override public void open(String path, SurfaceHolder v, int from, int t, int n) {
+    boolean plain, pair;
+    com.google.android.exoplayer2.source.MediaSource src(String f) { return new ProgressiveMediaSource.Factory(new FileDataSource.Factory()).createMediaSource(MediaItem.fromUri(Uri.fromFile(new File(f)))); }
+    @Override public void open(String path, String path2, boolean plain, SurfaceHolder v, int from, int t, int n) {
+        this.plain = plain; pair = path2 != null;
         type = t; p.setVideoSurfaceHolder(v); tone(n);
-        p.setMediaSource(new ProgressiveMediaSource.Factory(new FileDataSource.Factory()).createMediaSource(MediaItem.fromUri(Uri.fromFile(new File(path)))));
+        /* 原唱、伴唱兩個檔案同時打開，切換時只換聲音 */
+        p.setMediaSource(pair ? new com.google.android.exoplayer2.source.MergingMediaSource(src(path), src(path2)) : src(path));
         if (from > 0) p.seekTo(from);
         p.prepare(); p.setPlayWhenReady(true);
     }
@@ -73,8 +77,9 @@ class NewCore implements Core, Player.Listener {
         List<Tracks.Group> a = new ArrayList<>(); for (Tracks.Group g : p.getCurrentTracks().getGroups()) if (g.getType() == C.TRACK_TYPE_AUDIO) a.add(g);
         if (a.isEmpty() || applied == type) return;
         applied = type;
-        if (a.size() > 1) { chan.side = -1; if (!a.get(type).isSelected()) p.setTrackSelectionParameters(p.getTrackSelectionParameters().buildUpon().setOverrideForType(new TrackSelectionOverride(a.get(type).getMediaTrackGroup(), 0)).build()); }
-        else chan.side = type == 0 ? 1 : 0;
+        int k = type == 0 ? 0 : pair ? a.size() - 1 : 1;
+        if (a.size() > 1) { chan.side = -1; if (!a.get(k).isSelected()) p.setTrackSelectionParameters(p.getTrackSelectionParameters().buildUpon().setOverrideForType(new TrackSelectionOverride(a.get(k).getMediaTrackGroup(), 0)).build()); }
+        else chan.side = plain ? -1 : type == 0 ? 1 : 0;
     }
     @Override public void onVideoSizeChanged(VideoSize s) { w = s.width; h = s.height; }
     @Override public void onPlaybackStateChanged(int s) {
