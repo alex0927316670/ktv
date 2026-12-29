@@ -14,7 +14,7 @@ echo "== 音量小 3 次、大 1 次"; R 4; R 4; R 4; R 3; st
 echo "== 暫停"; R 2; sleep 2; st; R 2; echo "== 快轉"; S seek '{"by":"20"}'; sleep 3; st
 echo "== 切歌（左右聲道）"; R 1; sleep 6; st; R 6; sleep 4; R 13; sleep 4
 echo "== 舊核心"; S core '{"on":"0"}'; sleep 5; st; R 13; sleep 1; S toneway '{"on":"2"}'; sleep 4; R 13; R 11; R 2; R 13; sleep 1; st; R 2; sleep 2; st; S core '{"on":"1"}'; sleep 5; st
-echo "== 播放器紀錄"; curl -s http://127.0.0.1:8898/log
+R 1; sleep 2; S send_song "{$O,\"songid\":\"9000001\",\"song_name\":\"甲\",\"singer_name\":\"測\"}"; S send_song "{$O,\"songid\":\"9000002\",\"song_name\":\"乙\",\"singer_name\":\"測\"}"; S core '{"on":"0"}'; sleep 6; st; R 13; R 6; sleep 2; R 1; sleep 6; st; R 13; S seek '{"to":"57000"}'; sleep 7; st; curl -s -o /tmp/d.zip http://127.0.0.1:8898/diag.zip; unzip -l /tmp/d.zip | tail -4; echo "== 播放器紀錄"; curl -s http://127.0.0.1:8898/log
 echo "== 記憶體"; adb shell dumpsys meminfo tw.home.ktvplayer | grep -E "TOTAL|Native Heap|Dalvik Heap" | head -4
 echo "== 當機"; adb logcat -d | grep -E "FATAL|AndroidRuntime|tombstone" | head -20
 adb logcat -d | grep -A25 "Playback error" | head -40

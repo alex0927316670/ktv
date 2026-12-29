@@ -9,7 +9,7 @@ import java.util.concurrent.*;
 class Http extends Thread {
     static final int PORT = 8898;
     static final String SITE = "https://alex0927316670.github.io";
-    interface App { String handle(String cmd, Map<String, String> p); String log(); }
+    interface App { String handle(String cmd, Map<String, String> p); String log(); void zip(OutputStream o) throws IOException; }
     final App app;
     final ExecutorService pool = Executors.newFixedThreadPool(6);
     volatile ServerSocket ss;
@@ -53,6 +53,10 @@ class Http extends Thread {
         int q = path.indexOf('?'); if (q >= 0) path = path.substring(0, q);
         String cmd = path.substring(path.lastIndexOf('/') + 1);
         boolean read = cmd.equals("state") || cmd.equals("areadysong_list");
+        if (m.equals("GET") && cmd.equals("diag.zip")) {
+            OutputStream o = s.getOutputStream(); o.write("HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Disposition: attachment; filename=ktv-diag.zip\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".getBytes("UTF-8"));
+            app.zip(o); o.flush(); return;
+        }
         if (len < 0 || len > 400000) { st = "413 Too Large"; }
         else if (m.equals("OPTIONS")) st = "204 No Content";
         else if (m.equals("GET") && read) body = app.handle(cmd, new HashMap<String, String>());

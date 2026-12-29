@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 
 /** 播放器本體。做成服務＋最上層視窗：下載時原廠軟體在底下跑，畫面和播放都不中斷。 */
 public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.Host, Relay.Host, Lan.Host {
-    static final String VER = "2.4", PREF = "ktv";
+    static final String VER = "2.5", PREF = "ktv";
     static final int BG = 0xff160d20, PINK = 0xffff3d8b, GOLD = 0xffffcf33, PANEL = 0xff2a1d38;
     final Handler ui = new Handler(Looper.getMainLooper());
     final Lib lib = new Lib();
@@ -51,7 +51,7 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
         sp = getSharedPreferences(PREF, 0);
         am = (AudioManager) getSystemService(AUDIO_SERVICE);
         swapped.addAll(sp.getStringSet("swap", new HashSet<String>()));
-        OldCore.way = sp.getInt("tw", 1); Deck.VER = VER; deck.load(sp.getString("deck", ""));
+        OldCore.way = sp.getInt("tw2", 1); Deck.VER = VER; deck.load(sp.getString("deck", ""));
         lan = new Lan(this, Lan.mac()); lan.start();
         fetch = new Fetch(this);
 if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.edit().remove("music").commit(); } // 只做一次：1.6、1.7 關掉的音量
@@ -197,7 +197,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
     void flipNow() { sp.edit().putBoolean("flip", !sp.getBoolean("flip", true)).apply(); closeTv(); openTv(); }
 
     void closeTv() {
-        remember(); release(); holder = null; token++;
+        remember(); release(); OldCore.drop(); holder = null; token++;
         drop(); built = false;
     }
 
@@ -209,7 +209,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
         v.getHolder().addCallback(new SurfaceHolder.Callback() {
             public void surfaceCreated(SurfaceHolder h) { if (my != token && holder != null) return; holder = h; play(deck.now()); }
             public void surfaceChanged(SurfaceHolder h, int a, int b, int d) { }
-            public void surfaceDestroyed(SurfaceHolder h) { if (holder == h) { remember(); release(); holder = null; } }
+            public void surfaceDestroyed(SurfaceHolder h) { if (holder == h) { remember(); release(); OldCore.drop(); holder = null; } }
         });
         LinearLayout s = new LinearLayout(c); s.setOrientation(LinearLayout.VERTICAL); s.setGravity(Gravity.CENTER); s.setBackgroundColor(BG);
         stTitle = tx(c, 44 * k, 0xffffffff); stTitle.setGravity(Gravity.CENTER);
@@ -316,7 +316,7 @@ final String path = lib.find(s.no);
     /** 兩條音軌：第 1 條原唱、第 2 條伴唱；只有一條：左右聲道分開。做相反的歌可以對調。 */
     int side(String no, int type) { return swapped.contains(no) ? 1 - type : type; }
     @Override public void vocal(int type) { if (mp != null && ready && deck.now() != null) try { mp.vocal(side(deck.now().no, type)); applyGain(); } catch (Exception e) { log("原唱伴唱 " + e); } }
-    @Override public int toneWay(int set) { if (set > 0) { OldCore.way = set; sp.edit().putInt("tw", set).commit(); log("升降調改用方式 " + set); if (deck.on && holder != null && deck.now() != null) { remember(); play(deck.now()); } } return OldCore.way; }
+    @Override public int toneWay(int set) { if (set > 0) { OldCore.way = set; sp.edit().putInt("tw2", set).commit(); log("升降調改用方式 " + set); if (deck.on && holder != null && deck.now() != null) { remember(); play(deck.now()); } } return OldCore.way; }
     boolean newCore() { return sp.getBoolean("core2", false); }
     @Override public boolean core(int set) { if (set >= 0) { sp.edit().putBoolean("core2", set == 1).commit(); useOld.clear(); log("播放核心 " + (set == 1 ? "新" : "舊")); if (deck.on && holder != null && deck.now() != null) { remember(); play(deck.now()); } } return newCore(); }
     @Override public void swap(String no) { if (!swapped.remove(no)) swapped.add(no); sp.edit().putStringSet("swap", new HashSet<>(swapped)).apply(); }
@@ -347,6 +347,7 @@ final String path = lib.find(s.no);
         try { return f.get(3, TimeUnit.SECONDS); } catch (Exception e) { log("指令 " + cmd + " 失敗 " + e); return Deck.bad("主機忙碌中，請再試一次"); }
     }
     /** 存在檔案裡，播放器被系統關掉也看得到之前的記錄。 */
+    @Override public void zip(OutputStream o) throws IOException { Diag.zip(o, log()); }
     @Override public String log() {
         synchronized (logs) { try (DataInputStream in = new DataInputStream(new FileInputStream(new File(getFilesDir(), "log.txt")))) { byte[] b = new byte[in.available()]; in.readFully(b); return "播放器 " + VER + "\n" + new String(b, "UTF-8"); } catch (Exception e) { return TextUtils.join("\n", logs); } }
     }
