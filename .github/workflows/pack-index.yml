@@ -1,0 +1,27 @@
+name: 整理歌單索引
+on:
+  workflow_run:
+    workflows: ['更新常用歌單']
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: pack-index
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-package-lock --ignore-scripts --prefix /tmp/dep opencc-js@1.0.5
+      - run: node tools/pack-index.mjs /tmp/dep/node_modules/opencc-js/dist/umd/cn2t.js
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add packx.txt
+          git diff --cached --quiet && exit 0
+          git commit -m '整理歌單索引'
+          for i in 1 2 3; do git pull --rebase origin main && git push && exit 0; sleep 5; done; exit 1
