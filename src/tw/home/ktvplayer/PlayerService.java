@@ -317,8 +317,8 @@ final String path = lib.find(s.no);
     int side(String no, int type) { return swapped.contains(no) ? 1 - type : type; }
     @Override public void vocal(int type) { if (mp != null && ready && deck.now() != null) try { mp.vocal(side(deck.now().no, type)); applyGain(); } catch (Exception e) { log("原唱伴唱 " + e); } }
     @Override public int toneWay(int set) { if (set > 0) { OldCore.way = set; sp.edit().putInt("tw", set).commit(); log("升降調改用方式 " + set); if (deck.on && holder != null && deck.now() != null) { remember(); play(deck.now()); } } return OldCore.way; }
-    boolean newCore() { return sp.getBoolean("core", true); }
-    @Override public boolean core(int set) { if (set >= 0) { sp.edit().putBoolean("core", set == 1).commit(); useOld.clear(); log("播放核心 " + (set == 1 ? "新" : "舊")); if (deck.on && holder != null && deck.now() != null) { remember(); play(deck.now()); } } return newCore(); }
+    boolean newCore() { return sp.getBoolean("core2", false); }
+    @Override public boolean core(int set) { if (set >= 0) { sp.edit().putBoolean("core2", set == 1).commit(); useOld.clear(); log("播放核心 " + (set == 1 ? "新" : "舊")); if (deck.on && holder != null && deck.now() != null) { remember(); play(deck.now()); } } return newCore(); }
     @Override public void swap(String no) { if (!swapped.remove(no)) swapped.add(no); sp.edit().putStringSet("swap", new HashSet<>(swapped)).apply(); }
 
     @Override public void tone(int n) { if (mp != null && ready) try { mp.tone(n); } catch (Exception e) { log("升降調 " + e); } }
@@ -443,7 +443,7 @@ final String path = lib.find(s.no);
     }
     /** 抓好後原廠會想自己播這首：把它切掉，免得白白佔資源。 */
     @Override public void unorder(Deck.Song s, boolean playing) {
-        for (Relay.Task t : new ArrayList<>(relay.list)) if (t.path.endsWith("send_song") && t.body.contains(J.q(s.no))) { relay.list.remove(t); return; }
+        for (Relay.Task t : new ArrayList<>(relay.list)) if (t.path.endsWith("send_song") && t.body.contains(J.q(s.no))) relay.list.remove(t); // 送過但沒收到回覆的也可能已經點進原廠，所以一律再送取消
         relay.add("/wechat_client/areadysong", "{" + s.raw + ",\"msgtype\":\"order_del\",\"songid\":" + J.q(s.no) + "}", 12000);
         if (playing) { remote(s.raw, "1"); if (!lan.heard) { remote(s.raw, "2"); relay.list.get(relay.list.size() - 1).next = System.currentTimeMillis() + 6000; } } // 切掉原廠那首；它接著會公播，再停住
     }

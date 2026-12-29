@@ -8,7 +8,7 @@ S() { curl -s -m 8 -H "Origin: https://alex0927316670.github.io" -H "Content-Typ
 R() { S send_remote "{\"number\":\"$1\"}"; }
 st() { curl -s http://127.0.0.1:8898/state; echo; }
 O='"mac":"00:00:00:00:00:01","roomid":"1","model":"TEST","song_lib_id":"04"'
-echo "== 點歌"; S send_song "{$O,\"songid\":\"9000001\",\"song_name\":\"兩條音軌\",\"singer_name\":\"測\"}"; S send_song "{$O,\"songid\":\"9000002\",\"song_name\":\"左右聲道\",\"singer_name\":\"測\"}"; sleep 7; st
+S core '{"on":"1"}'; echo "== 點歌"; S send_song "{$O,\"songid\":\"9000001\",\"song_name\":\"兩條音軌\",\"singer_name\":\"測\"}"; S send_song "{$O,\"songid\":\"9000002\",\"song_name\":\"左右聲道\",\"singer_name\":\"測\"}"; sleep 7; st
 echo "== 換原伴唱"; R 6; sleep 4; echo "== 升 2 調"; R 13; R 13; sleep 5; echo "== 降到 -3"; for i in 1 2 3 4 5; do R 11; done; sleep 5; echo "== 原調"; R 12; sleep 4
 echo "== 音量小 3 次、大 1 次"; R 4; R 4; R 4; R 3; st
 echo "== 暫停"; R 2; sleep 2; st; R 2; echo "== 快轉"; S seek '{"by":"20"}'; sleep 3; st

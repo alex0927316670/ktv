@@ -26,7 +26,8 @@ class J {
             i[0]++;
             ws(t, i);
             if (at(t, i) == '"') m.put(k, str(t, i));
-            else { int a = i[0]; while (i[0] < t.length() && ",}".indexOf(t.charAt(i[0])) < 0) i[0]++; String v = t.substring(a, i[0]).trim(); if (!v.equals("null")) m.put(k, v); }
+            else { int a = i[0], deep = 0; // 裡面還有一層 {} 或 [] 時整段跳過，後面的欄位才讀得到
+                while (i[0] < t.length()) { char c = t.charAt(i[0]); if (c == '"') { str(t, i); continue; } if (c == '{' || c == '[') deep++; else if (deep == 0 && (c == ',' || c == '}')) break; else if (c == '}' || c == ']') deep--; i[0]++; } String v = t.substring(a, i[0]).trim(); if (!v.equals("null")) m.put(k, v); }
         }
     }
     static char at(String t, int[] i) { return i[0] < t.length() ? t.charAt(i[0]) : 0; }

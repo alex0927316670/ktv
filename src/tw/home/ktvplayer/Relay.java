@@ -36,7 +36,8 @@ class Relay {
     void result(int id, int st, String msg) {
         for (Task t : new ArrayList<>(list)) if (t.id == id) {
             if (st == 200) { list.remove(t); h.log("雲端指令已送出 " + t.path); }
-            else { t.next = System.currentTimeMillis() + 5000; h.log("雲端指令沒成功，5 秒後再送：" + msg); }
+            else if (t.path.endsWith("send_remote")) { list.remove(t); h.log("雲端遙控沒成功，不重送：" + st + " " + msg); } // 暫停是「按一下切換」，重送會變成又播
+            else { t.next = System.currentTimeMillis() + 5000; h.log("雲端指令沒成功，5 秒後再送：" + st + " " + msg); }
         }
     }
 
