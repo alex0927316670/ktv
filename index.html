@@ -666,7 +666,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
     </div>
     <div class="pg" data-pg="dev" hidden>
       <div id="devOn" hidden>
-        <p class="big">請朋友用手機相機掃這個 QR code，或點你傳給他的連結，就會自動連好點歌機。</p>
+        <p class="big">請朋友先連上家裡同一個 WiFi，再用手機相機掃這個 QR code，或點你傳給他的連結，就會自動連好（iPhone 也可以）。</p>
         <div class="qrbox"><div id="devQr"></div></div>
         <div class="row"><button class="add" id="devShare">分享連結給朋友</button><button id="devCopy">複製連結</button></div>
       </div>
@@ -931,11 +931,13 @@ async function get(path,params){
 }
 /* ---- 我的 KTV 播放器（主機上自己的 APK）：開著就直接連它，沒開就照舊走原廠雲端 ---- */
 const PRIV=/^(10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+$/;
-let bxIp=store.get('ktv.box',''),bx=null,bxAt=0,bxSeq=-1,bxDrag=false,bxT=0,bxErr=null;
+/* 從主機直接開的網頁（http://主機:8898）：一定連這台播放器 */
+const LOCAL=location.protocol==='http:'&&location.port==='8898';
+let bxIp=LOCAL?location.hostname:store.get('ktv.box',''),bx=null,bxAt=0,bxSeq=-1,bxDrag=false,bxT=0,bxErr=null;
 const bxOn=()=>!!bx&&bx.on;
 async function bxReq(cmd,body,ms=4000){
   const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
-  try{const r=await fetch(`http://${bxIp}:8898/${cmd}`,{targetAddressSpace:'local',cache:'no-store',signal:c.signal,...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});return await r.json()}finally{clearTimeout(t)}
+  try{const r=await fetch(`http://${bxIp}:8898/${cmd}`,{...(LOCAL?{}:{targetAddressSpace:'local'}),cache:'no-store',signal:c.signal,...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});return await r.json()}finally{clearTimeout(t)}
 }
 function bxPos(){return bx?Math.min(bx.dur,bx.pos+(bx.paused?0:Date.now()-bxAt)):0}
 const bxClk=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
@@ -1002,7 +1004,8 @@ function needDev(){
   return true;
 }
 function closeCfg(){$('cfg').classList.add('hide');if(cfgDirty){cfgDirty=false;try{clearHot();phSingers=null;refreshHot()}catch(e){}}}
-function inviteUrl(){return dev?location.origin+location.pathname+'#cfg='+encodeURIComponent(`mac=${dev.mac}&id=${dev.id}&model=${dev.model||''}`):''}
+/* 有自己的播放器時，朋友直接開主機上的網頁：iPhone 也能用，點的歌一定進播放器 */
+function inviteUrl(){return dev?(bxIp?`http://${bxIp}:8898/`:location.origin+location.pathname)+'#cfg='+encodeURIComponent(`mac=${dev.mac}&id=${dev.id}&model=${dev.model||''}`):''}
 let qrLib=null;
 function loadQr(){return qrLib||(qrLib=new Promise((ok,no)=>{const s=document.createElement('script');s.src='qrcode.js';s.onload=()=>ok(window.qrcode);s.onerror=no;document.head.appendChild(s)}))}
 async function drawQr(){const el=$('devQr');if(!el||!dev)return;try{const q=(await loadQr())(0,'M');q.addData(inviteUrl());q.make();el.innerHTML=q.createSvgTag({cellSize:6,margin:0,scalable:true})}catch(e){el.textContent='QR code 載入失敗，請改用「分享連結」'}}
@@ -1010,7 +1013,7 @@ function devStateText(){const e=$('devState');if(!e)return;if(dev){e.textContent
   $('devOn').hidden=!dev;$('devOff').hidden=!!dev;$('devIdTxt').textContent=dev?`目前：MAC ${dev.mac}　房號 ${dev.id}`:'';if(dev)drawQr()}
 $('devCopy').onclick=async()=>{if(!dev)return;const t=inviteUrl();
   try{await navigator.clipboard.writeText(t);toast('已複製連結')}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('已複製連結')}catch(_){toast('複製失敗')}ta.remove()}};
-$('devShare').onclick=async()=>{if(!dev)return;const url=inviteUrl();if(navigator.share){try{await navigator.share({title:'KTV 點歌',text:'點這個連結就能用手機點歌：',url})}catch(e){}}else $('devCopy').click()};
+$('devShare').onclick=async()=>{if(!dev)return;const url=inviteUrl();if(navigator.share){try{await navigator.share({title:'KTV 點歌',text:bxIp?'連上家裡同一個 WiFi，點這個連結就能用手機點歌：':'點這個連結就能用手機點歌：',url})}catch(e){}}else $('devCopy').click()};
 const PGT={pub:'公版同步',app:'安裝成 APP',menu:'設定',dev:'點歌機連線',local:'已下載歌單',songs:'歌曲排行',singers:'歌手排行',plays:'點播記錄',pubm:'公播'};
 let cfgPg='menu',cfgDirty=false;
 const PMN={off:'關閉',zh:'國語排行',tw:'台語排行',all:'國＋台語排行',my:'自訂清單'},pmCfg=()=>{const c=store.get('ktv.pubm',{});return PMN[c.src]?c:{src:'off',t:0}},pmSet=o=>store.set('ktv.pubm',{...pmCfg(),...o,t:Date.now()}),pmMy=()=>store.get('ktv.pubMy',[]);
@@ -2466,7 +2469,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261229124025';
+const BUILD='20261229132725';
 /* 有新版時只在背景準備好，不打斷使用者；下次打開（或在設定裡按更新）才換上 */
 let newBuild='';$('miNew').onclick=()=>{saveLast();location.reload()};
 async function checkUpdate(){
@@ -2761,7 +2764,7 @@ async function init(){
   try{const j=await get('/wechat_service/song_lib_id',{});const r=j.result||{};const v=(r.items||{}).song_lib_id||r.song_lib_id;if(v){lib=String(v).padStart(2,'0');store.set('ktv.lib',lib)}}catch(e){}
 }
 init();navInit();
-if(bxNew)bxLink(bxNew);else if(bxIp)bxPoll();bxPaint();
+if(bxNew&&!LOCAL)bxLink(bxNew);else if(bxIp)bxPoll();bxPaint();
 setInterval(()=>{if(!document.hidden)refreshCount()},15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCount()});
 }
