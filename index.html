@@ -677,7 +677,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
         <p>主機打開「KTV 播放器」後，輸入主機畫面上的位址，或用手機掃電視上的 QR code。瀏覽器問要不要存取區域網路時，請按「允許」。</p>
         <div class="row ix"><input id="bxIp" inputmode="decimal" placeholder="例如 192.168.10.124" autocomplete="off"><button class="add" id="bxGo">連接</button></div>
         <div class="row" id="bxCtl" hidden><button id="bxBoot"></button><button id="bxOff">主機關機</button></div>
-        <div class="row" id="bxCtl2" hidden><button id="bxCore"></button></div></div>
+        <div class="row" id="bxCtl2" hidden><button id="bxCore" hidden></button><button id="bxTw"></button></div></div>
       <details class="adv"><summary>進階：手動輸入</summary>
         <p id="devIdTxt"></p>
         <p>貼上電視 QR code 開出來的網址，或輸入 MAC 和房號（中間空一格）。</p>
@@ -945,7 +945,7 @@ function bxPaint(){
   if(v){const p=bxDrag?bx.dur*$('bxR').value/1000:bxPos();$('bxA').textContent=bxClk(p);$('bxB').textContent=bxClk(bx.dur);if(!bxDrag)$('bxR').value=Math.round(p/bx.dur*1000)}
   if(st){st.textContent=!bxIp?'尚未連接':bxOn()?'已連上':bx?'播放器沒有開在前面，目前用原廠':'連不到，目前用原廠';st.className=bxOn()?'ok':''}
   const c=$('bxCtl'),n=bxOn()&&typeof bx.boot==='boolean';if(c.hidden===n)c.hidden=!n;if(n)$('bxBoot').textContent='開機自動啟動：'+(bx.boot?'開':'關');
-  const d=$('bxCtl2'),q=bxOn()&&typeof bx.core==='boolean';if(d.hidden===q)d.hidden=!q;if(q)$('bxCore').textContent='播放核心：'+(bx.core?'新（升降調有效）':'舊（升降調無效）')
+  const d=$('bxCtl2'),q=bxOn()&&typeof bx.core==='boolean';if(d.hidden===q)d.hidden=!q;if(q)$('bxCore').textContent='播放核心：'+(bx.core?'新':'舊');if(q)$('bxTw').textContent='升降調方式：'+(bx.tw||1)
 }
 function bxTake(j){
   if(!j||j.app!=='ktvplayer')throw 0;
@@ -2418,6 +2418,7 @@ $('bxR').oninput=()=>{bxDrag=true;bxPaint()};
 $('bxR').onchange=async()=>{if(!bxOn())return;const to=Math.round(bx.dur*$('bxR').value/1000);bx.pos=to;bxAt=Date.now();bxDrag=false;bxPaint();try{await bxReq('seek',{to})}catch(e){toast('連不到播放器')}bxPoll()};
 $('bxBoot').onclick=async()=>{const on=!bx.boot;try{const j=await bxReq('boot',{on:on?1:0});if(j.status!==200)throw 0;bx.boot=on;bxPaint();toast(on?'下次主機開機會自動打開播放器':'已關閉開機自動啟動')}catch(e){toast('連不到播放器')}};
 $('bxCore').onclick=async()=>{const on=!bx.core;try{const j=await bxReq('core',{on:on?1:0});if(j.status!==200)throw 0;bx.core=on;bxPaint();toast(on?'已改用新核心':'已改用舊核心')}catch(e){toast('連不到播放器')}};
+$('bxTw').onclick=async()=>{const n=bx.tw===2?1:2;try{const j=await bxReq('toneway',{on:n});if(j.status!==200)throw 0;bx.tw=n;bxPaint();toast('升降調改用方式 '+n+'，請再按升調試試')}catch(e){toast('連不到播放器')}};
 $('bxOff').onclick=async()=>{if(!confirm('會結束播放器並打開主機的原廠軟體，再請你在主機上按它的「關機」。要繼續嗎？'))return;try{const j=await bxReq('power',{x:1});toast(j.status===200?'請到主機上按原廠的「關機」':T(j.message))}catch(e){toast('連不到播放器')}bxPoll()};
 $('bxGo').onclick=()=>bxLink($('bxIp').value);$('bxIp').value=bxIp;
 setInterval(()=>{if(bxOn()&&!document.hidden)bxPaint()},500);
@@ -2465,7 +2466,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261229120050';
+const BUILD='20261229124025';
 /* 有新版時只在背景準備好，不打斷使用者；下次打開（或在設定裡按更新）才換上 */
 let newBuild='';$('miNew').onclick=()=>{saveLast();location.reload()};
 async function checkUpdate(){
