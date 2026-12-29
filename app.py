@@ -55,7 +55,7 @@ class Row:
         s.sw=btn(r,'⇄ 對調',s.swap,n=10);s.sw.grid(row=0,column=1,padx=2)
         s.e2=tk.Entry(r,textvariable=s.singer,**e);s.e2.grid(row=0,column=2,sticky='ew',padx=4,ipady=4)
         s.cb=tk.Checkbutton(r,text='製作伴唱',variable=s.k,bg=CARD,fg=INK,selectcolor=DARK,activebackground=CARD,activeforeground=INK,disabledforeground=MUTE,font=F(12,True),cursor='hand2');s.cb.grid(row=0,column=4,padx=4);s.lm=lang(r,s.lang);s.lm.grid(row=0,column=3,sticky='ew',padx=4)
-        s.sf=tk.Frame(r,bg=CARD);s.sf.grid(row=0,column=5,sticky='ew',padx=6);s.lb=tk.Label(s.sf,text='等待',bg=CARD,fg=MUTE,font=F(11),anchor='w',justify='left',wraplength=200);s.lb.pack(fill='x')
+        s.sf=tk.Frame(r,bg=CARD);s.sf.grid(row=0,column=5,sticky='ew',padx=6);s.lb=tk.Label(s.sf,text='等待',bg=CARD,fg=MUTE,font=F(11),anchor='w',justify='left',wraplength=int(190*app.sc));s.lb.pack(fill='x')
         s.bar=tk.Canvas(s.sf,height=6,width=10,bg=DARK,highlightthickness=0)
         s.b1=btn(r,'試聽伴唱',s.listen,n=10);s.b3=btn(r,'傳到主機',lambda:app.send([s]),bg=ACC,fg='#fff',n=10);s.b2=btn(r,'移除',s.rm,n=10);s.b2.grid(row=0,column=8,padx=(2,10))
     def swap(s):a=s.name.get();s.name.set(s.singer.get());s.singer.set(a)
@@ -106,7 +106,7 @@ class App:
         r.protocol('WM_DELETE_WINDOW',s.close);s.tab(1);s.paint();s.tick();threading.Thread(target=s.sender,daemon=True).start();s.poll()
     def cols(s,f):
         z=s.sc if hasattr(s,'sc') else 1
-        for c,(w,g) in enumerate(((150,3),(74,0),(120,2),(84,0),(110,0),(200,1),(84,0),(96,0),(66,0))):f.grid_columnconfigure(c,minsize=int(w*z),weight=g,uniform='')
+        for c,(w,g) in enumerate(((110,3),(74,0),(90,2),(80,0),(104,0),(150,1),(70,0),(88,0),(66,0))):f.grid_columnconfigure(c,minsize=int(w*z),weight=g,uniform='')
     def pick(s):s.add(filedialog.askopenfilenames(title='選影片',filetypes=[('影片',' '.join('*'+e for e in E.EXT)),('所有檔案','*.*')]))
     def add(s,fs):
         s.drop.config(highlightbackground=LINE);bad=0
