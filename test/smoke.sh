@@ -1,0 +1,20 @@
+# 在模擬的 Android 7 上真的播歌，量實際輸出的音高（編號都是假的）
+adb root; sleep 3; adb wait-for-device; adb shell setenforce 0
+adb shell "mkdir -p /mnt/justlinkMedia/.jlinksrc/song/cloud; touch /data/local/tmp/ktvmeter; chmod 666 /data/local/tmp/ktvmeter; chmod 755 /data/local /data/local/tmp"
+adb push song/900 /mnt/justlinkMedia/.jlinksrc/song/; adb shell chmod -R 777 /mnt/justlinkMedia
+adb install -r -g o/test.apk; adb shell appops set tw.home.ktvplayer SYSTEM_ALERT_WINDOW allow
+adb logcat -c; adb shell am start -n tw.home.ktvplayer/.Screen; adb forward tcp:8898 tcp:8898; sleep 12
+S() { curl -s -m 8 -H "Origin: https://alex0927316670.github.io" -H "Content-Type: application/json" -d "$2" http://127.0.0.1:8898/$1; echo; }
+R() { S send_remote "{\"number\":\"$1\"}"; }
+st() { curl -s http://127.0.0.1:8898/state; echo; }
+O='"mac":"00:00:00:00:00:01","roomid":"1","model":"TEST","song_lib_id":"04"'
+echo "== 點歌"; S send_song "{$O,\"songid\":\"9000001\",\"song_name\":\"兩條音軌\",\"singer_name\":\"測\"}"; S send_song "{$O,\"songid\":\"9000002\",\"song_name\":\"左右聲道\",\"singer_name\":\"測\"}"; sleep 7; st
+echo "== 換原伴唱"; R 6; sleep 4; echo "== 升 2 調"; R 13; R 13; sleep 5; echo "== 降到 -3"; for i in 1 2 3 4 5; do R 11; done; sleep 5; echo "== 原調"; R 12; sleep 4
+echo "== 音量小 3 次、大 1 次"; R 4; R 4; R 4; R 3; st
+echo "== 暫停"; R 2; sleep 2; st; R 2; echo "== 快轉"; S seek '{"by":"20"}'; sleep 3; st
+echo "== 切歌（左右聲道）"; R 1; sleep 6; st; R 6; sleep 4; R 13; sleep 4
+echo "== 舊核心"; S core '{"on":"0"}'; sleep 6; st; S core '{"on":"1"}'; sleep 5; st
+echo "== 播放器紀錄"; curl -s http://127.0.0.1:8898/log
+echo "== 記憶體"; adb shell dumpsys meminfo tw.home.ktvplayer | grep -E "TOTAL|Native Heap|Dalvik Heap" | head -4
+echo "== 當機"; adb logcat -d | grep -E "FATAL|AndroidRuntime|tombstone" | head -20
+true

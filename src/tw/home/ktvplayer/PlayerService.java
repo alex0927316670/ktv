@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 
 /** 播放器本體。做成服務＋最上層視窗：下載時原廠軟體在底下跑，畫面和播放都不中斷。 */
 public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.Host, Relay.Host, Lan.Host {
-    static final String VER = "2.2", PREF = "ktv";
+    static final String VER = "2.3", PREF = "ktv";
     static final int BG = 0xff160d20, PINK = 0xffff3d8b, GOLD = 0xffffcf33, PANEL = 0xff2a1d38;
     final Handler ui = new Handler(Looper.getMainLooper());
     final Lib lib = new Lib();
@@ -31,7 +31,7 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
     Http http;
     SharedPreferences sp;
     AudioManager am;
-    MediaPlayer mp;
+    Core mp; final Set<String> useOld = new HashSet<>(); // 新核心播不出來的歌，改用舊核心
     boolean ready;
     int token, resumeAt;
     long resumeId;
@@ -55,7 +55,7 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
         lan = new Lan(this, Lan.mac()); lan.start();
         fetch = new Fetch(this);
 if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.edit().remove("music").commit(); } // 只做一次：1.6、1.7 關掉的音量
-        deck.vol = volNow();
+        gainNow(); deck.vol = want;
         den = getResources().getDisplayMetrics().density;
         http = new Http(this); http.start();
         new Thread() { public void run() {
@@ -258,7 +258,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
     // ---------------- 播放 ----------------
     void remember() { if (mp != null && ready && deck.now() != null) { resumeAt = pos(); resumeId = deck.now().id; } }
 
-    void release() { ready = false; if (mp != null) { MediaPlayer m = mp; mp = null; try { m.reset(); } catch (Exception ignored) { } m.release(); } }
+    void release() { ready = false; if (mp != null) { Core m = mp; mp = null; try { m.release(); } catch (Exception e) { log("關閉播放 " + e); } } }
 
     @Override public boolean has(String no) { return lib.find(no) != null; }
 
@@ -274,27 +274,29 @@ final String path = lib.find(s.no);
         if (path == null) { later(my, "找不到檔案"); return; }
         final int from = s.id == resumeId ? resumeAt : 0; resumeId = 0;
         try {
-            final MediaPlayer m = new MediaPlayer(); mp = m;
-            m.setAudioStreamType(CH);
-            m.setOnErrorListener(new MediaPlayer.OnErrorListener() { public boolean onError(MediaPlayer x, int a, int b) { if (m == mp) later(token, "播放器錯誤 " + a + "," + b); return true; } });
-            m.setOnCompletionListener(new MediaPlayer.OnCompletionListener() { public void onCompletion(MediaPlayer x) { if (m == mp && ready) deck.advance(true); } });
-            m.setOnPreparedListener(new MediaPlayer.OnPreparedListener() { public void onPrepared(MediaPlayer x) {
-                if (m != mp) return;
-                ready = true;
-                try {
-                    if (from > 0) m.seekTo(from);
-                    applyGain(); call(m, "enableTone", 1); m.start(); call(m, "enableTone", 1);
-                    if (m.getVideoWidth() > 0) standby.setVisibility(View.GONE);
-                    vocal(deck.vocal); if (deck.tone != 0) tone(deck.tone);
-                    if (deck.paused) m.pause();
-                } catch (Exception e) { log("開始播放時 " + e); }
-                log("播放 " + s.no + " " + s.name + "，" + m.getDuration() / 1000 + " 秒 " + m.getVideoWidth() + "x" + m.getVideoHeight());
-                Deck.Song nx = deck.list.size() > 1 ? deck.list.get(1) : null;
-                banner.setText((s.pub ? "公播　" : "") + s.tv + (s.tvs.isEmpty() ? "" : "　" + s.tvs) + (nx == null ? "" : "\n下一首　" + nx.tv));
-                banner.setVisibility(View.VISIBLE); ui.postDelayed(hideBanner, 7000);
-                deck.touch();
-            } });
-            m.setDataSource(path); m.setDisplay(holder); m.setScreenOnWhilePlaying(true); call(m, "enableTone", 1); m.prepareAsync();
+            final boolean old = !newCore() || useOld.contains(s.no); final Core[] me = new Core[1];
+            final Core.Ear ear = new Core.Ear() {
+                public void log(String x) { PlayerService.this.log(x); }
+                public void done() { if (me[0] == mp && ready) deck.advance(true); }
+                public void error(final String why) { ui.post(new Runnable() { public void run() {
+                    if (me[0] != mp || mp == null) return;
+                    if (old) { later(token, why); return; }
+                    PlayerService.this.log(why + "；這首改用舊核心"); useOld.add(s.no); remember(); play(s);
+                } }); }
+                public void ready(int w, int h) {
+                    if (me[0] != mp) return;
+                    ready = true; applyGain();
+                    if (w > 0) standby.setVisibility(View.GONE);
+                    if (deck.paused) mp.play(false);
+                    PlayerService.this.log("播放 " + s.no + " " + s.name + "，" + dur() / 1000 + " 秒 " + w + "x" + h + (old ? "，舊核心" : "，新核心"));
+                    Deck.Song nx = deck.list.size() > 1 ? deck.list.get(1) : null;
+                    banner.setText((s.pub ? "公播　" : "") + s.tv + (s.tvs.isEmpty() ? "" : "　" + s.tvs) + (nx == null ? "" : "\n下一首　" + nx.tv));
+                    banner.setVisibility(View.VISIBLE); ui.postDelayed(hideBanner, 7000);
+                    deck.touch();
+                }
+            };
+            final Core m = old ? new OldCore(ear) : new NewCore(this, ear); me[0] = mp = m; applyGain();
+            m.open(path, holder, from, side(s.no, deck.vocal), deck.tone);
             ui.postDelayed(new Runnable() { public void run() { if (m == mp && !ready) later(token, "15 秒內沒有開始播放"); } }, 15000);
         } catch (Exception e) { later(my, "打不開檔案 " + e.getMessage()); }
     }
@@ -306,43 +308,31 @@ final String path = lib.find(s.no);
         ui.postDelayed(new Runnable() { public void run() { if (my == token) deck.failed(why); } }, 1500);
     }
 
-    /** 原廠加在系統播放器裡的功能；沒有或回報失敗就回傳 false。 */
-    static String ret = "";
-    static boolean call(MediaPlayer m, String fn, int v) { try { Object o = MediaPlayer.class.getMethod(fn, int.class).invoke(m, v); ret = String.valueOf(o); return !(o instanceof Integer && (Integer) o < 0) && !Boolean.FALSE.equals(o); } catch (Throwable e) { ret = "沒有這個功能"; return false; } }
+    @Override public void pause(boolean p) { if (mp != null && ready) try { mp.play(!p); } catch (Exception e) { log("暫停 " + e); } }
+    @Override public void seekTo(int ms) { if (mp != null && ready) try { mp.seek(ms); } catch (Exception e) { log("跳轉 " + e); } }
+    @Override public int pos() { try { return mp != null && ready ? mp.pos() : 0; } catch (Exception e) { return 0; } }
+    @Override public int dur() { try { return mp != null && ready ? mp.dur() : 0; } catch (Exception e) { return 0; } }
 
-    @Override public void pause(boolean p) { if (mp != null && ready) try { if (p) mp.pause(); else mp.start(); } catch (Exception e) { log("暫停 " + e); } }
-    @Override public void seekTo(int ms) { if (mp != null && ready) try { mp.seekTo(ms); } catch (Exception e) { log("跳轉 " + e); } }
-    @Override public int pos() { try { return mp != null && ready ? mp.getCurrentPosition() : 0; } catch (Exception e) { return 0; } }
-    @Override public int dur() { try { return mp != null && ready ? Math.max(0, mp.getDuration()) : 0; } catch (Exception e) { return 0; } }
-
-    /** 兩條音軌：第 1 條原唱、第 2 條伴唱；只有一條：左右聲道分開。跟原廠的做法一樣，做相反的歌可以對調。 */
-    @Override public void vocal(int type) {
-        if (mp == null || !ready || deck.now() == null) return;
-        if (swapped.contains(deck.now().no)) type = 1 - type;
-        try {
-            List<Integer> a = new ArrayList<>(); MediaPlayer.TrackInfo[] t = mp.getTrackInfo();
-            for (int i = 0; i < t.length; i++) if (t[i].getTrackType() == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO) a.add(i);
-            if (a.size() > 1) { call(mp, "switchChannel", 2); mp.selectTrack(a.get(type)); if (deck.tone != 0) tone(deck.tone); }
-            else if (!call(mp, "switchChannel", type == 0 ? 1 : 0)) { log("沒有 switchChannel，改用左右音量"); { int g = muted ? 0 : 1; mp.setVolume(type == 0 ? 0 : g, type == 0 ? g : 0); } }
-        } catch (Exception e) { log("原唱伴唱 " + e); }
-    }
+    /** 兩條音軌：第 1 條原唱、第 2 條伴唱；只有一條：左右聲道分開。做相反的歌可以對調。 */
+    int side(String no, int type) { return swapped.contains(no) ? 1 - type : type; }
+    @Override public void vocal(int type) { if (mp != null && ready && deck.now() != null) try { mp.vocal(side(deck.now().no, type)); applyGain(); } catch (Exception e) { log("原唱伴唱 " + e); } }
+    boolean newCore() { return sp.getBoolean("core", true); }
+    @Override public boolean core(int set) { if (set >= 0) { sp.edit().putBoolean("core", set == 1).commit(); useOld.clear(); log("播放核心 " + (set == 1 ? "新" : "舊")); if (deck.on && holder != null && deck.now() != null) { remember(); play(deck.now()); } } return newCore(); }
     @Override public void swap(String no) { if (!swapped.remove(no)) swapped.add(no); sp.edit().putStringSet("swap", new HashSet<>(swapped)).apply(); }
 
-    @Override public void tone(int n) {
-        if (mp == null || !ready) return;
-        call(mp, "enableTone", 1); String en = ret; boolean ok = call(mp, "setPitch", n); log("升降調 " + n + "：開啟 " + en + "，設定 " + ret); if (ok) return;
-        try { boolean p = mp.isPlaying(); mp.setPlaybackParams(new PlaybackParams().setSpeed(1).setPitch((float) Math.pow(2, n / 12.0))); if (!p) mp.pause(); } catch (Exception e) { log("升降調 " + e); }
-    }
+    @Override public void tone(int n) { if (mp != null && ready) try { mp.tone(n); } catch (Exception e) { log("升降調 " + e); } }
 
     int volNow() { return Math.round(am.getStreamVolume(3) * 20f / am.getStreamMaxVolume(3)); }
-    /** 只有使用者按音量鍵時才會動主機音量。 */
+    /** 音量由播放器自己調（want 0～20）：調小只降自己的聲音；要比主機目前更大聲時，才把主機音量往上加。原廠在底下改主機音量也不影響。 */
     static final int CH = AudioManager.STREAM_MUSIC;
-    boolean muted;
-    void applyGain() { if (mp != null && ready) try { mp.setVolume(muted ? 0 : 1, muted ? 0 : 1); } catch (Exception ignored) { } }
+    boolean muted; int want = -1, lastSys = -1;
+    float gainNow() { int s = lastSys = volNow(); if (want < 0) want = sp.getInt("want", s); return muted || want == 0 ? 0 : want >= s ? 1 : (float) Math.pow(10, -(s - want) / 10.0); }
+    void applyGain() { float g = gainNow(); if (mp != null) try { mp.gain(g); } catch (Exception ignored) { } }
     @Override public int volume(int d) {
-        int max = am.getStreamMaxVolume(3); muted = false;
-        try { am.setStreamVolume(3, Math.max(0, Math.min(max, am.getStreamVolume(3) + d * Math.max(1, Math.round(max / 20f)))), 0); } catch (Exception e) { log("音量 " + e); }
-        applyGain(); return volNow();
+        gainNow(); muted = false; want = Math.max(0, Math.min(20, want + d)); sp.edit().putInt("want", want).apply();
+        int max = am.getStreamMaxVolume(3);
+        if (want > volNow()) try { am.setStreamVolume(3, Math.min(max, (int) Math.ceil(want * max / 20.0)), 0); } catch (Exception e) { log("音量 " + e); }
+        applyGain(); return want;
     }
     @Override public boolean mute() { muted = !muted; applyGain(); return muted; }
     String me() { return "\"mac\":" + J.q(deck.mac) + ",\"roomid\":" + J.q(deck.room) + ",\"model\":" + J.q(deck.model) + ",\"set_lang\":1"; }
@@ -471,7 +461,7 @@ final String path = lib.find(s.no);
         if (bar == null || fetch == null) { ui.postDelayed(this, 500); return; }
         int d = dur(), p = pos();
         if (!dragging) { bar.setProgress(d > 0 ? (int) (1000L * p / d) : 0); times.setText(d > 0 ? clock(p) + " / " + clock(d) : ""); }
-        if (beat % 2 == 0) { boolean w = !fetch.wait.isEmpty(); long now = System.currentTimeMillis(); if (deck.on) { watchUnder(now); fetch.tick(now); lan.fast = !fetch.wait.isEmpty(); } relay.tick(now); if (w) changed(); }
+        if (beat % 2 == 0) { boolean w = !fetch.wait.isEmpty(); long now = System.currentTimeMillis(); if (deck.on) { watchUnder(now); fetch.tick(now); lan.fast = !fetch.wait.isEmpty(); if (volNow() != lastSys) applyGain(); } relay.tick(now); if (w) changed(); }
         if (++beat % 10 == 0) {
             paintQr();
             if (deck.on && built && wins.size() < 2 && ((DisplayManager) getSystemService(DISPLAY_SERVICE)).getDisplays().length > 1 && retry++ < 3) again();
