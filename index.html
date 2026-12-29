@@ -659,6 +659,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
       <button class="mi" data-go="songs"><span>歌曲排行</span><em id="srState"></em></button>
       <button class="mi" data-go="singers"><span>歌手排行</span><em id="rkState"></em></button>
       <button class="mi" data-go="pubm"><span>公播</span><em id="pmState"></em></button>
+      <button class="mi" id="miAdd"><span>加入自己的歌</span><em id="addState"></em></button>
       <button class="mi" data-go="plays"><span>點播記錄</span><em id="pxState"></em></button>
       <button class="mi" data-go="pub"><span>公版同步</span><em id="pubState"></em></button>
       <button class="mi" id="miTone" role="switch"><span>下一首自動回原調</span><em id="toneState"></em></button>
@@ -803,7 +804,8 @@ const twTier=s=>{const n=String(sid(s)||'');if(BADNO.has(n))return -900;if(TRAD.
 /* 粵語版：歌名寫粵語，或曲庫標示為粵語 */
 const isCan=s=>/[粵粤]/.test(s.song_name||s.songname||'')||String(s.vl||s.lang)==='2';
 const lgTag=s=>langTag(isCan(s)?'2':String(s.vl||s.lang||''));
-function verScore(s){const n=s.song_name||'',pt=String(s.picture_type||'');let v=0;
+function verScore(s){const n=s.song_name||'',pt=String(s.picture_type||'');let v=isMine(s)?600:0; /* 自己加的版本優先 */
+
   if(isLocal(s))v+=100;if(isMV(s))v+=200+twTier(s);else if(pt==='5'||pt==='4')v-=60;else if(pt==='6')v-=200;
   if(/MTV/i.test(n))v+=10;if(isLive(s))v-=200;if(JUNK.test(n))v-=300;return v-5*(singersOf(s).length-1)}
 /* 歌名：把 (MTV)、(演唱會)、(04演) 收成小圖示，不佔標題 */
@@ -956,6 +958,7 @@ function bxTake(j){
   if(was!==bxOn()){qLast=null;paintVocal();if(!j.on){tune={p:0,id:'',t:0,s:0};paintTune()}}
   if(j.on)(j.wait||[]).forEach(w=>{const e=document.querySelector(`#queue [data-wt="${w.no}"]`);if(e)e.textContent=w.mb?'下載中 '+w.mb+'MB':'等待下載'});
   if(j.on)bxAsk(j.ask);
+  mineSync(j.mine);
   if(j.on&&j.err&&j.err!==bxErr&&bxErr!==null)otoast('沒有播出',T(j.err),5000);bxErr=j.on?j.err||'':bxErr;
   if(j.on&&!was)setTimeout(pmSync,3000);
   if(was!==bxOn()||(j.on&&j.seq!==bxSeq)){bxSeq=j.seq;refreshCount()}
@@ -1124,7 +1127,7 @@ $('singers').onclick=e=>{
 function songRow(s,extra){
   s=withMv(s);
   const tag=lgTag(s);
-  return `<div class="song" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="t"><div class="n">${titleHTML(s,micTag(s)+(tag?`<span class="tag">${tag}</span>`:''))}</div><div class="s">${esc(T(s.singer_name||s.singername))}${'localexist' in s&&!isLocal(s)?'<span class="tag dw">下載中</span>':isLocal(s)?'<span class="tag dl">已下載</span>':''}</div></div>${extra}</div>`;
+  return `<div class="song" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="t"><div class="n">${titleHTML(s,micTag(s)+(tag?`<span class="tag">${tag}</span>`:''))}</div><div class="s">${esc(T(s.singer_name||s.singername))}${'localexist' in s&&!isLocal(s)?'<span class="tag dw">下載中</span>':isLocal(s)?`<span class="tag dl">${isMine(s)?'自己加的':'已下載'}</span>`:''}</div></div>${extra}</div>`;
 }
 function renderResults(){
   const vis=items.map((s,i)=>[s,i]).filter(([s])=>passLen(s));
@@ -1143,12 +1146,14 @@ const sid=s=>s.song_no||s.songid||s.song_id||'';
 /* 點歌伺服器說成功，不代表主機真的播得出來（檔案壞掉時主機會直接跳過）：過幾秒看它還在不在清單裡 */
 let woTk=0;
 async function watchOrder(s){
-  const no=String(sid(s)),t0=Date.now();let miss=0;const tk=woTk;
+  const no=String(sid(s)),t0=Date.now();let miss=0;const tk=woTk,via=bxOn();
   for(const ms of [7000,4000]){await new Promise(r=>setTimeout(r,ms));if(tk!==woTk||document.hidden||(qDel[no]||0)>t0)return;
     try{const q=await readQueue();if(q.list.some(x=>String(sid(x))===no))return;miss++}catch(e){return}}
+  if(miss===2&&via!==bxOn()){otoast('播放器沒有在執行，請到主機重新打開 KTV 播放器',T(cleanT(s)),6000);return} /* 不是歌的問題 */
   if(miss===2&&tk===woTk&&!((qDel[no]||0)>t0))otoast('主機沒有播出這首，請長按歌名換其他版本',T(cleanT(s)),6000)}
 async function order(s,top){
   if(needDev()||!s)return;
+  if(isMine(s)&&!bxOn()){otoast('自己加的歌要用 KTV 播放器播，請先打開播放器並連上',T(cleanT(s)),4500);return}
   try{
     const j=await post('/wechat_client/send_song',{mac:dev.mac,roomid:dev.id,songid:sid(s),stop:0,song_lib_id:lib,openid:'',singer_name:s.singer_name||s.singername,song_name:s.song_name||s.songname,model:dev.model,type:0});
     if(j.status!==200){toast(boxErr(j.message,'點歌失敗'));return}
@@ -1165,7 +1170,9 @@ async function order(s,top){
 
 /* ---------- 點歌機上已下載的歌 ---------- */
 let localSet=new Set(store.get('ktv.localAdd',[]));
-const isLocal=s=>!!s&&!BADNO.has(String(sid(s)))&&localSet.has(String(sid(s)));
+/* 自己加的歌（歌號 my 開頭）：存在主機的播放器裡，只有播放器播得出來 */
+const isMine=s=>/^my/.test(String(sid(s)));
+const isLocal=s=>!!s&&(isMine(s)||!BADNO.has(String(sid(s)))&&localSet.has(String(sid(s))));
 function learnLocal(nos){const a=new Set(store.get('ktv.localAdd',[]));let ch=false;nos.forEach(n=>{n=String(n);if(n&&!localSet.has(n)){localSet.add(n);a.add(n);ch=true}});if(ch)store.set('ktv.localAdd',[...a].slice(-3000));return ch}
 let localMeta=null;
 function applyLocal(j){localMeta={updated:j.updated,count:(j.nos||[]).length};const a=store.get('ktv.localAdd',[]);localSet=new Set(a.map(String));(j.nos||[]).forEach(n=>localSet.add(String(n)));fillLocBox()}
@@ -1220,11 +1227,21 @@ async function packPrep(L,X){const n=L.length,o=new Array(n),ix=new Map(),sk=new
   return [o,ix,sk,nn]}
 const noC={match:async()=>null,put:async()=>{},keys:async()=>[],delete:async()=>{}},cOpen=async n=>{try{return await caches.open(n)}catch(e){return noC}};
 /* 剛打開、歌單還在讀的那一兩秒就點進來：等它一下，才不會只看到雲端的少數幾首 */
+/* 自己加的歌接在歌單最後面，搜尋、歌手、版本都跟其他歌一樣處理 */
+let packBase=0,mineRows=store.get('ktv.mine',[]),mineSg=[];
+function minePut(){if(!pack)return;
+  for(let i=packBase;i<pack.length;i++)packNo.delete(pack[i].slice(0,pack[i].indexOf('|')));
+  pack.length=packBase;packN.length=packBase;for(const g of mineSg){const e=packIx.get(g);if(!e)continue;e.r=e.r.filter(i=>i<packBase);if(!e.r.length){packIx.delete(g);for(const y of sgKs(g)){const z=(packSk.get(y)||[]).filter(x=>x!==g);z.length?packSk.set(y,z):packSk.delete(y)}}}
+  mineSg=[];for(const s of mineRows){const c=x=>String(x||'').replace(/[|\r\n]/g,' ').trim(),g=c(s.singer),i=pack.length;pack.push([s.no,c(s.name),g,s.lang||'1','1',c(s.py)].join('|'));packN.push(nmF(c(s.name)));packNo.set(s.no,i);
+    let e=packIx.get(g);if(!e){packIx.set(g,e={f:sgF(g),r:[]});for(const y of sgKs(g)){const z=packSk.get(y);z?z.push(g):packSk.set(y,[g])}}e.r.push(i);mineSg.push(g)}
+  mvC.clear();packSg=null}
+let mineV=store.get('ktv.mineV',0),mineB=false;
+async function mineSync(v){if(!v||v===mineV||mineB)return;mineB=true;try{const j=await bxReq('mine',null,8000);if(j.status===200){mineRows=j.songs;mineV=j.ver;store.set('ktv.mine',mineRows);store.set('ktv.mineV',mineV);minePut()}}catch(e){}finally{mineB=false}}
 let packing=true;const packGo=async ms=>{for(;packing&&!pack&&ms>0;ms-=25)await new Promise(r=>setTimeout(r,25))};
 async function packLoad(){
   try{
     const old=store.get('ktv.packV',0),c=await cOpen('ktv-pack'),idx=async(m,h)=>{try{const X=await lines(await h.text());return X[0]===String(m.v)&&X.length>1000?X:null}catch(e){return null}},
-      use=async(m,r,h)=>{const L=await lines(await r.text());while(L.length&&!L[L.length-1])L.pop();await breath();const X=h?await idx(m,h):null;if(L.length<1000)throw 0;const ok=X&&X.length-X.indexOf('')-1===L.length;await breath();const [N,I,K,O]=await packPrep(L,ok?X:null);pack=L;packN=N;packIx=I;packSk=K;packNo=O;mvC.clear();packMeta=m;packSg=null};
+      use=async(m,r,h)=>{const L=await lines(await r.text());while(L.length&&!L[L.length-1])L.pop();await breath();const X=h?await idx(m,h):null;if(L.length<1000)throw 0;const ok=X&&X.length-X.indexOf('')-1===L.length;await breath();const [N,I,K,O]=await packPrep(L,ok?X:null);pack=L;packN=N;packIx=I;packSk=K;packNo=O;packBase=L.length;mvC.clear();packMeta=m;packSg=null;minePut()};
     if(old&&!pack){const h=await c.match('pack.txt?v='+old.v);if(h)await use(old,h,await c.match('packx.txt?v='+old.v)||await fetch('packx.txt?v='+old.v).catch(()=>null))}
     const m=await (await fetch('pack.json?t='+Date.now(),{cache:'no-store'})).json(),u='pack.txt?v='+m.v,ux='packx.txt?v='+m.v,same=pack&&packMeta.v===m.v;
     if(same&&await c.match(ux))return;
@@ -1509,7 +1526,7 @@ setInterval(async()=>{if(hotKs||!seedData||!chartData||document.hidden||Date.now
 function songRowL(s,i,inRk){
   let mq='';if(!inRk&&s._mvn===undefined&&isMV(s)){const c=mvC.get(String(sid(s)));if(c===undefined)mq=' data-mq="1"';else s={...s,_mvn:c}}
   const tag=lgTag(s),f=isFav(s);
-  return `<div class="srow${s._alt?' alt':''}"${mq} data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="in"><div class="t"><div class="n">${titleHTML(s,(inRk?'':micTag(s))+(tag?`<span class="lg">${tag}</span>`:''))}</div><div class="s"><span class="sgn">${esc(T(s.singer_name||s.singername))}</span>${isLocal(s)?'<span class="dl1">已下載</span>':''}${s._nAlt?`<button class="valt" data-alt="${esc(s._gk)}">${altOpen.has(s._gk)?'收起':'其他版本'}</button>`:''}</div></div>`+
+  return `<div class="srow${s._alt?' alt':''}"${mq} data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="in"><div class="t"><div class="n">${titleHTML(s,(inRk?'':micTag(s))+(tag?`<span class="lg">${tag}</span>`:''))}</div><div class="s"><span class="sgn">${esc(T(s.singer_name||s.singername))}</span>${isLocal(s)?`<span class="dl1">${isMine(s)?'自己加的':'已下載'}</span>`:''}${s._nAlt?`<button class="valt" data-alt="${esc(s._gk)}">${altOpen.has(s._gk)?'收起':'其他版本'}</button>`:''}</div></div>`+
     `<button class="b-alb" data-a="alb" data-i="${i}"><span class="lo">歷年專輯</span><span class="sh">歷年</span></button><button class="b-fav${f?' on':''}" data-a="fav" data-i="${i}">收藏</button>`+
     `<button data-a="top" data-i="${i}">插播</button><button class="b-add" data-a="add" data-i="${i}">點歌</button></div></div>`;
 }
@@ -2236,7 +2253,7 @@ function moveNos(m){
   const r=store.get('ktv.rkAdd',{});for(const n in r)if(m[n]){r[m[n]]={...r[n],song_no:m[n]};delete r[n]}store.set('ktv.rkAdd',r)}
 async function fillMenuRanks(){
   const o=store.get('ktv.rkOrder',{}),d=Object.keys(store.get('ktv.rkDel',{})).length;
-  $('pmState').textContent=PMN[pmCfg().src];
+  $('addState').textContent=mineRows.length?mineRows.length+' 首':'';$('pmState').textContent=PMN[pmCfg().src];
   $('srState').textContent=(o.zh||o.tw?'自訂順序':'預設')+(d?`・剔除 ${d} 首`:'');
   $('rkState').textContent=store.get('ktv.sgOrder',null)?'自訂順序':'預設順序';
   const p=Object.keys(store.get('ktv.plays',{})).length;$('pxState').textContent=p?`${p} 首`:'尚無記錄';
@@ -2419,6 +2436,7 @@ $('skG').onclick=e=>{const b=e.target.closest('button');if(!b||skBusy)return;
   setTimeout(()=>{if(!left&&document.hasFocus())end('沒反應？這支手機要先安裝「KTV 快進遙控」1.7 版');else setTimeout(()=>end(''),Math.max(0,ms-1500))},1500)};
 $('bxR').oninput=()=>{bxDrag=true;bxPaint()};
 $('bxR').onchange=async()=>{if(!bxOn())return;const to=Math.round(bx.dur*$('bxR').value/1000);bx.pos=to;bxAt=Date.now();bxDrag=false;bxPaint();try{await bxReq('seek',{to})}catch(e){toast('連不到播放器')}bxPoll()};
+$('miAdd').onclick=()=>{if(!bxIp){toast('請先到「點歌機連線」連上 KTV 播放器');return}const u=`http://${bxIp}:8898/add`;alert(`請用電腦的瀏覽器打開：\n\n${u}\n\n把影片拖進去就好（電腦要連家裡同一個網路，播放器要開著）。`)};
 $('bxBoot').onclick=async()=>{const on=!bx.boot;try{const j=await bxReq('boot',{on:on?1:0});if(j.status!==200)throw 0;bx.boot=on;bxPaint();toast(on?'下次主機開機會自動打開播放器':'已關閉開機自動啟動')}catch(e){toast('連不到播放器')}};
 $('bxCore').onclick=async()=>{const on=!bx.core;try{const j=await bxReq('core',{on:on?1:0});if(j.status!==200)throw 0;bx.core=on;bxPaint();toast(on?'已改用新核心':'已改用舊核心')}catch(e){toast('連不到播放器')}};
 $('bxTw').onclick=async()=>{const n=bx.tw===2?1:2;try{const j=await bxReq('toneway',{on:n});if(j.status!==200)throw 0;bx.tw=n;bxPaint();toast('升降調改用方式 '+n+'，請再按升調試試')}catch(e){toast('連不到播放器')}};
@@ -2469,7 +2487,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261229132725';
+const BUILD='20261229143014';
 /* 有新版時只在背景準備好，不打斷使用者；下次打開（或在設定裡按更新）才換上 */
 let newBuild='';$('miNew').onclick=()=>{saveLast();location.reload()};
 async function checkUpdate(){

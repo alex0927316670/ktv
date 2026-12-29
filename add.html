@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>加入自己的歌</title>
+<style>
+:root{--bg:#16081f;--card:#241133;--line:#4a2d66;--ink:#f6eefc;--mute:#c3b2d3;--acc:#ff3d8b;--acc2:#ffd23f;--ok:#3ddc97;--bad:#ff8a8a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:24px 20px 60px}
+h1{font-size:28px;margin:0 0 4px}h2{font-size:20px;margin:34px 0 10px}
+p{margin:6px 0;color:var(--mute)}
+button{font:inherit;font-weight:700;color:var(--ink);background:#3a2150;border:0;border-radius:12px;padding:9px 16px;cursor:pointer}
+button.go{background:var(--acc);color:#fff}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,#drop:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+#drop{display:block;width:100%;border:3px dashed var(--line);border-radius:18px;padding:38px 20px;text-align:center;background:var(--card);cursor:pointer;margin-top:16px}
+#drop.on{border-color:var(--acc2);background:#33184a}#drop b{display:block;font-size:22px;color:var(--ink)}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{padding:0;text-align:left;border-bottom:2px solid var(--line);white-space:nowrap}
+th button,th span{display:block;width:100%;text-align:left;background:none;padding:8px 6px;color:var(--mute);border-radius:6px;font-weight:700}
+th[aria-sort] button{color:var(--acc2)}
+td{padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+input[type=text],select{font:inherit;color:var(--ink);background:#12061a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;width:100%;min-width:90px}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}.ok{color:var(--ok)}.bad{color:var(--bad)}.mute{color:var(--mute)}
+.bar{height:8px;border-radius:4px;background:#12061a;overflow:hidden;min-width:120px}.bar i{display:block;height:100%;width:0;background:var(--acc)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.acts{white-space:nowrap}.acts button{padding:6px 12px}
+#msg{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#fff;color:#16081f;font-weight:700;border-radius:12px;padding:12px 20px;max-width:90vw}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>加入自己的歌</h1>
+<p id="st">連接主機中…</p>
+<button id="drop" type="button"><b>把影片拖到這裡，或按一下選檔案</b><span class="mute">檔名用「歌名-歌手.mp4」會自動填好；伴唱版用「歌名-歌手-伴唱.mp4」</span></button>
+<input id="file" type="file" multiple accept="video/*,.mkv,.ts" hidden>
+<section id="secQ" hidden>
+<h2>準備上傳</h2>
+<div class="wrap"><table id="tq"><thead><tr><th><span>歌名</span></th><th><span>歌手</span></th><th><span>語言</span></th><th><span>這個檔案是</span></th><th><span>大小</span></th><th><span>狀態</span></th></tr></thead><tbody></tbody></table></div>
+<div class="row"><button class="go" id="up">開始上傳</button><button id="clr">清掉已完成的</button><span class="mute" id="upN"></span></div>
+</section>
+<section>
+<h2>已加入的歌 <span id="cnt" class="mute"></span></h2>
+<div class="wrap"><table id="tm"><thead><tr></tr></thead><tbody></tbody></table></div>
+<p id="none" hidden>還沒有自己加的歌。</p>
+</section>
+</main>
+<div id="msg" role="status" hidden></div>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LG=[['1','國語'],['3','台語'],['2','粵語'],['4','英語'],['5','日語'],['6','韓語']],sel=v=>LG.map(([k,n])=>`<option value="${k}"${k===v?' selected':''}>${n}</option>`).join('');
+const size=n=>n>1e9?(n/1073741824).toFixed(1)+' GB':Math.max(1,Math.round(n/1048576))+' MB';
+let mt;const msg=t=>{$('msg').textContent=t;$('msg').hidden=false;clearTimeout(mt);mt=setTimeout(()=>$('msg').hidden=true,3500)};
+let py=null;const loadPy=()=>py||(py=new Promise(ok=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pinyin-pro@3.26.0/dist/index.js';s.onload=s.onerror=()=>ok();document.head.appendChild(s)}));
+const initials=n=>{let r='';for(const w of n.replace(/\(.*?\)|（.*?）/g,'').match(/[A-Za-z0-9]+|[\u3400-\u9fff]/g)||[])r+=/[\u3400-\u9fff]/.test(w)?(window.pinyinPro?pinyinPro.pinyin(w,{pattern:'first',toneType:'none'}):''):w[0];return r.toLowerCase()};
+const call=async(c,b)=>(await fetch('/'+c,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{cache:'no-store'})).json();
+/* ---- 已加入的歌 ---- */
+let songs=[],free=0,edit='',so=store('sort')||{k:'t',d:-1};
+function store(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem('add.'+k));localStorage.setItem('add.'+k,JSON.stringify(v))}catch(e){return null}}
+const COL=[['name','歌名'],['singer','歌手'],['lang','語言'],['kind','聲音'],['size','大小'],['t','加入日期'],['','']];
+const kind=s=>s.lr?'左右聲道':s.a&&s.b?'原唱＋伴唱':s.b?'只有伴唱':'原本的聲音',lang=v=>(LG.find(x=>x[0]===v)||LG[0])[1];
+const val=(s,k)=>k==='kind'?kind(s):k==='lang'?lang(s.lang):s[k],cmp=(a,b)=>{const x=val(a,so.k),y=val(b,so.k);return so.d*(typeof x==='number'?x-y:String(x).localeCompare(String(y),'zh-Hant'))};
+function draw(){
+  $('tm').tHead.rows[0].innerHTML=COL.map(([k,n])=>k?`<th${so.k===k?` aria-sort="${so.d>0?'ascending':'descending'}"`:''}><button data-k="${k}">${n}${so.k===k?(so.d>0?' ▲':' ▼'):''}</button></th>`:'<th><span></span></th>').join('');
+  $('tm').tBodies[0].innerHTML=[...songs].sort(cmp).map(s=>s.no===edit?
+    `<tr data-no="${esc(s.no)}"><td><input type="text" data-f="name" aria-label="歌名" value="${esc(s.name)}"></td><td><input type="text" data-f="singer" aria-label="歌手" value="${esc(s.singer)}"></td><td><select data-f="lang" aria-label="語言">${sel(s.lang)}</select></td><td colspan="3"><label><input type="checkbox" data-f="lr"${s.lr?' checked':''}> 左右聲道分別是伴唱和原唱</label></td><td class="acts"><button class="go" data-a="save">儲存</button> <button data-a="cancel">取消</button></td></tr>`:
+    `<tr data-no="${esc(s.no)}"><td><b>${esc(s.name)}</b>${s.warn?`<div class="bad">${esc(s.warn)}</div>`:''}</td><td>${esc(s.singer)||'<span class="mute">沒填</span>'}</td><td>${lang(s.lang)}</td><td>${kind(s)}</td><td class="num">${size(s.size)}</td><td class="num">${new Date(s.t).toLocaleDateString('zh-TW')}</td><td class="acts"><button data-a="edit">修改</button> <button data-a="del">刪除</button></td></tr>`).join('');
+  $('cnt').textContent=songs.length?songs.length+' 首':'';$('none').hidden=songs.length>0;$('tm').hidden=!songs.length}
+async function load(){try{const j=await call('mine');songs=j.songs;free=j.free;$('st').textContent=j.ok?`已連上主機，還可以放約 ${size(free)}。傳好的歌在點歌 APP 用歌名或歌手就搜尋得到。`:'主機找不到可以存歌的地方，請把播放器重開一次。';if(!edit)draw();return j.ok}catch(e){$('st').innerHTML='<span class="bad">連不到主機，請確認 KTV 播放器開著，再重新整理。</span>'}}
+$('tm').onclick=async e=>{const h=e.target.closest('[data-k]');if(h){so={k:h.dataset.k,d:so.k===h.dataset.k?-so.d:1};store('sort',so);draw();return}
+  const b=e.target.closest('[data-a]');if(!b)return;const tr=b.closest('tr'),no=tr.dataset.no,s=songs.find(x=>x.no===no),a=b.dataset.a;
+  if(a==='edit'){edit=no;draw();$('tm').querySelector('[data-f=name]').focus()}else if(a==='cancel'){edit='';draw()}
+  else if(a==='save'){const g=f=>tr.querySelector(`[data-f=${f}]`),name=g('name').value.trim();if(!name){msg('歌名不能空白');return}await loadPy();const j=await call('mine_set',{no,name,singer:g('singer').value.trim(),lang:g('lang').value,lr:g('lr').checked?1:0,py:initials(name)}).catch(()=>({message:'連不到主機'}));if(j.status===200){edit='';msg('已儲存');load()}else msg(j.message)}
+  else if(a==='del'){if(!confirm(`要從主機刪除「${s.name}」嗎？影片也會一起刪掉，不能復原。`))return;const j=await call('mine_del',{songid:no}).catch(()=>({message:'連不到主機'}));msg(j.status===200?'已刪除':j.message);load()}};
+/* ---- 上傳 ---- */
+const Q=[];let busy=false;
+const parse=f=>{const m=f.match(/^(.*?)\.([^.]+)$/)||[0,f,''],p=m[1].replace(/[－–—＿_]/g,'-').split('-').map(x=>x.trim()).filter(Boolean);let b=false;if(p.length>1&&/^(伴唱|伴奏|卡拉OK|KTV|karaoke|off ?vocal|instrumental)$/i.test(p[p.length-1])){b=true;p.pop()}else if(p.length>1&&/^(原唱|MV)$/i.test(p[p.length-1]))p.pop();
+  return {name:p[0]||m[1],singer:p.slice(1).join('-'),kind:b?'b':'a',ext:m[2].toLowerCase()}};
+function add(fs){let bad=0;for(const f of fs){const x=parse(f.name);if(!/^(mp4|m4v|mkv|webm|mov|ts|mpg|mpeg|avi)$/.test(x.ext)){bad++;continue}Q.push({f,...x,lang:'1',st:'wait',id:Math.random().toString(36).slice(2)})}if(bad)msg(`${bad} 個檔案不是影片，沒有加入`);drawQ()}
+const stx=q=>q.st==='wait'?'<span class="mute">等待上傳</span>':q.st==='up'?`<div class="bar"><i style="width:${q.p||0}%"></i></div>`:q.st==='ok'?`<span class="ok">完成</span>${q.warn?`<div class="bad">${esc(q.warn)}</div>`:''}`:`<span class="bad">${esc(q.er)}</span>`;
+function drawQ(){$('secQ').hidden=!Q.length;const lk=q=>q.st==='wait'||q.st==='bad'?'':' disabled';
+  $('tq').tBodies[0].innerHTML=Q.map(q=>`<tr data-id="${q.id}"><td><input type="text" data-f="name" aria-label="歌名" value="${esc(q.name)}"${lk(q)}></td><td><input type="text" data-f="singer" aria-label="歌手" value="${esc(q.singer)}"${lk(q)}></td><td><select data-f="lang" aria-label="語言"${lk(q)}>${sel(q.lang)}</select></td><td><select data-f="kind" aria-label="檔案種類"${lk(q)}><option value="a"${q.kind==='a'?' selected':''}>原唱／一般影片</option><option value="b"${q.kind==='b'?' selected':''}>伴唱版</option></select></td><td class="num">${size(q.f.size)}</td><td data-s>${stx(q)}${lk(q)?'':` <button data-x aria-label="移除">移除</button>`}</td></tr>`).join('');
+  const n=Q.filter(q=>q.st==='wait'||q.st==='bad').length;$('up').disabled=busy||!n;$('up').textContent=busy?'上傳中…':`開始上傳（${n}）`;$('clr').hidden=!Q.some(q=>q.st==='ok')}
+$('tq').oninput=e=>{const q=Q.find(x=>x.id===e.target.closest('tr').dataset.id);q[e.target.dataset.f]=e.target.value};
+$('tq').onclick=e=>{if(e.target.closest('[data-x]')){Q.splice(Q.findIndex(x=>x.id===e.target.closest('tr').dataset.id),1);drawQ()}};
+$('clr').onclick=()=>{for(let i=Q.length;i--;)if(Q[i].st==='ok')Q.splice(i,1);drawQ()};
+const cell=q=>$('tq').querySelector(`tr[data-id="${q.id}"] [data-s]`);
+const send=q=>new Promise(ok=>{const x=new XMLHttpRequest(),p=new URLSearchParams({name:q.name.trim(),singer:q.singer.trim(),lang:q.lang,kind:q.kind,ext:q.ext,py:initials(q.name)});x.open('POST','/mine_up?'+p);x.responseType='json';
+  x.upload.onprogress=e=>{q.p=e.loaded/e.total*100;const i=cell(q)&&cell(q).querySelector('i');if(i)i.style.width=q.p+'%'};x.onload=()=>ok(x.response||{message:'主機沒有回應'});x.onerror=()=>ok({message:'傳到一半中斷了，可以再按一次上傳'});x.send(q.f)});
+$('up').onclick=async()=>{if(busy)return;const L=Q.filter(q=>q.st==='wait'||q.st==='bad');if(L.some(q=>!q.name.trim())){msg('有歌名是空白的');return}
+  busy=true;await loadPy();let lock;try{lock=await navigator.wakeLock.request('screen')}catch(e){}
+  for(const q of L){if(free&&q.f.size>free){q.st='bad';q.er='主機硬碟空間不夠';drawQ();continue}q.st='up';q.p=0;drawQ();const j=await send(q);if(j.status===200){q.st='ok';q.warn=j.warn}else{q.st='bad';q.er=j.message}drawQ();load()}
+  busy=false;drawQ();if(lock)lock.release();msg(L.every(q=>q.st==='ok')?'全部傳好了':'有檔案沒傳成功，請看狀態')};
+addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue=''}});
+$('drop').onclick=()=>$('file').click();$('file').onchange=e=>{add(e.target.files);e.target.value=''};
+let dn=0;for(const v of ['dragenter','dragover','dragleave','drop'])addEventListener(v,e=>{e.preventDefault();if(v==='dragenter')dn++;if(v==='dragleave')dn--;if(v==='drop'){dn=0;add(e.dataTransfer.files)}$('drop').classList.toggle('on',dn>0)});
+if(location.port!=='8898')$('st').innerHTML='<span class="bad">請從主機的網址打開這一頁：http://主機位址:8898/add</span>';else load();
+}
+</script>
+</body>
+</html>
