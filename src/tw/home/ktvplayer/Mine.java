@@ -103,7 +103,7 @@ class Mine {
         MediaExtractor x = new MediaExtractor();
         try {
             x.setDataSource(f.getPath()); boolean v = false, s = false; StringBuilder bad = new StringBuilder(); MediaCodecList l = new MediaCodecList(MediaCodecList.REGULAR_CODECS);
-            for (int i = 0; i < x.getTrackCount(); i++) { MediaFormat m = x.getTrackFormat(i); String t = m.getString(MediaFormat.KEY_MIME); v |= t.startsWith("video/"); s |= t.startsWith("audio/"); if (!t.startsWith("video/") && !t.startsWith("audio/")) continue; m.setString(MediaFormat.KEY_FRAME_RATE, null); if (l.findDecoderForFormat(m) == null) bad.append(bad.length() > 0 ? "、" : "").append(t.replaceAll(".*/", "")); }
+            for (int i = 0; i < x.getTrackCount(); i++) { MediaFormat m = x.getTrackFormat(i); String t = m.getString(MediaFormat.KEY_MIME); v |= t.startsWith("video/"); s |= t.startsWith("audio/"); if (!t.startsWith("video/") && !t.startsWith("audio/")) continue; boolean can = false; for (MediaCodecInfo c : l.getCodecInfos()) if (!c.isEncoder()) for (String y : c.getSupportedTypes()) can |= y.equalsIgnoreCase(t); if (!can) bad.append(bad.length() > 0 ? "、" : "").append(t.replaceAll(".*/", "")); }
             return bad.length() > 0 ? "主機可能播不了這種格式（" + bad + "），建議轉成 H.264 的 mp4" : !v && !s ? "讀不出影片內容" : !s ? "這個影片沒有聲音" : "";
         } catch (Throwable e) { return "讀不出影片內容，可能播不了"; } finally { x.release(); }
     }
