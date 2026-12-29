@@ -2,6 +2,10 @@ import os,sys,threading,queue,time,tempfile,re,traceback
 import engine as E
 VER='1.0'
 LOGF=os.path.join(tempfile.gettempdir(),'ktvmaker.log')
+if getattr(sys,'frozen',False):  # 紀錄放在程式旁邊，寫不進去才放暫存區
+    try:
+        _p=os.path.join(os.path.dirname(sys.executable),'KTV伴唱製作機-紀錄.txt');open(_p,'a',encoding='utf-8').close();LOGF=_p
+    except OSError:pass
 def log(s):
     try:
         with open(LOGF,'a',encoding='utf-8') as f:f.write(time.strftime('%m/%d %H:%M:%S ')+str(s)+'\n')
@@ -41,7 +45,7 @@ class Row:
         s.e2=tk.Entry(r,textvariable=s.singer,**e);s.e2.grid(row=0,column=2,sticky='ew',padx=4,ipady=4)
         s.cb=tk.Checkbutton(r,text='製作伴唱',variable=s.k,bg=CARD,fg=INK,selectcolor=DARK,activebackground=CARD,activeforeground=INK,disabledforeground=MUTE,font=F(12,True),cursor='hand2');s.cb.grid(row=0,column=3,padx=4)
         s.sf=tk.Frame(r,bg=CARD);s.sf.grid(row=0,column=4,sticky='ew',padx=6);s.lb=tk.Label(s.sf,text='等待',bg=CARD,fg=MUTE,font=F(11),anchor='w',justify='left',wraplength=190);s.lb.pack(fill='x')
-        s.bar=tk.Canvas(s.sf,height=6,bg=DARK,highlightthickness=0)
+        s.bar=tk.Canvas(s.sf,height=6,width=10,bg=DARK,highlightthickness=0)
         s.b1=btn(r,'試聽伴唱',s.listen,n=10);s.b2=btn(r,'移除',s.rm,n=10);s.b2.grid(row=0,column=6,padx=(2,10))
     def swap(s):a=s.name.get();s.name.set(s.singer.get());s.singer.set(a)
     def rm(s):

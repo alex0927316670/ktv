@@ -102,6 +102,7 @@ def outname(folder,name,singer,src):
 def make(src,dst,karaoke,remover,cb,stop,preview=None):
     """cb(百分比 0~1, 說明)。成品：第 1 條聲音＝導唱（原唱），第 2 條＝伴唱。先寫暫存檔，做完才改名。"""
     i=probe(src)
+    if not i['video'] and not i['audio']:raise Bad('打不開，檔案可能壞了')
     if not i['video']:raise Bad('這個檔案沒有畫面')
     if not i['audio']:raise Bad('這個檔案沒有聲音')
     v=i['video'];copy=v['codec']=='h264' and v['ok8'] and v['h']<=1080 and v['w']<=1920

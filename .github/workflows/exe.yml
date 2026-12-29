@@ -29,7 +29,7 @@ jobs:
           W '--cli "t/測試歌-小明.mp4" t/dml.mp4'; W '--cli "t/測試歌-小明.mp4" t/cpu.mp4 --cpu'
           for f in t/dml.mp4 t/cpu.mp4; do ./ffmpeg.exe -hide_banner -i $f 2>&1 | grep -E "Stream|handler|Duration"; done
           W '--shot shots "t/測試歌-小明.mp4" "t/第二首-小華.webm" "t/壞掉-檔案.mp4"'
-          ls -R t shots; cat "$TEMP/ktvmaker.log" || cat "$(cygpath "$LOCALAPPDATA")/Temp/ktvmaker.log"
+          ls -R t shots; cat dist/*.txt || cat "$TEMP/ktvmaker.log" || cat "$(cygpath "$LOCALAPPDATA")/Temp/ktvmaker.log"
         continue-on-error: true
       - run: |
           gh release delete ktv-maker-tmp -y --cleanup-tag 2>/dev/null || true
