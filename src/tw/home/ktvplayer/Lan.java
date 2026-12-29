@@ -7,7 +7,7 @@ import java.util.*;
 class Lan extends Thread {
     interface Host { void log(String s); String lanIp(); }
     final Host h; final String code; int port = 19967;
-    volatile boolean on, heard; final Set<String> seen = new HashSet<>();
+    volatile boolean on, heard, fast; // fast＝正在下載，每秒都送 final Set<String> seen = new HashSet<>();
     volatile DatagramSocket s;
     Lan(Host h, String mac) { this.h = h; code = mac.length() == 12 ? mac.substring(4) : ""; setDaemon(true); }
 
@@ -30,7 +30,7 @@ class Lan extends Thread {
                     if (n++ % 10 == 0) send("00000000:jlink:auth:" + code);
                     send(code + ":jlink:pause");
                 } else n = 0;
-                long end = System.currentTimeMillis() + (n > 60 ? 4000 : 1000); // 剛啟動每秒送，之後放慢
+                long end = System.currentTimeMillis() + (n > 60 && !fast ? 4000 : 1000); // 剛啟動每秒送，之後放慢
                 byte[] b = new byte[600];
                 while (System.currentTimeMillis() < end) {
                     DatagramPacket p = new DatagramPacket(b, b.length);

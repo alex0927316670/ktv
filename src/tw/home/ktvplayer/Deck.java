@@ -17,6 +17,8 @@ class Deck {
         void tone(int n);
         int volume(int delta);      // 回傳目前音量 0～20
         boolean mute();
+        boolean power();            // 打開原廠軟體，讓使用者用它關機
+        boolean boot(int set);      // 開機自動啟動：1 開、0 關、-1 只查詢
         int pos();
         int dur();
         void say(String s);
@@ -122,7 +124,7 @@ class Deck {
     String state() {
         Song s = now();
         return "{\"app\":\"ktvplayer\",\"v\":1,\"on\":" + on + ",\"seq\":" + seq + ",\"no\":" + J.q(s == null ? "" : s.no) + ",\"id\":" + (s == null ? 0 : s.id)
-            + ",\"pos\":" + out.pos() + ",\"dur\":" + out.dur() + ",\"paused\":" + paused + ",\"vocal\":" + vocal + ",\"tone\":" + tone + ",\"vol\":" + vol + ",\"muted\":" + muted + ",\"n\":" + waiting() + ",\"pub\":" + pubNow() + ",\"ver\":" + J.q(VER) + ",\"pubv\":" + J.q(pubv) + ",\"ask\":" + out.ask() + ",\"wait\":" + out.waiting() + ",\"err\":" + J.q(err) + "}";
+            + ",\"pos\":" + out.pos() + ",\"dur\":" + out.dur() + ",\"paused\":" + paused + ",\"vocal\":" + vocal + ",\"tone\":" + tone + ",\"vol\":" + vol + ",\"muted\":" + muted + ",\"n\":" + waiting() + ",\"pub\":" + pubNow() + ",\"boot\":" + out.boot(-1) + ",\"ver\":" + J.q(VER) + ",\"pubv\":" + J.q(pubv) + ",\"ask\":" + out.ask() + ",\"wait\":" + out.waiting() + ",\"err\":" + J.q(err) + "}";
     }
 
     String handle(String cmd, Map<String, String> p) {
@@ -162,6 +164,8 @@ class Deck {
                 return ok("");
             }
             case "pub": setPub(J.s(p, "v"), J.s(p, "items"), J.s(p, "ord").equals("seq")); return ok(",\"n\":" + pubs.size());
+            case "power": return out.power() ? ok("") : bad("播放器沒有開在前面");
+            case "boot": out.boot(num(J.s(p, "on"), 0)); touch(); return ok("");
             case "asked": return out.asked(J.s(p, "id"), J.s(p, "status"), J.s(p, "message"));
             case "send_remote": return key(num(J.s(p, "number"), 0));
             case "seek": {

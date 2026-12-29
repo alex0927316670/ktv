@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 
 /** 播放器本體。做成服務＋最上層視窗：下載時原廠軟體在底下跑，畫面和播放都不中斷。 */
 public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.Host, Relay.Host, Lan.Host {
-    static final String VER = "2.1";
+    static final String VER = "2.2", PREF = "ktv";
     static final int BG = 0xff160d20, PINK = 0xffff3d8b, GOLD = 0xffffcf33, PANEL = 0xff2a1d38;
     final Handler ui = new Handler(Looper.getMainLooper());
     final Lib lib = new Lib();
@@ -48,7 +48,7 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
         super.onCreate();
         ui0 = new ContextThemeWrapper(this, android.R.style.Theme_Material_NoActionBar_Fullscreen);
         startForeground(1, new Notification.Builder(this).setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("KTV 播放器").build());
-        sp = getSharedPreferences("ktv", 0);
+        sp = getSharedPreferences(PREF, 0);
         am = (AudioManager) getSystemService(AUDIO_SERVICE);
         swapped.addAll(sp.getStringSet("swap", new HashSet<String>()));
         Deck.VER = VER; deck.load(sp.getString("deck", ""));
@@ -76,6 +76,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
 
     /** 底下的空白畫面（Screen）打開時顯示，被別的程式蓋掉時收起；下載中是原廠在底下跑，不收。 */
     @Override public int onStartCommand(Intent i, int f, int id) {
+        if (i != null && i.getBooleanExtra("boot", false)) { log("開機自動啟動"); ui.postDelayed(bootGo, 8000); return START_NOT_STICKY; }
         boolean show = i != null && i.getBooleanExtra("show", false);
         if (show) {
             if (busy) { log("原廠已離開"); alone(); if (deck.on) { closeTv(); openTv(); } }
@@ -83,6 +84,19 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
         } else if (!busy) hide();
         return START_NOT_STICKY;
     }
+    /** 開機時原廠已經在前面：先試著換到我們的畫面，換不過去就直接蓋在它上面。 */
+    final Runnable bootGo = new Runnable() { public void run() {
+        if (deck.on) return;
+        open(new Intent(PlayerService.this, Screen.class));
+        ui.postDelayed(new Runnable() { public void run() {
+            if (deck.on) return;
+            log("換不過去，直接蓋在原廠上面"); lcd = prop("app.ktv.lcdprimary");
+            busy = under = true; flipAt = 0; underAt = fetch.upAt = System.currentTimeMillis(); lan.heard = false; lan.on = true; show();
+        } }, 5000);
+    } };
+    @Override public boolean boot(int set) { if (set >= 0) { sp.edit().putBoolean("boot", set == 1).commit(); log("開機自動啟動 " + (set == 1 ? "開" : "關")); } return sp.getBoolean("boot", false); }
+    /** 我們沒有關機的權限：打開原廠軟體，由使用者按它的關機，硬碟才會正常停止。 */
+    @Override public boolean power() { if (!deck.on) return false; log("打開原廠軟體準備關機"); ui.post(new Runnable() { public void run() { vendor(); } }); return true; }
     /** 原廠不在底下了：聲音還原、螢幕換回來。 */
     void alone() { busy = under = false; lan.on = false; cloudPause = false; flipAt = 0; fetch.upAt = 0; }
     static String prop(String k) { try { return String.valueOf(Class.forName("android.os.SystemProperties").getMethod("get", String.class).invoke(null, k)); } catch (Throwable e) { return ""; } }
@@ -404,7 +418,12 @@ final String path = lib.find(s.no);
         });
         row(r, 80, playB = key("暫停", PINK, 2), key("切歌", 0xffb3261e, 1), vocalB = key("伴唱", 0xff1f8a5b, 6), key("重唱", PANEL, 10));
         row(r, 56, key("原唱伴唱相反", PANEL, 20), bt("電視主機對調", PANEL, new View.OnClickListener() { public void onClick(View v) { ui.post(new Runnable() { public void run() { flipNow(); } }); } }),
-            bt("回原廠軟體", PANEL, new View.OnClickListener() { public void onClick(View v) { vendor(); } }), bt("結束播放器", PANEL, new View.OnClickListener() { public void onClick(View v) { quit(); } }));
+            bt("回原廠軟體", PANEL, new View.OnClickListener() { public void onClick(View v) { vendor(); } }), bt("結束播放器", PANEL, new View.OnClickListener() { public void onClick(View v) { quit(); } }),
+            bt("關機", 0xffb3261e, new View.OnClickListener() { long at; public void onClick(final View v) {
+                if (System.currentTimeMillis() - at < 5000) { power(); return; }
+                at = System.currentTimeMillis(); ((Button) v).setText("再按一次：到原廠關機"); ((Button) v).setTextSize(15);
+                v.postDelayed(new Runnable() { public void run() { ((Button) v).setText("關機"); ((Button) v).setTextSize(20); } }, 5000);
+            } }));
         inline.setVisibility(View.GONE);
         return r;
     }
@@ -437,6 +456,7 @@ final String path = lib.find(s.no);
         relay.add("/wechat_client/areadysong", "{" + s.raw + ",\"msgtype\":\"order_del\",\"songid\":" + J.q(s.no) + "}", 12000);
         if (playing) { remote(s.raw, "1"); if (!lan.heard) { remote(s.raw, "2"); relay.list.get(relay.list.size() - 1).next = System.currentTimeMillis() + 6000; } } // 切掉原廠那首；它接著會公播，再停住
     }
+    @Override public boolean pending(String no) { for (Relay.Task t : relay.list) if (t.path.endsWith("areadysong") && t.body.contains(J.q(no))) return true; return false; }
     @Override public String ask() { return relay.ask(); }
     @Override public String asked(String id, String st, String msg) {
         int n = Deck.num(id, 0);
@@ -451,7 +471,7 @@ final String path = lib.find(s.no);
         if (bar == null || fetch == null) { ui.postDelayed(this, 500); return; }
         int d = dur(), p = pos();
         if (!dragging) { bar.setProgress(d > 0 ? (int) (1000L * p / d) : 0); times.setText(d > 0 ? clock(p) + " / " + clock(d) : ""); }
-        if (beat % 2 == 0) { boolean w = !fetch.wait.isEmpty(); long now = System.currentTimeMillis(); if (deck.on) { watchUnder(now); fetch.tick(now); } relay.tick(now); if (w) changed(); }
+        if (beat % 2 == 0) { boolean w = !fetch.wait.isEmpty(); long now = System.currentTimeMillis(); if (deck.on) { watchUnder(now); fetch.tick(now); lan.fast = !fetch.wait.isEmpty(); } relay.tick(now); if (w) changed(); }
         if (++beat % 10 == 0) {
             paintQr();
             if (deck.on && built && wins.size() < 2 && ((DisplayManager) getSystemService(DISPLAY_SERVICE)).getDisplays().length > 1 && retry++ < 3) again();

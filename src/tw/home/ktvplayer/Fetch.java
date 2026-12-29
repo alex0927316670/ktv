@@ -5,12 +5,12 @@ import java.util.*;
 
 /** 沒下載的歌：在底下啟動原廠軟體，用雲端點歌請它去抓，抓好後取消原廠那筆，改由播放器播。原廠啟動後就留在底下待命。 */
 class Fetch {
-    interface Host { File done(String no); File temp(String no); void log(String s); void ready(Deck.Song s); void fail(Deck.Song s, String why); long used(long add); void engine(); void order(Deck.Song s); void unorder(Deck.Song s, boolean playing); }
+    interface Host { File done(String no); File temp(String no); void log(String s); void ready(Deck.Song s); void fail(Deck.Song s, String why); long used(long add); void engine(); void order(Deck.Song s); void unorder(Deck.Song s, boolean playing); boolean pending(String no); }
     static final long DAY = 500L << 20;
     final List<Deck.Song> wait = new ArrayList<>();
     final Host h;
     long warm = 12000, start = 100000, stall = 120000;     // 等原廠啟動、多久沒開始、多久沒進度就放棄
-    Deck.Song cur; long upAt, sent, moved, size, last = -1, oldTemp;
+    Deck.Song cur; long upAt, sent, moved, size, last = -1, oldTemp, cutAt; boolean keep; // cutAt＝什麼時候取消原廠的已點；keep＝取消後下載會停，改回下載完才取消
 
     Fetch(Host h) { this.h = h; }
 
@@ -34,17 +34,22 @@ class Fetch {
             if (wait.isEmpty()) return;
             if (upAt == 0) { upAt = now; h.engine(); return; }
             if (now - upAt < warm) return;
-            cur = wait.get(0); size = 0; last = -1; sent = moved = now; oldTemp = h.temp(cur.no).length();
+            cur = wait.get(0); size = 0; last = -1; cutAt = 0; sent = moved = now; oldTemp = h.temp(cur.no).length();
             h.log("請原廠下載 " + cur.no + " " + cur.name);
             h.order(cur); return;
         }
         File d = h.done(cur.no); boolean ok = d != null; long z = ok ? d.length() : h.temp(cur.no).length();
         if (!ok && last < 0 && z == oldTemp) z = 0; // 以前留下的暫存檔不算
-        if (z != last && z > 0) { if (last < 0) h.log("原廠開始下載 " + cur.no); last = z; size = z; moved = now; return; }
+        if (z != last && z > 0) { if (last < 0) h.log("原廠開始下載 " + cur.no); last = z; size = z; moved = now;
+            /* 原廠把「下載」和「已點」分開記：一開始下載就取消已點，下載照跑，下載完它就不會自己播 */
+            if (!ok && cutAt == 0 && !keep) { cutAt = now; h.unorder(cur, false); h.log("先取消原廠的已點 " + cur.no); }
+            return;
+        }
+        if (!ok && cutAt > 0 && last > 0 && now - moved > 20000) { h.log("取消已點後下載停住，重新請原廠下載"); keep = true; cutAt = 0; moved = now; h.order(cur); return; }
         if (ok) {
             Deck.Song s = cur; cur = null; wait.remove(s); h.used(z);
             h.log("下載完成 " + s.no + "，" + (z >> 20) + "MB，" + (now - sent) / 1000 + " 秒");
-            h.unorder(s, true); h.ready(s); return;
+            if (cutAt == 0 || h.pending(s.no)) h.unorder(s, true); h.ready(s); return;
         }
         if (now - moved > (last < 0 ? start : stall)) {
             Deck.Song s = cur; cur = null; wait.remove(s); h.unorder(s, false);
