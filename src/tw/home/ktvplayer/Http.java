@@ -70,7 +70,13 @@ class Http extends Thread {
             OutputStream o = s.getOutputStream(); o.write(("HTTP/1.1 302 Found\r\nLocation: " + site + "/ktv" + path + query + "\r\nContent-Length: 0\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n").getBytes("UTF-8")); o.flush(); return;
         }
         boolean mayPost = m.equals("POST") && (origin.equals(site) || home(host) && origin.equals("http://" + host));
-        if (mayPost && cmd.equals("mine_up")) { s.setSoTimeout(60000); body = app.receive(in, len, Mine.query(query)); }
+        if (mayPost && cmd.equals("mine_up")) { s.setSoTimeout(60000); long[] left = {len}; InputStream lim = new FilterInputStream(in) {
+                public int read() throws IOException { int r = left[0] > 0 ? super.read() : -1; if (r >= 0) left[0]--; return r; }
+                public int read(byte[] k, int o, int n) throws IOException { if (left[0] <= 0) return -1; int r = super.read(k, o, (int) Math.min(n, left[0])); if (r > 0) left[0] -= r; return r; }
+            };
+            body = app.receive(lim, len, Mine.query(query));
+            byte[] k = new byte[1 << 16]; while (lim.read(k, 0, k.length) > 0) { } /* 退件也要收完，不然瀏覽器只看到斷線、看不到原因 */
+        }
         else if (len < 0 || len > 400000) { st = "413 Too Large"; }
         else if (m.equals("OPTIONS")) st = "204 No Content";
         else if (m.equals("GET") && read) body = app.handle(cmd, new HashMap<String, String>());
