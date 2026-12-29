@@ -585,6 +585,8 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 #cfg .pg.ed{display:flex;flex-direction:column;overflow:hidden}
 #cfg .mi{display:flex;align-items:center;gap:10px;width:100%;min-height:60px;padding:0 4px;background:none;border:0;border-top:1px solid var(--line);color:var(--ink);font-size:17px;font-weight:600;text-align:left}
 #cfg .mi[hidden]{display:none}
+.bxc{background:#5a2036;color:#ffd9e4;border:1px solid #a8476a;border-radius:99px;font:inherit;font-weight:700;padding:.25em .9em;margin-right:.6em;white-space:nowrap}
+#bxIp:disabled{opacity:.6}
 #cfg .mi:first-child{border-top:0}
 #cfg .mi em{margin-left:auto;font-style:normal;font-weight:400;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
 #cfg .mi em.ok{color:var(--ok)}
@@ -663,6 +665,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
       <button class="mi" data-go="adm" id="miAdm" hidden><span>管理選單</span><em></em></button>
     </div>
     <div class="pg" data-pg="adm" hidden>
+      <button class="mi" data-go="box"><span>主機連線</span><em id="boxState"></em></button>
       <button class="mi" data-go="pubm"><span>公播</span><em id="pmState"></em></button>
       <button class="mi" data-go="songs"><span>歌曲排行</span><em id="srState"></em></button>
       <button class="mi" data-go="singers"><span>歌手排行</span><em id="rkState"></em></button>
@@ -681,12 +684,14 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
       <div id="devOff" hidden>
         <p class="big">請已經連上的朋友打開他的「設定 → 點歌機連線」，用你的手機相機掃他畫面上的 QR code；或點他傳給你的連結。</p>
       </div>
+    </div>
+    <div class="pg" data-pg="box" hidden>
       <div class="bxs"><p class="big"><b>我的 KTV 播放器</b>　<span id="bxSt"></span></p>
         <p>主機打開「KTV 播放器」後，輸入主機畫面上的位址，或用手機掃電視上的 QR code。瀏覽器問要不要存取區域網路時，請按「允許」。</p>
         <div class="row ix"><input id="bxIp" inputmode="decimal" placeholder="例如 192.168.10.124" autocomplete="off"><button class="add" id="bxGo">連接</button></div>
         <div class="row" id="bxCtl" hidden><button id="bxOff">主機關機</button></div>
       </div>
-      <details class="adv"><summary>進階：手動輸入</summary>
+      <details class="adv"><summary>手動輸入點歌機設定</summary>
         <p id="devIdTxt"></p>
         <p>貼上電視 QR code 開出來的網址，或輸入 MAC 和房號（中間空一格）。</p>
         <textarea id="cfgUrl" placeholder="貼上網址，或輸入：MAC 房號"></textarea>
@@ -942,7 +947,7 @@ async function get(path,params){
 const PRIV=/^(10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+$/;
 /* 從主機直接開的網頁（http://主機:8898）：一定連這台播放器 */
 const LOCAL=location.protocol==='http:'&&location.port==='8898';
-let bxIp=LOCAL?location.hostname:store.get('ktv.box','')||'192.168.10.124',bx=null,bxAt=0,bxSeq=-1,bxDrag=false,bxT=0,bxErr=null;
+let bxIp=LOCAL?location.hostname:store.get('ktv.box','')||'192.168.10.124',bx=null,bxStop=store.get('ktv.boxOff',false),bxChip='',bxAt=0,bxSeq=-1,bxDrag=false,bxT=0,bxErr=null;
 const bxOn=()=>!!bx&&bx.on;
 async function bxReq(cmd,body,ms=4000){
   const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
@@ -954,7 +959,10 @@ function bxPaint(){
   const b=$('bxBar'),v=bxOn()&&bx.dur>0,st=$('bxSt');
   if(b.hidden===v)b.hidden=!v;
   if(v){const p=bxDrag?bx.dur*$('bxR').value/1000:bxPos();$('bxA').textContent=bxClk(p);$('bxB').textContent=bxClk(bx.dur);if(!bxDrag)$('bxR').value=Math.round(p/bx.dur*1000)}
-  if(st){st.textContent=!bxIp?'尚未連接':bxOn()?'已連上':bx?'播放器沒有開在前面，目前用原廠':'連不到，目前用原廠';st.className=bxOn()?'ok':''}
+  const g=$('bxGo'),gt=bxOn()?'斷開連接':'連接';if(g.textContent!==gt){g.textContent=gt;g.classList.toggle('add',!bxOn());$('bxIp').disabled=bxOn()}
+  const bs=bxOn()?'已連上':bxStop?'已斷開':'沒連上';if($('boxState').textContent!==bs){$('boxState').textContent=bs;$('boxState').className=bxOn()?'ok':''}
+  const ch=!dev||bxOn()?'':bxStop?'已斷開播放器，按這裡連接':(bxPoll.n||0)<2?'':bx?'播放器沒有開在前面':'沒連上播放器，按這裡重連';if(ch!==bxChip){bxChip=ch;landNow(queue)}
+  if(st){st.textContent=!bxIp?'尚未連接':bxStop?'已斷開':bxOn()?'已連上':bx?'播放器沒有開在前面，目前用原廠':'連不到，目前用原廠';st.className=bxOn()?'ok':''}
   const c=$('bxCtl'),n=bxOn();if(c.hidden===n)c.hidden=!n;
   const bt=n&&typeof bx.boot==='boolean'?(bx.boot?'開':'關'):'播放器沒連上',tt=n&&bx.tw?'方式 '+bx.tw:'播放器沒連上';
   if($('bootState').textContent!==bt)$('bootState').textContent=bt;if($('twState').textContent!==tt)$('twState').textContent=tt
@@ -973,15 +981,15 @@ function bxTake(j){
 }
 async function bxPoll(){
   clearTimeout(bxT);
-  if(bxIp&&(dev||LOCAL)&&!document.hidden){try{bxTake(await bxReq('state',null,2500));bxPoll.f=0}catch(e){if(++bxPoll.f>=2&&bx){const was=bxOn();bx=null;bxSeq=-1;if(was){tune={p:0,id:'',t:0,s:0};paintTune();paintVocal();qLast=null;refreshCount()}}}bxPaint()}
-  if(bxIp)bxT=setTimeout(bxPoll,bxOn()?1500:bx?4000:15000);
+  if(bxIp&&!bxStop&&(dev||LOCAL)&&!document.hidden){try{bxTake(await bxReq('state',null,2500));bxPoll.f=0}catch(e){if(++bxPoll.f>=2&&bx){const was=bxOn();bx=null;bxSeq=-1;if(was){tune={p:0,id:'',t:0,s:0};paintTune();paintVocal();qLast=null;refreshCount()}}}bxPoll.n=(bxPoll.n||0)+1;bxPaint()}
+  if(bxIp&&!bxStop)bxT=setTimeout(bxPoll,bxOn()?1500:bx?4000:15000);
 }
 bxPoll.f=0;
 function paintVocal(){const b=$('lBar').querySelector('[data-r="6"] span'),l=bxOn()?(bx.vocal?'伴唱中':'原唱中'):SHORT['6'];if(b&&b.textContent!==l)b.textContent=l}
 async function bxLink(ip){
   ip=String(ip||'').trim().replace(/^https?:\/\//,'').replace(/[:/].*$/,'');
   if(!PRIV.test(ip)){toast('位址不對，要像 192.168.10.124');return}
-  bxIp=ip;store.set('ktv.box',ip);$('bxIp').value=ip;toast('連接中…');
+  bxIp=ip;bxStop=false;store.set('ktv.boxOff',false);store.set('ktv.box',ip);$('bxIp').value=ip;toast('連接中…');
   try{bxTake(await bxReq('state',null,20000));toast(bxOn()?'已連上播放器':'找到主機，但播放器沒有開在前面')}
   catch(e){bx=null;toast('連不到播放器：請確認在同一個 WiFi，而且已按「允許」')}
   bxPaint();bxPoll();
@@ -1025,11 +1033,11 @@ function devStateText(){const e=$('devState');if(!e)return;if(dev){e.textContent
 $('devCopy').onclick=async()=>{if(!dev)return;const t=inviteUrl();
   try{await navigator.clipboard.writeText(t);toast('已複製連結')}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('已複製連結')}catch(_){toast('複製失敗')}ta.remove()}};
 $('devShare').onclick=async()=>{if(!dev)return;const url=inviteUrl();if(navigator.share){try{await navigator.share({title:'KTV 點歌',text:bxIp?'連上家裡同一個 WiFi，點這個連結就能用手機點歌：':'點這個連結就能用手機點歌：',url})}catch(e){}}else $('devCopy').click()};
-const PGT={pub:'公版同步',app:'安裝成 APP',menu:'設定',adm:'管理選單',dev:'點歌機連線',local:'已下載歌單',songs:'歌曲排行',singers:'歌手排行',plays:'點播記錄',pubm:'公播'};
-const ADMP=['pubm','songs','singers','pub','local'];let cfgPg='menu',cfgDirty=false,admOn=false;
+const PGT={pub:'公版同步',app:'安裝成 APP',menu:'設定',adm:'管理選單',box:'主機連線',dev:'點歌機連線',local:'已下載歌單',songs:'歌曲排行',singers:'歌手排行',plays:'點播記錄',pubm:'公播'};
+const ADMP=['box','pubm','songs','singers','pub','local'];let cfgPg='menu',cfgDirty=false,admOn=false;
 const PMN={off:'關閉',zh:'國語排行',tw:'台語排行',all:'國＋台語排行',my:'自訂清單'},pmCfg=()=>{const c=store.get('ktv.pubm',{});return PMN[c.src]?c:{src:'off',t:0}},pmSet=o=>store.set('ktv.pubm',{...pmCfg(),...o,t:Date.now()}),pmMy=()=>store.get('ktv.pubMy',[]);
 function cfgGo(p){cfgPg=p;document.querySelectorAll('#cfg .pg').forEach(x=>x.hidden=x.dataset.pg!==p);$('cfgTitle').textContent=PGT[p];$('cfgBack').hidden=p==='menu';
-  if(p==='dev')devStateText();if(p==='local')fillLocBox();if(p==='songs')openSongEd();if(p==='singers')openSingerEd();if(p==='plays')fillPlays();if(p==='pubm')pmDraw();if(p==='app')fillApp();if(p==='pub')fillPub();if(p==='menu'||p==='adm')fillMenu()}
+  if(p==='dev'||p==='box'){devStateText();bxPaint()}if(p==='local')fillLocBox();if(p==='songs')openSongEd();if(p==='singers')openSingerEd();if(p==='plays')fillPlays();if(p==='pubm')pmDraw();if(p==='app')fillApp();if(p==='pub')fillPub();if(p==='menu'||p==='adm')fillMenu()}
 function fillMenu(){$('miAdm').hidden=!(admOn||localStorage.getItem('ktv.ghTok'));paintVer();$('pubState').textContent=localStorage.getItem('ktv.ghTok')?'自動發佈中':'';$('appState').textContent=isApp()?'已是 APP':'';devStateText();fillLocBox();if(typeof fillMenuRanks==='function')fillMenuRanks()}
 function openCfg(page){if(typeof page!=='string')page=null;cfgShown=true;$('cfgUrl').value='';$('cfg').classList.remove('hide');cfgGo(page||(dev?'menu':'dev'))}
 $('btnCfg').onclick=openCfg;
@@ -2457,7 +2465,10 @@ $('miAdd').onclick=()=>{if(!bxIp){toast('請先到「點歌機連線」連上 KT
 $('bxBoot').onclick=async()=>{if(!bxOn()){toast('要先連上 KTV 播放器');return}const on=!bx.boot;try{const j=await bxReq('boot',{on:on?1:0});if(j.status!==200)throw 0;bx.boot=on;bxPaint();toast(on?'下次主機開機會自動打開播放器':'已關閉開機自動啟動')}catch(e){toast('連不到播放器')}};
 $('bxTw').onclick=async()=>{if(!bxOn()){toast('要先連上 KTV 播放器');return}const n=bx.tw===2?1:2;try{const j=await bxReq('toneway',{on:n});if(j.status!==200)throw 0;bx.tw=n;bxPaint();toast('升降調改用方式 '+n+'，請再按升調試試')}catch(e){toast('連不到播放器')}};
 $('bxOff').onclick=async()=>{if(!confirm('會結束播放器並打開主機的原廠軟體，再請你在主機上按它的「關機」。要繼續嗎？'))return;try{const j=await bxReq('power',{x:1});toast(j.status===200?'請到主機上按原廠的「關機」':T(j.message))}catch(e){toast('連不到播放器')}bxPoll()};
-$('bxGo').onclick=()=>bxLink($('bxIp').value);$('bxIp').value=bxIp;
+$('bxGo').onclick=()=>bxOn()?bxCut():bxLink($('bxIp').value);
+/* 斷開後記住，不會自己連回去；點歌改走原廠 */
+function bxCut(){if(!confirm('斷開後點歌會改走原廠，也看不到自己加的歌。要斷開嗎？'))return;bxStop=true;store.set('ktv.boxOff',true);clearTimeout(bxT);bx=null;bxSeq=-1;tune={p:0,id:'',t:0,s:0};paintTune();paintVocal();qLast=null;bxPaint();refreshCount();toast('已斷開播放器')}
+$('lNow').addEventListener('click',e=>{if(e.target.closest('.bxc'))bxLink(bxIp)});$('bxIp').value=bxIp;
 setInterval(()=>{if(bxOn()&&!document.hidden)bxPaint()},500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&bxIp)bxPoll()});
 $('lBar').onclick=async e=>{
@@ -2487,7 +2498,7 @@ function landNow(list){
   {const id=list[0]?String(sid(list[0])):'';nowId=id;paintPlay();toneCheck(id)}
   qCount=list.filter(x=>!x.pub).length;const bd=$('lBadge');if(bd){bd.textContent=qCount||'';bd.dataset.n=qCount}
   const nm=x=>{const s=withMv(x);return esc(isMV(s)?cleanT(s)+' MV'+(s._mvn?' '+s._mvn:''):T(s.song_name||s.songname))};
-  $('lNow').innerHTML=list[0]?`${list[0].pub?'公播中':'正在播放'}：<b>${nm(list[0])}</b>${list[1]?`<i>下一首：${nm(list[1])}</i>`:''}`:(isLand()?'已點清單是空的':'');
+  $('lNow').innerHTML=(bxChip?`<button class="bxc">${bxChip}</button>`:'')+(list[0]?`${list[0].pub?'公播中':'正在播放'}：<b>${nm(list[0])}</b>${list[1]?`<i>下一首：${nm(list[1])}</i>`:''}`:(isLand()&&!bxChip?'已點清單是空的':''));
 }
 
 /* 依實際可視範圍算字級：橫式以高度為主，直式以寬度為主 */
@@ -2503,7 +2514,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261229145344';
+const BUILD='20261229192659';
 /* 有新版時只在背景準備好，不打斷使用者；下次打開（或在設定裡按更新）才換上 */
 let newBuild='',verChk=false;
 const verTx=b=>`${+b.slice(4,6)}/${+b.slice(6,8)} ${b.slice(8,10)}:${b.slice(10,12)}`;
