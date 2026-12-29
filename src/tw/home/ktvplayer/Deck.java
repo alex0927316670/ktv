@@ -19,6 +19,7 @@ class Deck {
         boolean mute();
         boolean power();            // 打開原廠軟體，讓使用者用它關機
         boolean core(int set);      // 播放核心：1 新、0 舊、-1 只查詢
+        int toneWay(int set);       // 升降調方式：1 主機韌體、2 Android 標準、0 只查詢
         boolean boot(int set);      // 開機自動啟動：1 開、0 關、-1 只查詢
         int pos();
         int dur();
@@ -113,7 +114,7 @@ class Deck {
             case 6: vocal = 1 - vocal; out.vocal(vocal); out.say(vocal == 0 ? "原唱" : "伴唱"); break;
             case 10: seek(0); if (paused) { paused = false; out.pause(false); } out.say("重唱"); break;
             case 11: case 12: case 13:
-                tone = n == 12 ? 0 : Math.max(-6, Math.min(6, tone + (n == 13 ? 1 : -1)));
+                tone = n == 12 ? 0 : Math.max(-5, Math.min(5, tone + (n == 13 ? 1 : -1)));
                 out.tone(tone); out.say(tone == 0 ? "原調" : (tone > 0 ? "升 " : "降 ") + Math.abs(tone) + " 調"); break;
             case 20: out.swap(now().no); out.vocal(vocal); out.say("已對調這首的原唱、伴唱"); break;
             default: return bad("播放器還沒有這個功能");
@@ -125,7 +126,7 @@ class Deck {
     String state() {
         Song s = now();
         return "{\"app\":\"ktvplayer\",\"v\":1,\"on\":" + on + ",\"seq\":" + seq + ",\"no\":" + J.q(s == null ? "" : s.no) + ",\"id\":" + (s == null ? 0 : s.id)
-            + ",\"pos\":" + out.pos() + ",\"dur\":" + out.dur() + ",\"paused\":" + paused + ",\"vocal\":" + vocal + ",\"tone\":" + tone + ",\"vol\":" + vol + ",\"muted\":" + muted + ",\"n\":" + waiting() + ",\"pub\":" + pubNow() + ",\"core\":" + out.core(-1) + ",\"boot\":" + out.boot(-1) + ",\"ver\":" + J.q(VER) + ",\"pubv\":" + J.q(pubv) + ",\"ask\":" + out.ask() + ",\"wait\":" + out.waiting() + ",\"err\":" + J.q(err) + "}";
+            + ",\"pos\":" + out.pos() + ",\"dur\":" + out.dur() + ",\"paused\":" + paused + ",\"vocal\":" + vocal + ",\"tone\":" + tone + ",\"vol\":" + vol + ",\"muted\":" + muted + ",\"n\":" + waiting() + ",\"pub\":" + pubNow() + ",\"core\":" + out.core(-1) + ",\"tw\":" + out.toneWay(0) + ",\"boot\":" + out.boot(-1) + ",\"ver\":" + J.q(VER) + ",\"pubv\":" + J.q(pubv) + ",\"ask\":" + out.ask() + ",\"wait\":" + out.waiting() + ",\"err\":" + J.q(err) + "}";
     }
 
     String handle(String cmd, Map<String, String> p) {
@@ -166,6 +167,7 @@ class Deck {
             }
             case "pub": setPub(J.s(p, "v"), J.s(p, "items"), J.s(p, "ord").equals("seq")); return ok(",\"n\":" + pubs.size());
             case "power": return out.power() ? ok("") : bad("播放器沒有開在前面");
+            case "toneway": out.toneWay(num(J.s(p, "on"), 1)); touch(); return ok("");
             case "core": out.core(num(J.s(p, "on"), 1)); touch(); return ok("");
             case "boot": out.boot(num(J.s(p, "on"), 0)); touch(); return ok("");
             case "asked": return out.asked(J.s(p, "id"), J.s(p, "status"), J.s(p, "message"));

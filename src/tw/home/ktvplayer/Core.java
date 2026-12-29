@@ -19,11 +19,11 @@ interface Core {
     void release();
 }
 
-/** 主機內建播放器。升降調要靠主機韌體，實測沒有作用；留著當備用。 */
+/** 主機內建播放器。升降調有兩種方式：1 主機韌體（跟原廠一樣：打開檔案時開啟一次，之後只設定數值）、2 Android 標準功能。 */
 class OldCore implements Core {
     final Ear ear; MediaPlayer mp = new MediaPlayer(); boolean ready; int tone; float g = 1;
     OldCore(Ear e) { ear = e; }
-    static String ret = "";
+    static volatile int way = 1; static String ret = "";
     boolean call(String fn, int v) { try { Object o = MediaPlayer.class.getMethod(fn, int.class).invoke(mp, v); ret = String.valueOf(o); return !(o instanceof Integer && (Integer) o < 0) && !Boolean.FALSE.equals(o); } catch (Throwable e) { ret = "沒有這個功能"; return false; } }
     @Override public void open(String path, SurfaceHolder v, final int from, final int type, final int n) throws Exception {
         mp.setAudioStreamType(3);
@@ -35,7 +35,7 @@ class OldCore implements Core {
             gain(g); mp.start(); vocal(type); if (n != 0) tone(n);
             ear.ready(mp.getVideoWidth(), mp.getVideoHeight());
         } });
-        mp.setDataSource(path); mp.setDisplay(v); mp.setScreenOnWhilePlaying(true); call("enableTone", 1); mp.prepareAsync();
+        mp.setDataSource(path); mp.setDisplay(v); mp.setScreenOnWhilePlaying(true); if (way == 1) { call("enableTone", 1); ear.log("開啟韌體變調：" + ret); } mp.prepareAsync();
     }
     @Override public void play(boolean on) { if (ready) { if (on) mp.start(); else mp.pause(); } }
     @Override public void seek(int ms) { if (ready) mp.seekTo(ms); }
@@ -48,7 +48,13 @@ class OldCore implements Core {
         if (a.size() > 1) { call("switchChannel", 2); mp.selectTrack(a.get(type)); if (tone != 0) tone(tone); }
         else if (!call("switchChannel", type == 0 ? 1 : 0)) mp.setVolume(type == 0 ? 0 : g, type == 0 ? g : 0);
     }
-    @Override public void tone(int n) { tone = n; if (!ready) return; call("enableTone", 1); String en = ret; call("setPitch", n); ear.log("舊核心升降調 " + n + "：開啟 " + en + "，設定 " + ret); }
+    @Override public void tone(int n) { tone = n; if (!ready) return; 
+        if (way == 1) { call("setPitch", n); ear.log("升降調 " + n + "，方式 1（主機韌體）：" + ret); return; }
+        try {
+            boolean on = mp.isPlaying(); mp.setPlaybackParams(new android.media.PlaybackParams().allowDefaults().setSpeed(1f).setPitch((float) Math.pow(2, n / 12.0))); if (!on) mp.pause();
+            ear.log("升降調 " + n + "，方式 2（Android 標準）：主機回報 " + mp.getPlaybackParams().getPitch());
+        } catch (Throwable e) { ear.log("升降調 " + n + "，方式 2 失敗 " + e); }
+    }
     @Override public void gain(float v) { g = v; if (ready) mp.setVolume(v, v); }
     @Override public void release() { ready = false; MediaPlayer m = mp; mp = null; if (m == null) return; try { m.reset(); } catch (Exception ignored) { } m.release(); }
 }
