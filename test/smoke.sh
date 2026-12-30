@@ -29,8 +29,29 @@ echo "點沒下載的歌"; S send_song "{$O,\"songid\":\"7777777\",\"song_name\"
 echo "原廠自己關掉"; adb shell setprop app.ktv.lcdprimary false; sleep 5; st; echo "原廠回來"; adb shell setprop app.ktv.lcdprimary true; sleep 5; st; adb shell setprop app.ktv.lcdprimary false; sleep 4
 echo "手機叫出"; adb shell am force-stop tw.home.ktvplayer; adb shell setprop app.ktv.lcdprimary true; adb shell am startservice -n tw.home.ktvplayer/.PlayerService --ez boot true; sleep 5; S open '{"x":"1"}'; sleep 4; st; V; adb shell setprop app.ktv.lcdprimary false
 echo "從圖示打開"; adb shell am force-stop tw.home.ktvplayer; adb shell am start -n tw.home.ktvplayer/.Screen; sleep 5; st
+echo "== 3.0 被關掉自己回來"; adb shell setprop app.ktv.lcdprimary false; adb shell am force-stop tw.home.ktvplayer; adb shell am start -n tw.home.ktvplayer/.Screen; sleep 7
+G() { st | grep -oE "\"$1\":\"?[^,\"]*" | head -1 | sed 's/.*://; s/"//'; }
+pid() { adb shell "ps | grep ' $1\$'" | awk '{print $2}' | tr -d '\r' | head -1; }
+ms() { date +%s%3N; }
+FAILS=0; ck() { if [ "$2" = 1 ]; then echo "通過：$1"; else echo "沒過：$1"; FAILS=$((FAILS+1)); fi; }
+back() { # 名稱、怎麼關掉
+  local n0=$(G no) p0=$(G pos) v0=$(G vocal) t0=$(G tone) a=$(pid tw.home.ktvplayer) s=$(ms) e=0 p1=0; eval "$2"
+  for i in $(seq 1 60); do sleep 0.25; b=$(pid tw.home.ktvplayer); p1=$(G pos); [ -n "$b" ] && [ "$b" != "$a" ] && [ "${p1:-0}" -gt 0 ] && { e=$(( $(ms) - s )); break; }; done
+  echo "$1：$a→$b，$n0@$p0 → $(G no)@$p1，原伴唱 $v0→$(G vocal)，音調 $t0→$(G tone)，花 ${e}ms"
+  ck "$1 回來" $([ $e -gt 0 ] && echo 1); ck "$1 同一首、位置接得上、設定還在" $([ "$n0" = "$(G no)" ] && [ "${p1:-0}" -ge $((p0-2500)) ] && [ "${p1:-0}" -le $((p0+9000)) ] && [ "$v0" = "$(G vocal)" ] && [ "$t0" = "$(G tone)" ] && [ "$(G on)" = true ] && echo 1); }
+for i in 1 2 3 4 5 6; do [ "$(G n)" = 0 ] && break; R 1 >/dev/null; sleep 1; done
+S send_song "{$O,\"songid\":\"9000001\",\"song_name\":\"甲\",\"singer_name\":\"測\"}"; S send_song "{$O,\"songid\":\"9000002\",\"song_name\":\"乙\",\"singer_name\":\"測\"}"; sleep 4; S seek '{"to":"15000"}'; R 6; R 13; sleep 4; st
+back "被系統關掉" 'adb shell kill -9 $a'; sleep 3; adb exec-out screencap -p > /tmp/shot-back.png; adb shell dumpsys window windows | grep -c "Window{.*ktvplayer"
+adb shell am force-stop com.android.nothing; back "程式出錯" 'S test_crash "{}" >/dev/null'; sleep 6; adb shell dumpsys window windows | grep -iE "Application Error|已停止|has stopped" | head -2
+echo "同一首第三次：應該跳到下一首"; adb shell kill -9 $(pid tw.home.ktvplayer); sleep 7; st; ck "壞歌會跳過" $([ "$(G no)" = 9000002 ] && echo 1); R 13; sleep 2
+echo "守門程式被關掉"; g=$(pid tw.home.ktvplayer:guard); adb shell kill -9 $g; sleep 6; g2=$(pid tw.home.ktvplayer:guard); echo "$g→$g2"; ck "守門程式回來" $([ -n "$g2" ] && [ "$g" != "$g2" ] && echo 1)
+echo "兩個一起被關掉"; back "一起關掉" 'adb shell "kill -9 $a $(pid tw.home.ktvplayer:guard)"'
+echo "短時間太多次：不再蓋上去"; adb shell kill -9 $(pid tw.home.ktvplayer); sleep 6; adb shell kill -9 $(pid tw.home.ktvplayer); sleep 6; st; ck "一直當就停手" $([ "$(G on)" = false ] && echo 1)
+echo "自己收起來後被關掉：不會跳出來"; adb shell run-as tw.home.ktvplayer true 2>/dev/null; adb shell "rm -f /data/data/tw.home.ktvplayer/files/back.txt"; adb shell am start -n tw.home.ktvplayer/.Screen; sleep 5; adb shell input keyevent HOME; sleep 3; echo "收起後 on=$(G on)"; adb shell kill -9 $(pid tw.home.ktvplayer); sleep 7; echo "回來後 on=$(G on)"; ck "自己收起來的不會跳出來" $([ "$(G on)" = false ] && echo 1)
+echo "蓋在原廠上面時被關掉"; adb shell setprop app.ktv.lcdprimary true; S open '{"x":"1"}'; sleep 6; st; back "蓋在原廠上" 'adb shell kill -9 $a'; adb shell setprop app.ktv.lcdprimary false; sleep 4
+sleep 70; echo "== 守門紀錄"; curl -s http://127.0.0.1:8898/log | sed -n '/== 守門/,$p'; echo "沒過的項目：$FAILS"
 echo "== 播放器紀錄"; curl -s http://127.0.0.1:8898/log
 echo "== 記憶體"; adb shell dumpsys meminfo tw.home.ktvplayer | grep -E "TOTAL|Native Heap|Dalvik Heap" | head -4
 echo "== 當機"; adb logcat -d | grep -E "FATAL|AndroidRuntime|tombstone" | head -20
 adb logcat -d | grep -A25 "Playback error" | head -40
-true
+[ "$FAILS" = 0 ]

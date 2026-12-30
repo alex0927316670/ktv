@@ -6,6 +6,7 @@ import android.content.*;
 public class Boot extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
         if (!Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())) return;
+        new Live(c.getFilesDir()).fresh(); // 重新開機：不接上次的歌
         c.startService(new Intent(c, PlayerService.class).putExtra("boot", true));
     }
 }

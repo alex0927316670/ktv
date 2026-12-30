@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 
 /** 播放器本體。做成服務＋最上層視窗：下載時原廠軟體在底下跑，畫面和播放都不中斷。 */
 public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.Host, Relay.Host, Lan.Host, Mine.Host {
-    static final String VER = "2.9", PREF = "ktv";
+    static final String VER = "3.0", PREF = "ktv";
     static final int BG = 0xff160d20, PINK = 0xffff3d8b, GOLD = 0xffffcf33, PANEL = 0xff2a1d38;
     final Handler ui = new Handler(Looper.getMainLooper());
     final Lib lib = new Lib();
@@ -42,10 +42,14 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
 
     int dp(float v) { return Math.round(v * den); }
 
-    @Override public IBinder onBind(Intent i) { return null; }
+    @Override public IBinder onBind(Intent i) { return new Binder(); }
 
     @Override public void onCreate() {
-        super.onCreate();
+        super.onCreate(); live = new Live(getFilesDir());
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() { public void uncaughtException(Thread t, Throwable e) { // 記下原因就結束，守門程式會叫回來；不跳「已停止運作」
+            try { StringWriter w = new StringWriter(); e.printStackTrace(new PrintWriter(w)); String s = t.getName() + " " + w; Live.put(new File(getFilesDir(), "crash.txt"), s.substring(0, Math.min(4000, s.length()))); android.util.Log.e("ktvplayer", "當掉", e); } catch (Throwable ignored) { }
+            android.os.Process.killProcess(android.os.Process.myPid()); System.exit(10);
+        } });
         ui0 = new ContextThemeWrapper(this, android.R.style.Theme_Material_NoActionBar_Fullscreen);
         startForeground(1, new Notification.Builder(this).setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("KTV 播放器").build());
         sp = getSharedPreferences(PREF, 0);
@@ -59,17 +63,48 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
         if (sp.contains("hush")) { am.setStreamVolume(3, sp.getInt("hush", 0), 0); sp.edit().remove("hush").commit(); } // 上次準備到一半就結束，音量先還原
         gainNow(); deck.vol = want;
         den = getResources().getDisplayMetrics().density;
-        http = new Http(this); http.start();
+        http = new Http(this); http.start(); guard();
+        final boolean back = comeBack();
         new Thread() { public void run() {
-            long t = System.currentTimeMillis();
+            long t = System.currentTimeMillis(); if (back) mine.open(getExternalFilesDirs(null)); // 接著唱的可能是自己加的歌
             for (int i = 0; i < 20 && lib.map.isEmpty(); i++) { lib.scan(); if (lib.map.isEmpty()) try { Thread.sleep(3000); } catch (InterruptedException e) { return; } }
             log("歌曲檔 " + lib.map.size() + " 首，" + lib.root + "，" + (System.currentTimeMillis() - t) + "ms");
-            mine.open(getExternalFilesDirs(null));
+            if (mine.dir == null) mine.open(getExternalFilesDirs(null)); scanned = true;
             ui.post(new Runnable() { public void run() { changed(); if (mp == null && deck.on) play(deck.now()); } });
         } }.start();
         ((DisplayManager) getSystemService(DISPLAY_SERVICE)).registerDisplayListener(dl, ui);
         ui.post(tick);
     }
+
+    // ---------------- 被關掉後自己回來 ----------------
+    Live live; volatile boolean scanned;
+    final ServiceConnection guardLink = new ServiceConnection() {
+        public void onServiceConnected(ComponentName n, IBinder b) { }
+        public void onServiceDisconnected(ComponentName n) { log("守門程式不見了，重新打開"); startService(new Intent(PlayerService.this, Guard.class)); }
+    };
+    void guard() { startService(new Intent(this, Guard.class)); bindService(new Intent(this, Guard.class), guardLink, BIND_AUTO_CREATE); }
+    /** 上次是唱到一半不見的：照紀錄把同一首、同一個位置、原唱伴唱和音調都接回來。 */
+    boolean comeBack() {
+        long now = SystemClock.elapsedRealtime(); if (!live.load(now)) return false;
+        int d = live.again(now); log("播放器剛才被關掉，" + (now - live.at) + "ms 前還在" + (live.no.isEmpty() ? "待機" : "播 " + live.no + " " + clock(live.pos)));
+        if (d == Live.STOP) { live.clear(); log("短時間內關掉太多次，先不自動蓋上去"); return false; }
+        if (live.pub && !live.no.isEmpty() && deck.list.isEmpty()) { Deck.Song s = new Deck.Song(); s.no = live.no; s.name = s.tv = live.name; s.singer = s.tvs = live.singer; s.pub = true; s.id = ++deck.next; deck.list.add(s); }
+        Deck.Song s = deck.now(); muted = live.muted; deck.muted = muted;
+        if (s != null && s.no.equals(live.no)) {
+            if (d == Live.SKIP) { log("這首連續出問題，跳過 " + s.no); deck.list.remove(0); }
+            else { resumeId = s.id; resumeAt = live.pos; deck.vocal = live.vocal; deck.tone = live.tone; deck.paused = live.paused; }
+        }
+        ui.post(new Runnable() { public void run() { if (deck.on) return; if (alive()) cover(true); else { show(); open(new Intent(PlayerService.this, Screen.class)); } } });
+        return true;
+    }
+    void saveLive() {
+        Deck.Song s = deck.now(); String no = s == null ? "" : s.no;
+        if (mp != null && ready) live.pos = pos(); else if (!no.equals(live.no)) live.pos = 0; // 還沒開始播：同一首就保留原來的位置
+        live.no = no; live.name = s == null ? "" : s.name; live.singer = s == null ? "" : s.singer; live.pub = s != null && s.pub; live.vocal = deck.vocal; live.tone = deck.tone; live.paused = deck.paused; live.muted = muted;
+        live.save(SystemClock.elapsedRealtime());
+    }
+    @Override public void onTrimMemory(int n) { super.onTrimMemory(n); if (n >= 10 && n < 20 && System.currentTimeMillis() - trimAt > 60000) { trimAt = System.currentTimeMillis(); log("系統通知記憶體不足 " + n); } }
+    long trimAt;
 
     final DisplayManager.DisplayListener dl = new DisplayManager.DisplayListener() {
         public void onDisplayAdded(int id) { log("接上螢幕 " + id); again(); }
@@ -79,13 +114,14 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
 
     /** 底下的空白畫面（Screen）打開時顯示，被別的程式蓋掉時收起；下載中是原廠在底下跑，不收。 */
     @Override public int onStartCommand(Intent i, int f, int id) {
-        if (i != null && i.getBooleanExtra("boot", false)) { log("開機"); if (boot(-1)) ui.postDelayed(bootGo, 8000); return START_NOT_STICKY; }
-        boolean show = i != null && i.getBooleanExtra("show", false);
+        if (i == null || i.getBooleanExtra("back", false)) return START_STICKY; // 被關掉後由系統或守門程式叫回來，onCreate 已經接好
+        if (i.getBooleanExtra("boot", false)) { log("開機"); if (boot(-1)) ui.postDelayed(bootGo, 8000); return START_STICKY; }
+        boolean show = i.getBooleanExtra("show", false);
         if (show) {
             if (busy) { log("原廠已離開"); alone(); if (deck.on) { closeTv(); openTv(); } }
             leaving = 0; ui.removeCallbacks(late); ui.post(late);
         } else if (!busy) hide();
-        return START_NOT_STICKY;
+        return START_STICKY;
     }
     /** 從桌面圖示打開：原廠正在關閉，等它關好（螢幕換回來）再開畫面，才不會開了又重開。 */
     int leaving;
@@ -149,11 +185,11 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
         if (deck.on) return;
         deck.on = true; am.requestAudioFocus(null, CH, AudioManager.AUDIOFOCUS_GAIN); openTv(); deck.touch();
     }
-    void hide() { if (!deck.on) return; deck.on = false; closeTv(); am.abandonAudioFocus(null); }
+    void hide() { live.clear(); if (!deck.on) return; deck.on = false; closeTv(); am.abandonAudioFocus(null); }
 
     @Override public void onDestroy() {
         hide();
-        ui.removeCallbacksAndMessages(null);
+        ui.removeCallbacksAndMessages(null); try { unbindService(guardLink); } catch (Exception ignored) { }
         ((DisplayManager) getSystemService(DISPLAY_SERVICE)).unregisterDisplayListener(dl);
         http.close(); super.onDestroy();
     }
@@ -320,7 +356,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
         if (s == null && deck.idle()) return;
         if (s == null) { standby.setVisibility(View.VISIBLE); banner.setVisibility(View.GONE); return; }
         final boolean my = Mine.is(s.no); final String[] mf = my ? mine.files(s.no) : null; final Mine.Row mr = my ? mine.row(s.no) : null;
-        if (my && mine.dir == null && lib.map.isEmpty()) return; // 硬碟還沒準備好
+        if (my && mine.dir == null && !scanned) return; // 硬碟還沒準備好
         final String path = my ? (mf == null ? null : mf[0]) : lib.find(s.no);
         if (path == null && !my && lib.map.isEmpty()) return; // 硬碟還沒準備好，掃完會再播
         if (path == null) { later(tk, "找不到檔案"); return; }
@@ -405,6 +441,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
 
     // ---------------- 手機指令 ----------------
     @Override public String handle(final String cmd, final Map<String, String> p) {
+        if (cmd.equals("test_crash") && new File("/data/local/tmp/ktvmeter").exists()) ui.post(new Runnable() { public void run() { throw new IllegalStateException("測試當機"); } }); // 只有測試機有這個檔案
         FutureTask<String> f = new FutureTask<>(new Callable<String>() { public String call() { return deck.handle(cmd, p); } });
         ui.post(f);
         try { return f.get(3, TimeUnit.SECONDS); } catch (Exception e) { log("指令 " + cmd + " 失敗 " + e); return Deck.bad("主機忙碌中，請再試一次"); }
@@ -412,7 +449,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
     /** 存在檔案裡，播放器被系統關掉也看得到之前的記錄。 */
     @Override public void zip(OutputStream o) throws IOException { Diag.zip(o, log()); }
     @Override public String log() {
-        synchronized (logs) { try (DataInputStream in = new DataInputStream(new FileInputStream(new File(getFilesDir(), "log.txt")))) { byte[] b = new byte[in.available()]; in.readFully(b); return "播放器 " + VER + "\n" + new String(b, "UTF-8"); } catch (Exception e) { return TextUtils.join("\n", logs); } }
+        synchronized (logs) { try (DataInputStream in = new DataInputStream(new FileInputStream(new File(getFilesDir(), "log.txt")))) { byte[] b = new byte[in.available()]; in.readFully(b); return "播放器 " + VER + "\n" + new String(b, "UTF-8") + "\n== 守門程式：記憶體和被關掉的原因\n" + Live.get(new File(getFilesDir(), "guard-old.txt")) + "\n" + Live.get(new File(getFilesDir(), "guard.txt")); } catch (Exception e) { return TextUtils.join("\n", logs); } }
     }
 
     // ---------------- 下載（由原廠軟體執行） ----------------
@@ -538,7 +575,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
         if (bar == null || fetch == null) { beat++; ui.postDelayed(this, 500); return; }
         int d = dur(), p = pos();
         if (!dragging) { bar.setProgress(d > 0 ? (int) (1000L * p / d) : 0); times.setText(d > 0 ? clock(p) + " / " + clock(d) : ""); }
-        if (beat % 2 == 0) { boolean w = !fetch.wait.isEmpty(); long now = System.currentTimeMillis(); if (deck.on) { watchUnder(now); watchFlag(now); fetch.tick(now); lan.fast = !fetch.wait.isEmpty(); if (volNow() != lastSys) applyGain(); } relay.tick(now); if (w) changed(); }
+        if (beat % 2 == 0) { boolean w = !fetch.wait.isEmpty(); long now = System.currentTimeMillis(); if (deck.on) { saveLive(); watchUnder(now); watchFlag(now); fetch.tick(now); lan.fast = !fetch.wait.isEmpty(); if (volNow() != lastSys) applyGain(); } relay.tick(now); if (w) changed(); }
         if (++beat % 10 == 0) {
             paintQr();
             if (deck.on && built && wins.size() < 2 && ((DisplayManager) getSystemService(DISPLAY_SERVICE)).getDisplays().length > 1 && retry++ < 3) again();
