@@ -140,6 +140,7 @@ class Deck {
             for (Song s : sung) b.append(b.length() > 0 ? "," : "").append(s.json(true));
             return ok(",\"result\":{\"items\":{\"song_list\":[" + a + "],\"sung_list\":[" + b + "]}}");
         }
+        if (cmd.equals("open")) { out.bringUp(); return ok(""); }
         if (!on) return bad("主機上的播放器沒有開著");
         String no = J.s(p, "songid");
         switch (cmd) {
@@ -175,7 +176,6 @@ class Deck {
             case "power": return out.power() ? ok("") : bad("播放器沒有開在前面");
             case "toneway": out.toneWay(num(J.s(p, "on"), 1)); touch(); return ok("");
             case "core": out.core(num(J.s(p, "on"), 1)); touch(); return ok("");
-            case "open": out.bringUp(); return ok("");
             case "boot": out.boot(num(J.s(p, "on"), 0)); touch(); return ok("");
             case "asked": return out.asked(J.s(p, "id"), J.s(p, "status"), J.s(p, "message"));
             case "send_remote": return key(num(J.s(p, "number"), 0));
