@@ -7,7 +7,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     defaults: {run: {shell: bash}}
     env: {PYTHONUTF8: '1', GH_TOKEN: '${{ github.token }}'}
     steps:
@@ -15,23 +15,26 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: |
-          pip install -q pyinstaller onnxruntime-directml==1.24.4 "numpy<2.4" tkinterdnd2 pillow imageio-ffmpeg pypinyin
+          pip install -q pyinstaller onnxruntime-directml==1.24.4 "numpy<2.4" pywebview fonttools opencc-python-reimplemented pillow imageio-ffmpeg pypinyin
           python -c "import imageio_ffmpeg,shutil;shutil.copy(imageio_ffmpeg.get_ffmpeg_exe(),'ffmpeg.exe')"
           curl -sSfL -o model.onnx https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR-MDX-NET-Inst_HQ_3.onnx
           echo "81452e3891782d67b1ce7fd05d6ac757  model.onnx" | md5sum -c
-          pyinstaller --noconfirm --onefile --windowed --name KTVMaker --icon icon.ico --splash splash.png --add-data "icon.ico;." --add-data "model.onnx;." --add-binary "ffmpeg.exe;." --collect-binaries onnxruntime --collect-all tkinterdnd2 --collect-data pypinyin app.py 2>&1 | tail -5
+          mkdir sv; curl -sSfL https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2 | tar xj -C sv --strip-components=1
+          echo "0e8e550411d3589be9f0af06f1c8fec3  sv/model.int8.onnx" | md5sum -c; mv sv/model.int8.onnx voice.onnx; mv sv/tokens.txt .
+          pyinstaller --noconfirm --onefile --windowed --name KTVMaker --icon icon.ico --splash splash.png --add-data "icon.ico;." --add-data "model.onnx;." --add-binary "ffmpeg.exe;." --collect-binaries onnxruntime --add-data "voice.onnx;." --add-data "tokens.txt;." --add-data "kanji.json;." --add-data "ui.html;." --add-data "*.ttf;." --collect-all webview --collect-data pypinyin --collect-data opencc app.py 2>&1 | tail -5
           ls -l dist
       - name: 測試
         run: |
           set +e +o pipefail; mkdir -p t shots; ./ffmpeg.exe -v error -y -f lavfi -i testsrc=s=1280x720:r=25:d=15 -f lavfi -i "sine=440:d=15" -c:v libx264 -pix_fmt yuv420p -c:a aac "t/測試歌-小明.mp4"
           ./ffmpeg.exe -v error -y -f lavfi -i testsrc=s=640x360:r=25:d=6 -f lavfi -i "sine=440:d=6" -c:v libvpx-vp9 -deadline realtime -c:a libopus "t/第二首-小華.webm"; echo x > "t/壞掉-檔案.mp4"
+          ./ffmpeg.exe -v error -y -f lavfi -i testsrc=s=1280x720:r=25:d=16 -i sv/test_wavs/zh.wav -filter_complex "[1:a]adelay=6000:all=1,apad[a]" -map 0:v -map "[a]" -t 16 -c:v libx264 -pix_fmt yuv420p -c:a aac "t/字幕歌-小美.mp4"; printf '開放時間早上九點\n至下午五點\n' > "t/字幕歌-小美.txt"
           W() { powershell -c "\$p=Start-Process -FilePath dist/KTVMaker.exe -ArgumentList '$1' -PassThru; if(!\$p.WaitForExit(400000)){\$p.Kill()}; 'exit '+\$p.ExitCode"; }
           W '--cli "t/測試歌-小明.mp4" t/dml.mp4'; W '--cli "t/測試歌-小明.mp4" t/cpu.mp4 --cpu'
           for f in t/dml.mp4 t/cpu.mp4; do ./ffmpeg.exe -hide_banner -i $f 2>&1 | grep -E "Stream|handler|Duration"; done
-          W '--cli t/cpu.mp4 t/again.mp4'; ./ffmpeg.exe -hide_banner -i t/again.mp4 2>&1 | grep -E "Stream|handler"
+          W '--cli "t/字幕歌-小美.mp4" t/sub.mp4 "t/字幕歌-小美.txt"'; ./ffmpeg.exe -v error -y -ss 7.5 -i t/sub.mp4 -frames:v 1 shots/sub.png; W '--cli t/cpu.mp4 t/again.mp4'; ./ffmpeg.exe -hide_banner -i t/again.mp4 2>&1 | grep -E "Stream|handler"
           python fakehost.py & sleep 2; export KTVM_PORT=8898
           mkdir -p "$APPDATA"; echo '{"ip":"127.0.0.1"}' > "$(cygpath "$APPDATA")/KTVMaker.json"
-          W '--shot shots "t/測試歌-小明.mp4" "t/第二首-小華.webm" "t/壞掉-檔案.mp4"'
+          W '--shot shots "t/測試歌-小明.mp4" "t/第二首-小華.webm" "t/壞掉-檔案.mp4" "t/字幕歌-小美.mp4" "t/字幕歌-小美.txt"'
           ls -R t shots; cat dist/*.txt || cat "$TEMP/ktvmaker.log" || cat "$(cygpath "$LOCALAPPDATA")/Temp/ktvmaker.log"
         continue-on-error: true
       - run: |

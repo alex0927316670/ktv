@@ -1,2 +1,4 @@
-model.onnx
 __pycache__
+model.onnx
+voice.onnx
+tokens.txt

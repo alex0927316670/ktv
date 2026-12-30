@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>KTV 伴唱製作機</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:F1;src:url(/font/Huninn-Regular.ttf?key=%KEY%)}@font-face{font-family:F2;src:url(/font/ZenMaruGothic-Medium.ttf?key=%KEY%)}@font-face{font-family:F3;src:url(/font/Jua-Regular.ttf?key=%KEY%)}
+:root{color-scheme:dark;--bg:#16081f;--card:#241133;--up:#3a2150;--line:#4a2d66;--ink:#f6eefc;--mute:#c3b2d3;--acc:#ff3d8b;--yel:#ffd23f;--ok:#3ddc97;--bad:#ff8a8a;--deep:#12061a}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Microsoft JhengHei UI","Noto Sans TC",sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--up);border:0;border-radius:6px;padding:8px 14px;min-height:42px;cursor:pointer;font-weight:700;white-space:nowrap}button:hover{background:var(--line)}button.go{background:#d91e6b;color:#fff}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--yel);outline-offset:2px}
+input[type=text],select,textarea{background:var(--deep);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:42px;width:100%}input:disabled,select:disabled{opacity:.6}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none;margin:0}input[type=range]{width:100%;height:42px;accent-color:var(--acc);margin:0}
+label.c{display:flex;gap:10px;align-items:center;min-height:42px;cursor:pointer}small,.m{color:var(--mute);font-size:14px}h1,h2{margin:0;line-height:1.2}
+header{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}header h1{font-size:25px}#hs{margin-left:auto;background:none;font-size:15px}#dev{font-size:14px;color:var(--mute)}
+.tab[aria-pressed=true]{background:#d91e6b;color:#fff}main{max-width:1400px;margin:auto;padding:16px 18px 110px}
+.drop{display:block;width:100%;border:2px dashed var(--line);background:var(--card);border-radius:10px;text-align:center;padding:20px 14px;font-size:19px;font-weight:700;white-space:normal}.drop small{display:block;font-weight:400}.over .drop{border-color:var(--yel)}
+.opt{display:flex;flex-wrap:wrap;gap:4px 24px;margin:10px 0;align-items:center}.opt .r{margin-left:auto;display:flex;gap:10px;align-items:center}
+.song{background:var(--card);border-radius:10px;padding:12px;margin-top:10px;display:grid;gap:10px 12px;grid-template-columns:minmax(0,3fr) auto minmax(0,2fr) 104px auto auto;align-items:center}
+.song.h{grid-template-columns:minmax(0,3fr) auto minmax(0,2fr) 104px 80px 100px auto}
+.song .ck{display:flex;gap:0 16px;white-space:nowrap}.song .st{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:15px}.song .bar{grid-column:1/-1;height:6px;background:var(--deep);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.chip{border-radius:20px;padding:3px 12px;font-size:14px;font-weight:700;background:var(--up)}.chip.y{background:#14533a;color:#b9ffe0}.chip.n{background:#5d1d3a;color:#ffd0e2}
+@media(max-width:1000px){.song,.song.h{grid-template-columns:minmax(0,1fr) auto}.song>*{grid-column:1/-1}.song .nm{grid-column:1}.song .sw{grid-column:2}}
+.ed{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;align-items:start}.back{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:14px}.back h2{font-size:22px}
+.stage{border-radius:10px;overflow:hidden;background:#000;position:sticky;top:0;z-index:3}.pic{position:relative;aspect-ratio:16/9;background:#000}.pic video,.pic svg{position:absolute;inset:0;width:100%;height:100%;display:block}.pic svg{pointer-events:none}
+.stage text{font-family:F1,F2,F3,"Microsoft JhengHei",sans-serif;paint-order:stroke;stroke-linejoin:round;white-space:pre}
+.play{display:flex;gap:8px;align-items:center;padding:8px;background:var(--deep)}.play input{flex:1}.play span{font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+.tl{background:var(--deep);padding:2px 10px 10px;font-size:13px;color:var(--mute)}.tl svg{display:block;width:100%;height:70px}
+.box{background:var(--card);border-radius:10px;padding:14px}.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}.tabs button{padding:8px 4px}
+.row{padding:10px 0;border-top:1px solid var(--line)}.row:first-child{border:0;padding-top:0}.row b{display:block}.row .v{float:right;color:var(--yel)}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two button{white-space:normal}
+.sws,.seg{display:flex;flex-wrap:wrap;gap:8px}.sws button{width:46px;border:3px solid transparent;padding:0}.sws button[aria-pressed=true]{border-color:var(--yel)}.seg button[aria-pressed=true]{background:#d91e6b}
+@media(max-width:860px){.ed{grid-template-columns:minmax(0,1fr)}}
+.ln{border-top:1px solid var(--line);padding:8px 6px}.ln.now{background:var(--up)}.ln.w input{border-color:var(--yel)}.ln.off input{opacity:.5}.ln .b{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.ln .b button{padding:4px 10px;font-size:14px;min-height:34px}.ln .b span{font-size:14px;font-variant-numeric:tabular-nums;margin-right:auto;color:var(--mute)}
+footer{position:fixed;inset:auto 0 0;background:var(--deep);border-top:1px solid var(--line);padding:10px 18px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;z-index:5}#msg{margin-left:auto;font-size:15px;color:var(--yel)}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:20px;width:min(560px,92vw)}dialog::backdrop{background:#0009}dialog h2{font-size:20px;margin-bottom:10px}dialog .seg{margin-top:14px}
+</style></head><body>
+<header><h1>KTV 伴唱製作機</h1><button class="tab" id="t1">製作伴唱</button><button class="tab" id="t2">主機上的歌</button><button id="hs"></button><span id="dev"></span></header>
+<main>
+<section id="p1"><button class="drop" id="pick">把影片拖到這裡，或按一下選檔案<small>歌詞檔（.lrc／.txt）一起拖進來，同檔名會自動配對</small></button>
+<div class="opt"><label class="c"><input type="checkbox" id="aS">全部加字幕</label><label class="c"><input type="checkbox" id="aK">全部製作伴唱</label><label class="c"><input type="checkbox" id="aA">做完自動傳到主機</label><span class="r"><span class="m" id="fo"></span><button id="fd">換資料夾</button></span></div>
+<div id="songs"></div></section>
+<section id="p2" hidden><div class="opt"><span class="m" id="hi"></span><span class="r"><select id="so2" aria-label="排序" style="width:auto"><option value="t">最近加的在前面</option><option value="name">依歌名</option><option value="singer">依歌手</option><option value="lang">依語言</option></select><button id="hr">重新整理</button></span></div><div id="host"></div></section>
+<section id="p3" hidden><div class="back"><button id="bk">← 回清單</button><h2 id="et"></h2><button id="un" disabled>復原</button></div>
+<div class="ed"><div class="stage"><div class="pic"><video id="vd" playsinline preload="auto"></video>
+<svg id="sv" viewBox="0 0 1280 720" role="img" aria-label="字幕預覽畫面"><rect id="bb" x="0" width="1280" height="720"/><g id="ti" text-anchor="middle"><text id="ti1" x="640" y="230" font-size="78" fill="#50c040" stroke="#fff" stroke-width="8"></text><text id="ti2" x="640" y="312" font-size="46" fill="#fff" stroke="#000" stroke-width="7"></text></g><g id="dots"></g><g id="sub"></g></svg></div>
+<div class="play"><button id="pp" class="go">播放</button><input type="range" id="sk" min="0" max="100" step=".05" value="0" aria-label="播放位置"><span id="tm"></span></div>
+<div class="tl"><span>上排：歌手開口　下排：字幕變色</span><svg id="tl"></svg></div></div>
+<div><div class="box"><div class="tabs" id="tb"><button data-t="a">快慢</button><button data-t="b">歌詞</button><button data-t="c">樣式</button><button data-t="d">蓋字幕</button></div>
+<div id="pa"><div class="row"><b>整首字幕快慢<span class="v" id="ofv"></span></b><input type="range" id="of" min="-1" max="1" step=".05" aria-label="整首字幕快慢"><div class="two"><button id="ofE">唱起來太慢，提早 0.1</button><button id="ofL">唱起來太快，延後 0.1</button></div></div>
+<div class="row"><label class="c"><input type="checkbox" id="cd">段落第一句加倒數圓點</label><div class="seg" id="cn"><button data-v="3">3 點</button><button data-v="4">4 點</button></div></div>
+<div class="row"><b>圓點間隔<span class="v" id="btv"></span></b><input type="range" id="bt" min=".4" max="1.4" step=".1" aria-label="圓點間隔"></div>
+<div class="row"><b>隔多久沒唱，算新段落<span class="v" id="gpv"></span></b><input type="range" id="gp" min="2" max="10" step=".5" aria-label="新段落間隔"></div></div>
+<div id="pb"><p class="m" style="margin:0 0 8px" id="lh"></p><div id="ln"></div><div class="row"><button id="pst">貼上整份歌詞</button> <button id="re">重新對時</button></div></div>
+<div id="pc"><div class="row"><b>字的大小<span class="v" id="fsv"></span></b><input type="range" id="fs" min="40" max="80" step="1" aria-label="字的大小"></div>
+<div class="row"><b>上下位置<span class="v" id="yyv"></span></b><input type="range" id="yy" min="-120" max="20" step="5" aria-label="上下位置"></div>
+<div class="row"><b>唱過的顏色</b><div class="sws" id="col"></div></div>
+<div class="row"><b>外框粗細<span class="v" id="owv"></span></b><input type="range" id="ow" min="3" max="14" step="1" aria-label="外框粗細"></div>
+<div class="row"><label class="c"><input type="checkbox" id="tt">片頭顯示歌名和歌手</label><small>影片片頭本來就有歌名時，把它關掉。</small></div></div>
+<div id="pd"><div class="row"><label class="c"><input type="checkbox" id="bx">用黑底蓋掉影片原有的字幕</label></div>
+<div class="row"><b>黑底從畫面多高開始<span class="v" id="btpv"></span></b><input type="range" id="btp" min="50" max="90" step="1" aria-label="黑底高度"><button id="aut">自動抓原字幕位置</button></div>
+<div class="row"><b>什麼時候蓋</b><div class="seg" id="bw"><button data-v="all">第一句到最後一句</button><button data-v="sing">只有唱歌時</button></div></div></div>
+<div class="row"><button id="df">存成以後每首的預設值</button> <button id="rs">回到預設值</button></div></div></div></div></section>
+</main>
+<footer><button class="go" id="run">開始</button><button id="snd">傳到主機</button><label class="c" id="rpw"><input type="checkbox" id="rp">主機有同名的就取代</label><button id="opn">打開成品資料夾</button><button id="clr">清掉已完成</button><span id="msg" role="status"></span></footer>
+<audio id="au"></audio><dialog id="dg"></dialog>
+<script>
+const $=i=>document.getElementById(i),K='key=%KEY%',esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let S=null,V=1,cur=0,E=null,H=[],t=0,tabN='a',lastMsg=0,sayT=0,aud=0;
+const say=m=>{$('msg').textContent=m;clearTimeout(sayT);if(m)sayT=setTimeout(()=>{$('msg').textContent=''},9000)};
+async function call(c,p,quiet){let j;try{j=await(await fetch('/api/'+c+'?'+K,{method:'POST',body:JSON.stringify(p||{})})).json()}catch(e){if(!quiet)say('程式沒有回應，請關掉重開');throw e}if(!j.ok){if(!quiet)say(j.e);const e=new Error(j.e);e.told=1;throw e}if(j.r&&j.r.rows)take(j.r);return j.r}
+const go=(c,p)=>call(c,p).catch(()=>{refresh(true)});
+addEventListener('unhandledrejection',e=>e.preventDefault());
+function ask(title,body,yes,no='取消'){return new Promise(r=>{const d=$('dg');d.innerHTML=`<h2>${esc(title)}</h2>${body}<div class="seg"><button class="go" value="1">${esc(yes)}</button><button value="">${esc(no)}</button></div>`;d.onclick=e=>{if(e.target.tagName==='BUTTON'){const f=d.querySelector('input,textarea');d._r=e.target.value?(f?f.value:true):null;d.close()}};d._r=null;d.onclose=()=>r(d._r);d.showModal();const f=d.querySelector('input,textarea');if(f)f.focus()})}
+/* 狀態 */
+let sig='',sig2='';
+function take(s){S=s;$('hs').textContent=s.link===null?'主機：檢查中…':s.link?`主機：已連上（${s.ip}）`:`主機：連不到（${s.ip}），按這裡改位址`;$('hs').style.color=s.link?'var(--ok)':s.link===null?'var(--mute)':'var(--bad)';$('dev').textContent=s.dev;
+ $('aS').checked=s.d.s;$('aK').checked=s.d.k;$('aA').checked=s.auto;$('rp').checked=s.rep;$('fo').textContent='成品存到：'+(s.folder||'影片旁邊的「KTV成品」');if(s.msg[1]!==lastMsg){lastMsg=s.msg[1];if(s.msg[0])say(s.msg[0])}
+ if(V===1)songs();if(V===2)host();foot();if(V===3&&E){const x=s.rows.find(x=>x.i===cur);if(!x){view(1);return}if(x.ver!==E.ver&&x.st!=='run'&&x.st!=='queue')load3();E.busy=x.st==='run'||x.st==='queue'}}
+function foot(){if(!S)return;const x=S.rows.find(x=>x.i===cur),w=S.rows.filter(x=>x.st==='wait'||x.st==='bad').length,n=S.rows.filter(x=>x.st==='ok'&&!x.sent&&!x.up&&!x.dirty).length,r=$('run');$('run').hidden=$('snd').hidden=$('rpw').hidden=V===2;$('opn').hidden=$('clr').hidden=V!==1;
+ if(V===3){const b=x&&(x.st==='run'||x.st==='queue');r.textContent=b?x.txt:x&&x.st==='ok'?'重新輸出（不用再去人聲）':'輸出影片';r.disabled=!!b;$('snd').textContent='傳到主機';$('snd').disabled=!x||x.st!=='ok'||x.up||x.dirty;if(x&&x.up)$('msg').textContent=x.txt;else if(x&&x.st==='bad')$('msg').textContent=x.txt}
+ else{r.textContent=S.busy?'停止':w?`開始（${w}）`:'開始';r.disabled=!S.busy&&!w;$('snd').textContent=n?`全部傳到主機（${n}）`:'全部傳到主機';$('snd').disabled=!n}}
+async function refresh(f){if(f){sig=sig2=''}try{await call('state',{},true)}catch(e){}}
+(async function loop(){await refresh();if(S)window.READY=true;setTimeout(loop,V===1||S&&S.busy?450:1200)})();
+const opt=(v,k,d)=>`<select data-k="${k}" aria-label="語言" ${d}>${S.langs.map(x=>`<option${x===v?' selected':''}>${x}</option>`).join('')}</select>`;
+function keep(el,html){const a=document.activeElement,k=a&&el.contains(a)&&a.closest('[data-i]'),id=k&&k.dataset.i,f=a&&a.dataset.k||a&&a.dataset.a,at=f?(a.dataset.k?`[data-k="${f}"]`:`[data-a="${f}"]`):'',v=a&&a.type==='text'?[a.value,a.selectionStart,a.selectionEnd]:null;el.innerHTML=html;if(id&&at){const n=el.querySelector(`[data-i="${id}"] ${at}`);if(n&&!n.disabled){n.focus();if(v){n.value=v[0];n.setSelectionRange(v[1],v[2])}}}}
+function songs(){const g=JSON.stringify([S.rows.map(x=>({...x,p:0,txt:x.st==='run'||x.up?'':x.txt})),aud]);
+ if(g!==sig){if(sig&&document.activeElement&&document.activeElement.tagName==='SELECT'&&$('songs').contains(document.activeElement)&&g.length===sig.length)return;sig=g;keep($('songs'),S.rows.map(x=>{const b=x.st==='run'||x.st==='queue'||x.up,d=b?'disabled':'';return `<div class="song" data-i="${x.i}"><input class="nm" type="text" data-k="n" value="${esc(x.n)}" aria-label="歌名" placeholder="歌名" ${d}><button class="sw" data-a="sw" ${d}>⇄ 對調</button><input type="text" data-k="g" value="${esc(x.g)}" aria-label="歌手" placeholder="歌手" ${d}>${opt(x.l,'l',d)}<div class="ck"><label class="c"><input type="checkbox" data-k="s" ${x.s?'checked':''} ${d}>加字幕</label><label class="c"><input type="checkbox" data-k="k" ${x.k?'checked':''} ${d}>製作伴唱</label></div><button data-a="ed" ${x.ed&&!b?'class="go"':'disabled'}>微調字幕</button>
+ <div class="st"><span class="chip ${x.ly?'y':'n'}">${x.ly||'還沒放歌詞'}</span>${b?'':`<button data-a="ly">${x.ly?'換歌詞檔':'選歌詞檔'}</button><button data-a="pt">貼上歌詞</button>`}<span class="tx"></span>${x.dirty&&!b?'<button class="go" data-a="ag">重新輸出</button>':''}${x.pv?`<button data-a="au">${aud===x.i?'■ 停止':'▶ 試聽伴唱'}</button>`:''}${x.st==='ok'&&!x.sent&&!b&&!x.dirty?'<button data-a="up">傳到主機</button>':''}<button data-a="rm" style="margin-left:auto" ${x.st==='run'||x.up?'disabled':''}>移除</button></div>${b?'<div class="bar"><i></i></div>':''}</div>`}).join(''))}
+ for(const x of S.rows){const e=$('songs').querySelector(`[data-i="${x.i}"]`);if(!e)continue;const s=e.querySelector('.tx');s.textContent=x.dirty&&x.st==='ok'?'字幕改過了，還沒重新輸出':x.txt;s.style.color=x.st==='run'||x.up||x.dirty?'var(--yel)':x.st==='bad'||x.txt.startsWith('沒傳成')?'var(--bad)':x.st==='ok'?'var(--ok)':'var(--mute)';const b=e.querySelector('.bar i');if(b)b.style.width=x.p*100+'%'}}
+$('songs').onchange=e=>{const k=e.target.dataset.k,r=e.target.closest('[data-i]');if(k)go('set',{i:+r.dataset.i,k,v:e.target.type==='checkbox'?e.target.checked:e.target.value})};
+$('songs').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const i=+b.closest('[data-i]').dataset.i,a=b.dataset.a,x=S.rows.find(x=>x.i===i);if(a==='sw')go('swap',{i});if(a==='rm')go('rm',{i});if(a==='ly')go('lyrfile',{i});if(a==='ag')go('again',{i});if(a==='up')go('send',{i});if(a==='ed')openEd(i);if(a==='au')listen(i);if(a==='pt'){const v=await ask('貼上「'+x.n+'」的歌詞','<textarea rows="10" aria-label="歌詞" placeholder="一句一行。有時間的動態歌詞也可以直接貼"></textarea>','用這份歌詞');if(v&&v.trim())go('lyrtext',{i,t:v})}};
+function listen(i){const a=$('au');if(aud===i){a.pause();aud=0}else{a.src=`/pv?i=${i}&${K}`;a.play().catch(()=>say('這段播不出來'));aud=i}songs()}$('au').onended=()=>{aud=0;songs()};
+/* 主機 */
+function host(){const by=$('so2').value,L=[...S.songs].sort((a,b)=>by==='t'?b.t-a.t:String(a[by]).localeCompare(String(b[by]),'zh-Hant')),g=JSON.stringify([L,S.link,S.free]);$('hi').textContent=S.link?`共 ${L.length} 首，還可以放約 ${(S.free/1073741824).toFixed(1)} GB。語言、歌名、歌手直接改就會存到主機。`:S.herr||'連接主機中…';$('hi').style.color=S.link===false?'var(--bad)':'';if(g===sig2)return;if(document.activeElement&&$('host').contains(document.activeElement)&&document.activeElement.type==='text'&&sig2&&document.activeElement.value!==document.activeElement.defaultValue)return;sig2=g;const l={1:'國語',2:'粵語',3:'台語',4:'英語',5:'日語',6:'韓語'};
+ keep($('host'),S.link?L.map(x=>`<div class="song h" data-i="${esc(x.no)}"><input class="nm" type="text" data-k="n" value="${esc(x.name)}" aria-label="歌名"><button class="sw" data-a="sw">⇄ 對調</button><input type="text" data-k="g" value="${esc(x.singer)}" aria-label="歌手">${opt(l[x.lang]||'國語','l','')}<span class="m">${(x.size/1048576).toFixed(0)} MB</span><span class="m">${new Date(x.t).toLocaleDateString('zh-TW')}</span><button data-a="rm">刪除</button>${x.warn?`<div class="st" style="color:var(--bad)">${esc(x.warn)}</div>`:''}</div>`).join(''):'')}
+$('so2').onchange=()=>{sig2='';host()};$('hr').onclick=()=>go('hload');
+const hv=r=>({no:r.dataset.i,n:r.querySelector('[data-k=n]').value,g:r.querySelector('[data-k=g]').value,l:r.querySelector('select').value});
+const hs=async p=>{say('存檔中…');sig2='';try{await call('hset',p);say('已存到主機')}catch(e){refresh(true)}};
+$('host').onchange=e=>hs(hv(e.target.closest('[data-i]')));
+$('host').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const p=hv(b.closest('[data-i]'));if(b.dataset.a==='sw'){[p.n,p.g]=[p.g,p.n];hs(p)}else if(await ask(`要從主機刪除「${p.n}」嗎？`,'<p>主機上的影片會一起刪掉，不能復原。電腦裡的檔案不受影響。</p>','刪除')){sig2='';call('hdel',{no:p.no}).then(()=>say('已刪除')).catch(()=>refresh(true))}};
+/* 換頁 */
+function view(n){if(V===3&&n!==3){$('vd').pause();$('vd').removeAttribute('src');$('vd').load();flush()}V=n;[1,2,3].forEach(k=>$('p'+k).hidden=k!==n);$('t1').setAttribute('aria-pressed',n!==2);$('t2').setAttribute('aria-pressed',n===2);sig=sig2='';if(n===2)go('hload');if(S)take(S);scrollTo(0,0)}
+$('t1').onclick=()=>view(1);$('t2').onclick=()=>view(2);$('bk').onclick=()=>view(1);view(1);
+$('pick').onclick=()=>go('pick');$('fd').onclick=()=>go('folder');$('opn').onclick=()=>go('open');$('clr').onclick=()=>go('clear');
+for(const[a,k]of[['aS','s'],['aK','k'],['aA','auto'],['rp','rep']])$(a).onchange=e=>go('opt',{k,v:e.target.checked});
+$('hs').onclick=async()=>{const v=await ask('主機位址',`<p class="m">主機畫面上顯示的位址</p><input type="text" value="${esc(S.ip)}" aria-label="主機位址">`,'連接');if(v){sig2='';go('ip',{v})}};
+$('run').onclick=async()=>{if(V===3){await flush();go('again',{i:cur})}else go(S.busy?'stop':'start')};$('snd').onclick=async()=>{if(V===3)await flush();go('send',V===3?{i:cur}:{})};
+/* 拖檔案：先等程式自己拿到檔案位置；拿不到才複製一份 */
+let deep=0;addEventListener('dragenter',e=>{e.preventDefault();deep++;document.body.classList.add('over')});addEventListener('dragleave',()=>{if(--deep<=0){deep=0;document.body.classList.remove('over')}});addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{e.preventDefault();deep=0;document.body.classList.remove('over');const f=[...e.dataTransfer.files],n=S?S.drops:0;if(!f.length)return;if(V!==1)view(1);setTimeout(async()=>{await refresh();if(S.drops>n)return;const P=[];for(const x of f){say('讀取 '+x.name);const j=await(await fetch('/upload?name='+encodeURIComponent(x.name)+'&'+K,{method:'POST',body:x})).json();if(j.ok)P.push(j.r)}say('');if(P.length)go('uploaded',{f:P})},window.pywebview?1500:0)});
+/* 微調畫面 */
+const COL=['#0014b4','#c4002f','#0a7a35','#7a1fb8','#d86a00'];$('col').innerHTML=COL.map(c=>`<button data-v="${c}" style="background:${c}" aria-label="顏色 ${c}"></button>`).join('');
+const vd=$('vd');let prox=false;
+async function openEd(i){cur=i;E=null;await load3();if(!E)return;prox=false;vd.src=`/src?i=${i}&${K}`;const f=E.lines.find(x=>x.s);t=f?Math.max(0,f.a-4):0;vd.onloadedmetadata=()=>{$('sk').max=vd.duration||1;vd.currentTime=t};view(3)}
+vd.onerror=()=>{if(V!==3||prox||!vd.getAttribute('src'))return;prox=true;say('這個影片格式要先轉一份來預覽，請稍等');vd.src=`/proxy?i=${cur}&${K}`};
+vd.onloadeddata=()=>{if(!vd.videoWidth&&!prox)vd.onerror();else paint()};
+async function load3(){try{E=await call('edit',{i:cur})}catch(e){return}H=[];$('un').disabled=true;$('et').textContent=E.n+'　'+E.g;ctl();lines();paint()}
+let sv=0,pend=false,sent=Promise.resolve();
+function changed(){pend=true;clearTimeout(sv);sv=setTimeout(flush,400)}
+function flush(){clearTimeout(sv);if(pend&&E){pend=false;const p={i:cur,ver:E.ver,o:E.o,lines:E.lines};sent=sent.then(()=>call('save',p)).catch(()=>{})}return sent}
+const snap=()=>{H.push(JSON.stringify({o:E.o,lines:E.lines}));if(H.length>80)H.shift();$('un').disabled=false};
+$('un').onclick=()=>{const j=H.pop();if(j){Object.assign(E,JSON.parse(j));ctl();lines();paint();changed()}$('un').disabled=!H.length};
+const R={of:v=>v>0?`提早 ${(+v).toFixed(2)} 秒`:v<0?`延後 ${(-v).toFixed(2)} 秒`:'跟歌手同時',bt:v=>v+' 秒',gp:v=>v+' 秒',fs:v=>v,yy:v=>v<0?`往上 ${-v}`:v>0?`往下 ${v}`:'標準',ow:v=>v,btp:v=>v+'%'},C=['cd','tt','bx'],G=['cn','bw','col'];
+function ctl(){const o=E.o;for(const k in R){$(k).value=o[k];$(k+'v').textContent=R[k](o[k])}C.forEach(k=>$(k).checked=o[k]);G.forEach(k=>$(k).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===String(o[k]))));for(const b of $('tb').children){b.className='tab';b.setAttribute('aria-pressed',b.dataset.t===tabN);$('p'+b.dataset.t).hidden=b.dataset.t!==tabN}}
+function setTab(k){tabN=k;ctl()}$('tb').onclick=e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.t)};
+const set=(k,v)=>{snap();E.o[k]=v;ctl();paint();changed()};
+for(const k in R){let h=false;$(k).oninput=e=>{if(!h){snap();h=true}E.o[k]=+e.target.value;ctl();paint();changed()};$(k).onchange=()=>{h=false}}
+C.forEach(k=>$(k).onchange=e=>set(k,e.target.checked));G.forEach(k=>$(k).onclick=e=>{const b=e.target.closest('button');if(b)set(k,k==='cn'?+b.dataset.v:b.dataset.v)});
+const nud=d=>set('of',Math.max(-1,Math.min(1,Math.round((E.o.of+d)*100)/100)));$('ofE').onclick=()=>nud(.1);$('ofL').onclick=()=>nud(-.1);
+$('aut').onclick=async()=>{say('找原有字幕中…');try{const r=await call('detect',{i:cur});if(r.top){snap();E.o.bx=true;E.o.btp=Math.max(50,Math.min(90,Math.round(r.top)-3));ctl();paint();changed();say(`原字幕從畫面 ${Math.round(r.top)}% 高開始，已用黑底蓋住`)}else say('沒找到固定位置的字幕，請自己拉高度')}catch(e){}};
+$('df').onclick=async()=>{await call('default',{o:E.o});say('已存成預設值，之後加進來的歌都用這組（蓋字幕的高度除外）')};$('rs').onclick=()=>{snap();E.o={...S.d.o,bx:E.o.bx,btp:E.o.btp};ctl();paint();changed()};
+/* 歌詞 */
+const mm=s=>`${Math.floor(s/60)}:${(s%60).toFixed(1).padStart(4,'0')}`,r2=x=>Math.round(x*100)/100;
+function lines(){const w=E.lines.filter(x=>x.w&&x.s).length;$('lh').textContent='字可以直接改。'+(w?`黃框的 ${w} 句程式比較沒把握，請先聽這幾句。`:'');$('ln').innerHTML=E.lines.map((x,i)=>`<div class="ln${x.w&&x.s?' w':''}${x.s?'':' off'}" data-i="${i}"><input type="text" value="${esc(x.t)}" aria-label="第 ${i+1} 句"><div class="b">${x.s?`<span>${mm(x.a)}${x.d?`（${x.d<0?'提早':'延後'} ${Math.abs(x.d).toFixed(1)}）`:''}</span><button data-a="p">從這句播</button><button data-a="e">早 0.1</button><button data-a="l">晚 0.1</button><button data-a="c">重複一句</button><button data-a="x">刪除</button>`:'<span>影片裡好像沒唱到，所以沒放</span><button data-a="in">放回來</button><button data-a="x">刪除</button>'}</div></div>`).join('')}
+const near=async(l,a,b)=>{a=r2(a);b=r2(b);const u=l.u.length?l.u.map(z=>[z[0],z[1],r2(a+(z[2]-l.a)*(b-a)/(l.b-l.a)),r2(a+(z[3]-l.a)*(b-a)/(l.b-l.a))]):(await call('retext',{l:{...l,a,b,u:[]},t:l.t})).u;return {...l,a,b,u}};
+$('ln').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const i=+b.closest('.ln').dataset.i,x=E.lines[i],a=b.dataset.a;if(a==='p'){seekTo(Math.max(0,x.a-1.5));vd.play();return}
+ if(a==='c'||a==='in'){const p=a==='c'?x:[...E.lines.slice(0,i)].reverse().find(z=>z.s),n=E.lines.slice(i+1).find(z=>z.s),s=(p?p.b:0)+.3;let len=a==='c'?x.b-x.a:Math.max(1.5,x.t.length*.3);if(n&&n.a-s>1)len=Math.min(len,n.a-.2-s);const y=await near(x,s,s+len);snap();y.w=true;y.s=true;y.d=0;if(a==='c')E.lines.splice(i+1,0,y);else E.lines[i]=y;say('已加一句，時間請再微調')}
+ else{snap();if(a==='e')x.d=Math.round((x.d-.1)*10)/10;if(a==='l')x.d=Math.round((x.d+.1)*10)/10;if(a==='x')E.lines.splice(i,1)}
+ lines();paint();changed()};
+$('ln').onchange=async e=>{const i=+e.target.closest('.ln').dataset.i,x=E.lines[i],v=e.target.value.trim();if(!v)return say('要拿掉這句請按「刪除」');const u=x.s?(await call('retext',{l:x,t:v})).u:[];snap();E.lines[i]={...x,t:v,u};paint();changed()};
+$('re').onclick=async()=>{if(!await ask('重新對時','<p>會用現在的歌詞重新聽一次人聲，逐句調過的早晚會歸零。大約半分鐘。</p>','重新對時'))return;await flush();go('realign',{i:cur})};
+$('pst').onclick=async()=>{const v=await ask('貼上整份歌詞',`<textarea rows="12" aria-label="整份歌詞">${esc(E.lines.map(x=>x.t).join('\n'))}</textarea>`,'換成這份，重新對時');if(v&&v.trim()){pend=false;go('lyrtext',{i:cur,t:v,go:1})}};
+/* 預覽：排版規則和輸出時一樣（subs.py） */
+function plan(){const o=E.o,A=E.lines.map((x,i)=>({i,t:x.t,on0:x.s&&x.t.trim()&&x.u.length,u:x.u.map(z=>[z[0],z[1],z[2]+x.d-o.of,z[3]+x.d-o.of]),s:Math.max(0,x.a+x.d-o.of),e:Math.max(.05,x.b+x.d-o.of)})).filter(x=>x.on0).sort((a,b)=>a.s-b.s);let pe=-99,sl=0,b0=0,f=false;const D=[];
+ A.forEach((x,i)=>{const nb=x.s-pe>o.gp,n=A[i+1],m=A[i+2];if(nb){sl=0;b0=Math.max(x.s-(o.cd?o.bt*o.cn+1.2:2),pe+.6,0);x.on=b0;if(o.cd)for(let k=0;k<o.cn;k++)if(x.s-o.bt*k>b0+.1)D.push([k,b0,x.s-o.bt*k])}else x.on=f?b0:A[i-1].s+.4;f=nb;x.sl=sl;sl^=1;x.off=x.e+.6;if(n&&n.s-x.e<o.gp)x.off=Math.max(x.off,n.s+.35);if(m)x.off=Math.max(x.e+.1,Math.min(x.off,m.s-.35));pe=x.e});return {A,D}}
+const mk=(tag,a)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in a)e.setAttribute(k,a[k]);return e};
+function paint(){if(V!==3||!E)return;const o=E.o,{A,D}=plan(),Y=[576+o.yy,659+o.yy],sb=$('sub'),dt=$('dots');sb.textContent='';dt.textContent='';const f=A[0],last=Math.max(0,...A.map(x=>x.off)),vis=A.some(x=>t>=Math.min(x.on,x.s)&&t<=x.off);
+ $('bb').setAttribute('y',7.2*o.btp);$('bb').style.display=o.bx&&f&&(o.bw==='all'?t>=f.on&&t<=last+.5:vis)?'':'none';$('ti').style.display=o.tt&&t<5?'':'none';$('ti1').textContent=E.n;$('ti2').textContent=E.g?'主唱：'+E.g:'';
+ D.forEach(([k,a,b])=>{if(t>=a&&t<b)dt.append(mk('circle',{cx:108+k*45,cy:Y[0]-o.fs*1.08,r:12,fill:o.col,stroke:'#fff','stroke-width':3}))});
+ A.forEach(q=>{if(t<q.on||t>q.off)return;const w={y:Y[q.sl]+o.fs*.34,'font-size':o.fs,'letter-spacing':2,'stroke-width':o.ow},a=mk('text',{...w,fill:'#fff',stroke:'#000'}),b=mk('text',{...w,fill:o.col,stroke:'#fff'});a.textContent=b.textContent=q.t;sb.append(a);let W=a.getComputedTextLength()-2;if(W>1126){const z=1126/W;for(const e of[a,b]){e.setAttribute('font-size',o.fs*z);e.setAttribute('letter-spacing',2*z)}W=1126}const X=q.sl?1216-W:90;a.setAttribute('x',X);b.setAttribute('x',X);
+  let p=0;for(const[i,j,s,e]of q.u){if(t<s)break;const x0=i?a.getSubStringLength(0,i):0,x1=a.getSubStringLength(0,Math.min(j,q.t.length));p=x0+(x1-x0)*Math.min(1,(t-s)/Math.max(.03,e-s))}if(t>=q.u[q.u.length-1][3])p=W+12;
+  if(p>0){const c=mk('clipPath',{id:'k'+q.i});c.append(mk('rect',{x:X-12,y:0,width:p+12,height:720}));b.setAttribute('clip-path',`url(#k${q.i})`);sb.append(c,b)}});
+ if(document.activeElement!==$('sk')||!vd.paused)$('sk').value=t;$('tm').textContent=mm(t)+' / '+mm(vd.duration||0);$('pp').textContent=vd.paused?'播放':'暫停';tl(A);
+ for(const e of $('ln').children){const l=E.lines[+e.dataset.i];e.classList.toggle('now',!!l&&l.s&&t>=l.a&&t<=l.b)}}
+function tl(A){const s=$('tl'),w=s.clientWidth||300,a=t-4,k=w/8,X=q=>(q-a)*k;s.setAttribute('viewBox',`0 0 ${w} 70`);const bar=(x0,x1,y,c,tx,tc)=>{const l=Math.max(0,X(x0)),r=Math.min(w,X(x1));return r<=l?'':`<rect x="${l}" y="${y}" width="${r-l}" height="26" rx="5" fill="${c}"/>`+(X(x0)>=0&&X(x0)<w-30?`<text x="${l+7}" y="${y+18}" font-size="13" fill="${tc}">${esc(tx.slice(0,Math.max(0,Math.floor((r-l-10)/15))))}</text>`:'')};
+ s.innerHTML=E.lines.filter(x=>x.s).map(x=>bar(x.a,x.b,6,'#3ddc97',x.t,'#06291a')).join('')+A.map(x=>bar(x.s,x.e,38,'#d91e6b',x.t,'#fff')).join('')+`<path d="M${w/2} 0V70" stroke="#ffd23f" stroke-width="2"/>`}
+(function fr(){if(V===3&&!vd.paused){t=vd.currentTime;paint()}requestAnimationFrame(fr)})();
+function seekTo(x){t=x;vd.currentTime=x;paint()}
+$('pp').onclick=()=>{if(vd.paused)vd.play().catch(()=>say('影片還沒準備好'));else vd.pause();setTimeout(paint,60)};$('sk').oninput=e=>{vd.pause();seekTo(+e.target.value)};vd.onpause=vd.onplay=()=>paint();
+function testSlide(k,v){$(k).value=v;$(k).dispatchEvent(new Event('input'));$(k).dispatchEvent(new Event('change'))}
+document.fonts.ready.then(()=>paint());Promise.all(['F1','F2','F3'].map(f=>document.fonts.load('40px '+f,'字あ가'))).then(()=>paint());
+</script></body></html>

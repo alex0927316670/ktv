@@ -1,5 +1,5 @@
 """KTV 伴唱製作機：處理影片與去人聲（不含畫面）"""
-import os,re,subprocess,sys,time,tempfile,shutil
+import os,re,subprocess,sys,time,tempfile,shutil,threading
 import numpy as np
 SR=44100
 N,H,DF,DT,COMP=6144,1024,3072,256,1.022
@@ -19,7 +19,7 @@ def probe(f):
     v=None
     for l in t.splitlines():
         if 'Video:' in l and 'attached pic' not in l:
-            s=re.search(r'\b(\d{2,5})x(\d{2,5})\b',l);v={'codec':re.search(r'Video: (\w+)',l)[1],'ok8':'yuv420p' in l and '10le' not in l,'w':int(s[1]) if s else 0,'h':int(s[2]) if s else 0};break
+            s=re.search(r'\b(\d{2,5})x(\d{2,5})\b',l);v={'codec':re.search(r'Video: (\w+)',l)[1],'ok8':'yuv420p' in l and '10le' not in l,'w':int(s[1]) if s else 0,'h':int(s[2]) if s else 0};q=re.search(r'SAR (\d+):(\d+)',l);v['sar']=int(q[1])/int(q[2]) if q and int(q[1]) and int(q[2]) else 1;break
     a=[re.search(r'Audio: (\w+)',l)[1] for l in t.splitlines() if 'Audio:' in l]
     return {'dur':dur,'video':v,'audio':a,'two':len(a)>1 and '伴唱' in t}
 
@@ -99,44 +99,101 @@ def outname(folder,name,singer,src):
     while os.path.exists(p):p=os.path.join(folder,f'{b} ({k}).mp4');k+=1
     return p
 
-def make(src,dst,karaoke,remover,cb,stop,preview=None):
-    """cb(百分比 0~1, 說明)。成品：第 1 條聲音＝導唱（原唱），第 2 條＝伴唱。先寫暫存檔，做完才改名。"""
+def to16k(x):
+    """人聲轉成 16k 單聲道，給對時用"""
+    p=subprocess.run([ffmpeg(),'-v','error','-f','f32le','-ar',str(SR),'-ac','2','-i','pipe:0','-ac','1','-ar','16000','-f','f32le','-'],input=x.T.astype('<f4').tobytes(),capture_output=True,**NOWIN);return np.frombuffer(p.stdout,'<f4').copy()
+def track(f,k):
+    p=subprocess.run([ffmpeg(),'-v','error','-i',f,'-map',f'0:a:{k}','-af','aresample=async=1:first_pts=0','-ac','2','-ar',str(SR),'-f','f32le','-'],capture_output=True,stdin=subprocess.DEVNULL,**NOWIN).stdout;x=np.frombuffer(p,'<f4');return x[:x.size//2*2].reshape(-1,2).T.copy()
+def check(src):
     i=probe(src)
     if not i['video'] and not i['audio']:raise Bad('打不開，檔案可能壞了')
     if not i['video']:raise Bad('這個檔案沒有畫面')
     if not i['audio']:raise Bad('這個檔案沒有聲音')
-    if i['two']:karaoke=False # 本來就是做好的導唱＋伴唱，不重做
-    v=i['video'];copy=v['codec']=='h264' and v['ok8'] and v['h']<=1080 and v['w']<=1920
-    tmp=tempfile.mkdtemp(prefix='ktvmaker_');part=dst+'.part'
+    return i
+def oldsub(src):
+    """影片原有字幕的位置（上緣百分比），沒有就 None"""
+    import subs
+    i=check(src);d=max(4,i['dur']);p=subprocess.run([ffmpeg(),'-v','error','-skip_frame','nokey','-i',src,'-an','-vf',f'fps=1/{max(1,d/90):.3f},scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2','-f','rawvideo','-pix_fmt','gray','-'],capture_output=True,stdin=subprocess.DEVNULL,**NOWIN).stdout
+    a=np.frombuffer(p,'u1');a=a[:a.size//230400*230400].reshape(-1,360,640);n=len(a);a=a[int(n*.08):max(1,int(n*.92))]
+    r=subs.oldtext(a) if len(a)>=8 else None
+    return None if r is None else r[0]
+
+def split(src,i,karaoke,voice,work,remover,cb,stop,log=print):
+    """去人聲。結果留在 work，重新輸出時直接拿來用：k.f32＝伴奏、v.npy＝人聲 16k、p.wav＝試聽"""
+    kf,vf,pv=(os.path.join(work,n) for n in('k.f32','v.npy','p.wav'))
+    if (not karaoke or os.path.exists(kf)) and (not voice or os.path.exists(vf)):return
+    cb(.01,'讀取聲音')
+    if i['two']:x=track(src,0);y=track(src,1);n=min(x.shape[1],y.shape[1]);x=x[:,:n];y=y[:,:n]
+    else:x=decode(src);y=remover()(x,lambda p:cb(.03+.95*p,'去人聲'),stop)
+    voc=x-y;np.save(vf+'.tmp.npy',to16k(voc));os.replace(vf+'.tmp.npy',vf)
+    b=SR//2;e=np.array([np.sqrt((voc[:,k:k+b]**2).mean()) for k in range(0,voc.shape[1],b)]);on=np.nonzero(e>max(.02,e.max()*.25))[0]
+    s=max(0,(int(on[0]) if len(on) else 0)*b-2*SR);wav16(pv,y[:,s:s+60*SR])
+    pk=float(np.abs(y).max())
+    if pk>.98:y=y*(.98/pk)
+    y.T.astype('<f4').tofile(kf+'.tmp');os.replace(kf+'.tmp',kf)
+
+def write(src,dst,i,karaoke,work,cb,stop,sub=None):
+    """存檔。sub={'lines','o','name','singer'}：要加的字幕。成品：第 1 條聲音＝導唱（原唱），第 2 條＝伴唱。先寫暫存檔，做完才改名。"""
+    v=i['video'];two=i['two'];karaoke=karaoke and not two;tmp=tempfile.mkdtemp(prefix='ktvmaker_');part=dst+'.part'
+    copy=not sub and v['codec']=='h264' and v['ok8'] and v['h']<=1080 and v['w']<=1920;p=None
     try:
-        cmd=[ffmpeg(),'-y','-v','error','-progress','pipe:1','-nostats','-i',src]
-        if karaoke:
-            cb(.01,'讀取聲音');x=decode(src)
-            y=remover()(x,lambda p:cb(.03+.82*p,'去人聲'),stop)
-            voc=x-y;pk=float(np.abs(y).max())
-            if pk>.98:y=y*(.98/pk)
-            f=os.path.join(tmp,'k.f32');y.T.astype('<f4').tofile(f)
-            if preview:
-                b=SR//2;e=np.array([np.sqrt((voc[:,k:k+b]**2).mean()) for k in range(0,voc.shape[1],b)]);on=np.nonzero(e>max(.02,e.max()*.25))[0]
-                s=max(0,(int(on[0]) if len(on) else 0)*b-2*SR);wav16(preview,y[:,s:s+60*SR])
-            del x,voc,y
-            cmd+=['-f','f32le','-ar',str(SR),'-ac','2','-i',f]
-        cmd+=['-map','0:v:0']+(['-map','0:a:0','-map','1:a:0'] if karaoke else ['-map','0:a'])
-        cmd+=['-c:v','copy'] if copy else ['-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-vf',"scale='min(1920,iw)':'min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2"]
+        cmd=[ffmpeg(),'-y','-v','error','-progress','pipe:1','-nostats','-i',src];n=1;ks=None
+        if karaoke:ks=n;n+=1;cmd+=['-f','f32le','-ar',str(SR),'-ac','2','-i',os.path.join(work,'k.f32')]
+        band=None
+        if sub:
+            import subs
+            H=max(360,min(1080,v['h']));sar=v.get('sar',1);wide=v['w']*sar/max(1,v['h'])>16/9+.01
+            if wide:H=max(360,min(1080,int(v['w']*sar*9/16)))
+            H=H//2*2;W=int(round(H*16/9/2))*2;band=subs.Band(sub['lines'],sub['o'],H);W=band.W
+            g=f"[0:v:0]scale={W}:{H}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2"
+            z=subs.boxes(sub['lines'],sub['o'])
+            if z:y=int(H*sub['o']['btp']/100);g+=f",drawbox=x=0:y={y}:w=iw:h={H-y}:color=black:t=fill:enable='"+'+'.join(f'between(t,{a:.2f},{b:.2f})' for a,b in z)+"'"
+            g+='[a]';cur='a'
+            if sub['o']['tt']:tf=os.path.join(tmp,'t.png');subs.title(sub['name'],sub['singer'],H,tf);cmd+=['-i',tf];g+=f";[{cur}][{n}:v]overlay=0:0:enable='lt(t,5)'[b]";cur='b';n+=1
+            cmd+=['-f','rawvideo','-pix_fmt','rgba','-s',f'{band.W}x{band.h}','-r','30','-thread_queue_size','16','-i','pipe:0'];g+=f";[{cur}][{n}:v]overlay=0:{band.top}:eof_action=pass,format=yuv420p[v]"
+            gf=os.path.join(tmp,'g.txt')
+            with open(gf,'w',encoding='utf-8') as f:f.write(g)
+            cmd+=['-filter_complex_script',gf,'-map','[v]']
+        else:cmd+=['-map','0:v:0']
+        cmd+=['-map','0:a:0','-map',f'{ks}:a:0'] if karaoke else ['-map','0:a']
+        cmd+=['-c:v','copy'] if copy else ['-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-g','60']+([] if sub else ['-vf',"scale='min(1920,iw)':'min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2"])
         for k,z in enumerate(i['audio'][:1] if karaoke else i['audio']):cmd+=[f'-c:a:{k}','copy'] if z=='aac' else [f'-c:a:{k}','aac',f'-b:a:{k}','256k',f'-ac:a:{k}','2']
         if karaoke:cmd+=['-c:a:1','aac','-b:a:1','256k']
-        if karaoke or i['two']:cmd+=['-metadata:s:a:0','handler_name=導唱','-metadata:s:a:1','handler_name=伴唱','-disposition:a:0','default','-disposition:a:1','0']
-        cmd+=['-map_metadata','-1','-movflags','+faststart','-f','mp4',part]
-        a0=.86 if karaoke else .02;txt='存檔' if copy else '轉換影片格式';cb(a0,txt)
-        ef=open(os.path.join(tmp,'e.txt'),'w+b');p=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=ef,stdin=subprocess.DEVNULL,**NOWIN)
+        if karaoke or two:cmd+=['-metadata:s:a:0','handler_name=導唱','-metadata:s:a:1','handler_name=伴唱','-disposition:a:0','default','-disposition:a:1','0']
+        cmd+=['-map_metadata','-1','-movflags','+faststart']+(['-t',f"{i['dur']:.3f}"] if sub and i['dur'] else [])+['-f','mp4',part]
+        txt='加字幕' if sub else '存檔' if copy else '轉換影片格式';cb(0,txt)
+        ef=open(os.path.join(tmp,'e.txt'),'w+b');p=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=ef,stdin=subprocess.PIPE if band else subprocess.DEVNULL,**NOWIN)
+        bad=[]
+        if band:
+            def feed():
+                try:
+                    for k in range(int(i['dur']*30)+30):p.stdin.write(band.frame(k/30))
+                except (OSError,ValueError):pass # 影片先結束，或按了停止
+                except Exception as e:bad.append(e)
+                finally:
+                    try:p.stdin.close()
+                    except OSError:pass
+            threading.Thread(target=feed,daemon=True).start()
         for l in p.stdout:
             if stop():p.kill();p.wait();raise Stop()
             m=re.match(rb'out_time_(?:us|ms)=(\d+)',l)
-            if m and i['dur']:cb(a0+(.99-a0)*min(1,int(m[1])/1e6/i['dur']),txt)
+            if m and i['dur']:cb(.99*min(1,int(m[1])/1e6/i['dur']),txt)
         p.wait();ef.seek(0);er=ef.read().decode('utf-8','replace');ef.close()
+        if bad:raise bad[0]
         if p.returncode:raise Bad('存檔失敗：'+(er.strip().splitlines() or ['不明原因'])[-1][:160])
         os.replace(part,dst);cb(1,'完成')
     finally:
+        if p and p.poll() is None:p.kill();p.wait()
         shutil.rmtree(tmp,ignore_errors=True)
         try:os.remove(part)
         except OSError:pass
+
+def make(src,dst,karaoke,remover,cb,stop,preview=None):
+    """只去人聲、不加字幕（命令列測試用）"""
+    i=check(src);w=tempfile.mkdtemp(prefix='ktvmaker_w')
+    try:
+        karaoke=karaoke and not i['two']
+        if karaoke:split(src,i,True,False,w,remover,lambda p,m:cb(.85*p,m),stop)
+        write(src,dst,i,karaoke,w,lambda p,m:cb((.85+.15*p) if karaoke else p,m),stop)
+        if preview and karaoke:shutil.copy(os.path.join(w,'p.wav'),preview)
+    finally:shutil.rmtree(w,ignore_errors=True)
