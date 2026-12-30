@@ -51,7 +51,7 @@ jobs:
         if: ${{ !contains(github.event.head_commit.message, '[只打包]') }}
         timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
-        env: { ONLY: "${{ contains(github.event.head_commit.message, '[只測等級]') }}" }
+        env: { SMOKE: "${{ contains(github.event.head_commit.message, '[等級已測過]') }}", ONLY: "${{ contains(github.event.head_commit.message, '[只測等級]') }}" }
         with: { api-level: 24, arch: x86, script: bash test/hold.sh }
       - run: |
           cd out && git init -q -b ${{ github.ref_name }}-build

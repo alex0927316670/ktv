@@ -1,4 +1,5 @@
 # 確認播放器的等級真的從 200 變成 0，而且記憶體不足時主機不會先關它（有對照組）
+[ "$SMOKE" = true ] && exec bash test/smoke.sh
 adb root; sleep 3; adb wait-for-device; adb shell setenforce 0
 P=tw.home.ktvplayer; F=0; ck() { if [ "$2" = 1 ]; then echo "通過：$1"; else echo "沒過：$1"; F=$((F+1)); fi; }
 pid() { adb shell "ps | grep ' $1\$'" | awk '{print $2}' | tr -d '\r' | head -1; }
@@ -17,7 +18,7 @@ a=$(pid $P); adb shell dmesg -c >/dev/null; press; b=$(pid $P); echo "3.2：$a�
 sleep 5; adb shell am startservice -n $P/.Hold --ez on false; sleep 9; all; a=$(pid $P); adb shell dmesg -c >/dev/null; press; sleep 2; b=$(pid $P); echo "對照（3.1 的等級）：$a→$b"; adb shell dmesg | grep -iE "ktvplayer" | cut -c1-140 | head; ck "對照組：等級 200 時真的會被關" $([ "$a" != "$b" ] && echo 1)
 sleep 32; all; ck "小程序不見後 30 秒內自己補回來" $([ "$(adj $P)" = 0 ] && echo 1)
 h=$(pid $P:hold); adb shell kill -9 $h; sleep 33; all; ck "小程序被關掉也會回來" $([ "$(adj $P)" = 0 ] && echo 1)
-echo "五分鐘沒有回應的警告：$(adb logcat -d | grep -cE 'ANR in tw.home')"; ck "沒有「沒有回應」" $([ "$(adb logcat -d | grep -cE 'ANR in tw.home')" = 0 ] && echo 1)
+echo "「沒有回應」的警告次數：$(adb logcat -d | grep -cE 'ANR in tw.home')"; ck "沒有「沒有回應」" $([ "$(adb logcat -d | grep -cE 'ANR in tw.home')" = 0 ] && echo 1)
 adb shell setprop app.ktv.lcdprimary false; sleep 3; adb shell am force-stop $P; adb shell "rm -f /data/data/$P/files/*"; echo "等級測試沒過：$F"
 [ "$F" = 0 ] || exit 1
 [ "$ONLY" = true ] || bash test/smoke.sh
