@@ -21,8 +21,14 @@ U /tmp/a.mp4 "name=%E6%B8%AC%E8%A9%A6&singer=%E7%94%B2&kind=a&ext=mp4"; U /tmp/b
 curl -s http://127.0.0.1:8898/mine; echo; N1=$(curl -s http://127.0.0.1:8898/mine | grep -oE '"no":"my[a-z0-9]*' | cut -d'"' -f4 | head -1); N2=$(curl -s http://127.0.0.1:8898/mine | grep -oE '"no":"my[a-z0-9]*' | cut -d'"' -f4 | tail -1)
 S send_song "{$O,\"songid\":\"$N1\",\"song_name\":\"對唱\"}"; S send_song "{$O,\"songid\":\"$N2\",\"song_name\":\"單一\"}"; R 1; sleep 1; for i in 1 2 3; do st | grep -q "$N1" || R 1; sleep 1; done; sleep 5; st; R 6; sleep 4; R 6; sleep 4; R 13; sleep 3; S mine_del "{\"songid\":\"$N1\"}"; R 1; sleep 5; st; R 6; sleep 3; R 13; sleep 3; R 1; sleep 1; S mine_del "{\"songid\":\"$N1\"}"; S send_song "{$O,\"songid\":\"$N1\"}"; curl -s http://127.0.0.1:8898/mine | cut -c1-200; echo; adb shell "find / -name ktv_mine 2>/dev/null | head; ls -la \$(find / -name ktv_mine 2>/dev/null | head -1)"
 V() { adb shell dumpsys audio | grep -A6 "STREAM_MUSIC:" | grep -E "Current|Index|streamVolume" | head -2; }
-echo "== 重開：準備中被關掉"; V; S send_song "{$O,\"songid\":\"9000001\",\"song_name\":\"戊\",\"singer_name\":\"測\"}"; sleep 1; for i in 1 2; do adb shell am force-stop tw.home.ktvplayer; sleep 1; adb shell am start -n tw.home.ktvplayer/.Screen; sleep 7; echo "第 $i 次準備中"; V; st; done
-sleep 25; echo "準備好"; V; st
+shot() { adb exec-out screencap -p > /tmp/shot-$1.png; }
+echo "== 2.9 原廠在底下"; V; adb shell am force-stop tw.home.ktvplayer; sleep 1; adb shell input keyevent HOME; adb shell setprop app.ktv.lcdprimary true; adb shell getprop app.ktv.lcdprimary
+adb shell am startservice -n tw.home.ktvplayer/.PlayerService --ez boot true; sleep 6; echo "還沒按"; st; adb shell dumpsys window windows | grep -c "Window{.*ktvplayer"; adb shell dumpsys window windows | grep -A3 "Window{.*ktvplayer" | grep -oE "mAttrs=.{0,60}"
+X=$(adb shell dumpsys window windows | grep -A12 "Window{.*ktvplayer" | grep -oE "mFrame=\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]" | head -1); echo "按鈕 $X"; set -- $(echo $X | grep -oE "[0-9]+"); adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); sleep 5; echo "按了以後"; st; V
+echo "點沒下載的歌"; S send_song "{$O,\"songid\":\"7777777\",\"song_name\":\"新歌\",\"singer_name\":\"測\"}"; sleep 6; st
+echo "原廠自己關掉"; adb shell setprop app.ktv.lcdprimary false; sleep 5; st; echo "原廠回來"; adb shell setprop app.ktv.lcdprimary true; sleep 5; st; adb shell setprop app.ktv.lcdprimary false; sleep 4
+echo "手機叫出"; adb shell am force-stop tw.home.ktvplayer; adb shell setprop app.ktv.lcdprimary true; adb shell am startservice -n tw.home.ktvplayer/.PlayerService --ez boot true; sleep 5; S open '{"x":"1"}'; sleep 4; st; V; adb shell setprop app.ktv.lcdprimary false
+echo "從圖示打開"; adb shell am force-stop tw.home.ktvplayer; adb shell am start -n tw.home.ktvplayer/.Screen; sleep 5; st
 echo "== 播放器紀錄"; curl -s http://127.0.0.1:8898/log
 echo "== 記憶體"; adb shell dumpsys meminfo tw.home.ktvplayer | grep -E "TOTAL|Native Heap|Dalvik Heap" | head -4
 echo "== 當機"; adb logcat -d | grep -E "FATAL|AndroidRuntime|tombstone" | head -20

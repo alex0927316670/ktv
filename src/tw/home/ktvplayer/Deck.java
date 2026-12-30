@@ -19,7 +19,7 @@ class Deck {
         boolean mute();
         String mine(String cmd, Map<String, String> p); // 自己加的歌：list、set、del
         long mineVer();
-        boolean power();            // 打開原廠軟體，讓使用者用它關機
+        void bringUp(); int sysVol(); boolean power();            // 打開原廠軟體，讓使用者用它關機
         boolean core(int set);      // 播放核心：1 新、0 舊、-1 只查詢
         int toneWay(int set);       // 升降調方式：1 主機韌體、2 Android 標準、0 只查詢
         boolean boot(int set);      // 開機自動啟動：1 開、0 關、-1 只查詢
@@ -128,7 +128,7 @@ class Deck {
     String state() {
         Song s = now();
         return "{\"app\":\"ktvplayer\",\"v\":1,\"on\":" + on + ",\"seq\":" + seq + ",\"no\":" + J.q(s == null ? "" : s.no) + ",\"id\":" + (s == null ? 0 : s.id)
-            + ",\"pos\":" + out.pos() + ",\"dur\":" + out.dur() + ",\"paused\":" + paused + ",\"vocal\":" + vocal + ",\"tone\":" + tone + ",\"vol\":" + vol + ",\"muted\":" + muted + ",\"n\":" + waiting() + ",\"pub\":" + pubNow() + ",\"core\":" + out.core(-1) + ",\"tw\":" + out.toneWay(0) + ",\"mine\":" + out.mineVer() + ",\"boot\":" + out.boot(-1) + ",\"ver\":" + J.q(VER) + ",\"pubv\":" + J.q(pubv) + ",\"ask\":" + out.ask() + ",\"wait\":" + out.waiting() + ",\"err\":" + J.q(err) + "}";
+            + ",\"pos\":" + out.pos() + ",\"dur\":" + out.dur() + ",\"paused\":" + paused + ",\"vocal\":" + vocal + ",\"tone\":" + tone + ",\"vol\":" + vol + ",\"sys\":" + out.sysVol() + ",\"muted\":" + muted + ",\"n\":" + waiting() + ",\"pub\":" + pubNow() + ",\"core\":" + out.core(-1) + ",\"tw\":" + out.toneWay(0) + ",\"mine\":" + out.mineVer() + ",\"boot\":" + out.boot(-1) + ",\"ver\":" + J.q(VER) + ",\"pubv\":" + J.q(pubv) + ",\"ask\":" + out.ask() + ",\"wait\":" + out.waiting() + ",\"err\":" + J.q(err) + "}";
     }
 
     String handle(String cmd, Map<String, String> p) {
@@ -175,6 +175,7 @@ class Deck {
             case "power": return out.power() ? ok("") : bad("播放器沒有開在前面");
             case "toneway": out.toneWay(num(J.s(p, "on"), 1)); touch(); return ok("");
             case "core": out.core(num(J.s(p, "on"), 1)); touch(); return ok("");
+            case "open": out.bringUp(); return ok("");
             case "boot": out.boot(num(J.s(p, "on"), 0)); touch(); return ok("");
             case "asked": return out.asked(J.s(p, "id"), J.s(p, "status"), J.s(p, "message"));
             case "send_remote": return key(num(J.s(p, "number"), 0));
