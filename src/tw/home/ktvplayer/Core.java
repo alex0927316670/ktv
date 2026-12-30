@@ -24,6 +24,7 @@ interface Core {
 class OldCore implements Core {
     /** 升降調方式：1 完全照原廠；2 每個階段都再開啟一次。 */
     static volatile int way = 1;
+    static int stream = 3; // 3＝媒體；聲音測試時走別的聲道
     static MediaPlayer keep; static SurfaceHolder keepOn; static int keepWay; // 目前共用的播放器、它的畫面、建立時的方式
     static void drop() { MediaPlayer m = keep; keep = null; keepOn = null; if (m != null) try { m.release(); } catch (Exception ignored) { } }
 
@@ -49,6 +50,7 @@ class OldCore implements Core {
             if (tracks < 2) vocal(type); if (n != 0) tone(n); // 聲道和音調要播放中才保證有效，這兩個不會重新讀檔
             ear.ready(mp.getVideoWidth(), mp.getVideoHeight());
         } });
+        if (stream != 3) mp.setAudioStreamType(stream);
         if (first) { mp.setVolume(1, 1); mp.setDisplay(v); call("enableTone", 1); ear.log("建立播放器，載入歌曲前開啟韌體變調（方式 " + way + "）：" + ret); }
         else if (way == 2) call("enableTone", 1);
         mp.setDataSource(path);

@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 
 /** 播放器本體。做成服務＋最上層視窗：下載時原廠軟體在底下跑，畫面和播放都不中斷。 */
 public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.Host, Relay.Host, Lan.Host, Mine.Host {
-    static final String VER = "3.0", PREF = "ktv";
+    static final String VER = "3.0 聲音測試版", PREF = "ktv";
     static final int BG = 0xff160d20, PINK = 0xffff3d8b, GOLD = 0xffffcf33, PANEL = 0xff2a1d38;
     final Handler ui = new Handler(Looper.getMainLooper());
     final Lib lib = new Lib();
@@ -60,7 +60,7 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
         fetch = new Fetch(this);
         mine = new Mine(this);
 if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.edit().remove("music").commit(); } // 只做一次：1.6、1.7 關掉的音量
-        if (sp.contains("hush")) { am.setStreamVolume(3, sp.getInt("hush", 0), 0); sp.edit().remove("hush").commit(); } // 上次準備到一半就結束，音量先還原
+        test = new SoundTest(this); test.restore(); // 上次準備到一半就結束，音量先還原
         gainNow(); deck.vol = want;
         den = getResources().getDisplayMetrics().density;
         http = new Http(this); http.start(); guard();
@@ -185,7 +185,8 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
         if (deck.on) return;
         deck.on = true; am.requestAudioFocus(null, CH, AudioManager.AUDIOFOCUS_GAIN); openTv(); deck.touch();
     }
-    void hide() { live.clear(); if (!deck.on) return; deck.on = false; closeTv(); am.abandonAudioFocus(null); }
+    SoundTest test;
+    void hide() { live.clear(); test.stop(); if (!deck.on) return; deck.on = false; closeTv(); am.abandonAudioFocus(null); }
 
     @Override public void onDestroy() {
         hide();
@@ -278,6 +279,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
     void flipNow() { sp.edit().putBoolean("flip", !sp.getBoolean("flip", true)).apply(); closeTv(); openTv(); }
 
     void closeTv() {
+        test.stop(); test.view = null;
         remember(); release(); OldCore.drop(); holder = null; token++;
         drop(); built = false;
     }
@@ -349,6 +351,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
     @Override public boolean has(String no) { return Mine.is(no) ? mine.files(no) != null : lib.find(no) != null; }
 
     @Override public void play(final Deck.Song s) {
+        if (test.on) return;
         release();
         final int tk = ++token;
         if (holder == null) return;
@@ -442,7 +445,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
     // ---------------- 手機指令 ----------------
     @Override public String handle(final String cmd, final Map<String, String> p) {
         if (cmd.equals("test_crash") && new File("/data/local/tmp/ktvmeter").exists()) ui.post(new Runnable() { public void run() { throw new IllegalStateException("測試當機"); } }); // 只有測試機有這個檔案
-        FutureTask<String> f = new FutureTask<>(new Callable<String>() { public String call() { return deck.handle(cmd, p); } });
+        FutureTask<String> f = new FutureTask<>(new Callable<String>() { public String call() { return cmd.equals("sound_test") ? test.cmd(p) : deck.handle(cmd, p); } });
         ui.post(f);
         try { return f.get(3, TimeUnit.SECONDS); } catch (Exception e) { log("指令 " + cmd + " 失敗 " + e); return Deck.bad("主機忙碌中，請再試一次"); }
     }
@@ -510,14 +513,14 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
         });
         row(r, 80, playB = key("暫停", PINK, 2), key("切歌", 0xffb3261e, 1), vocalB = key("伴唱", 0xff1f8a5b, 6), key("重唱", PANEL, 10));
         row(r, 56, key("原唱伴唱相反", PANEL, 20), bt("電視主機對調", PANEL, new View.OnClickListener() { public void onClick(View v) { ui.post(new Runnable() { public void run() { flipNow(); } }); } }),
-            bt("回原廠軟體", PANEL, new View.OnClickListener() { public void onClick(View v) { vendor(); } }), bt("結束播放器", PANEL, new View.OnClickListener() { public void onClick(View v) { quit(); } }),
+            bt("回原廠軟體", PANEL, new View.OnClickListener() { public void onClick(View v) { vendor(); } }), bt("聲音測試", 0xff1f8a5b, new View.OnClickListener() { public void onClick(View v) { test.start(); } }), bt("結束播放器", PANEL, new View.OnClickListener() { public void onClick(View v) { quit(); } }),
             bt("關機", 0xffb3261e, new View.OnClickListener() { long at; public void onClick(final View v) {
                 if (System.currentTimeMillis() - at < 5000) { power(); return; }
                 at = System.currentTimeMillis(); ((Button) v).setText("再按一次：到原廠關機"); ((Button) v).setTextSize(15);
                 v.postDelayed(new Runnable() { public void run() { ((Button) v).setText("關機"); ((Button) v).setTextSize(20); } }, 5000);
             } }));
         inline.setVisibility(View.GONE);
-        return r;
+        FrameLayout f = new FrameLayout(c); f.addView(r, new FrameLayout.LayoutParams(-1, -1)); f.addView(test.build(c, den), new FrameLayout.LayoutParams(-1, -1)); return f;
     }
 
     static final ComponentName VENDOR = new ComponentName("com.player.boxplayer.karaok", "com.player.boxplayer.karaok.MainActivity");

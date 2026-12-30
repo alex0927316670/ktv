@@ -49,7 +49,8 @@ class NewCore implements Core, Player.Listener {
         }
     }
 
-    NewCore(Context c, Ear e) {
+    NewCore(Context c, Ear e) { this(c, e, 3); }
+    NewCore(Context c, Ear e, int stream) {
         ear = e;
         DefaultRenderersFactory f = new DefaultRenderersFactory(c) {
             @Override protected AudioSink buildAudioSink(Context x, boolean fl, boolean params, boolean off) {
@@ -60,6 +61,7 @@ class NewCore implements Core, Player.Listener {
         /* 主機記憶體只有 1GB：只預讀幾秒 */
         LoadControl l = new DefaultLoadControl.Builder().setBufferDurationsMs(4000, 8000, 300, 600).setTargetBufferBytes(10 << 20).setPrioritizeTimeOverSizeThresholds(false).build();
         p = new ExoPlayer.Builder(c, f).setLoadControl(l).build(); p.addListener(this);
+        if (stream != 3) p.setAudioAttributes(new AudioAttributes.Builder().setUsage(stream == 4 ? C.USAGE_ALARM : stream == 1 ? C.USAGE_ASSISTANCE_SONIFICATION : stream == 5 ? C.USAGE_NOTIFICATION : C.USAGE_VOICE_COMMUNICATION).build(), false);
     }
     boolean plain, pair;
     com.google.android.exoplayer2.source.MediaSource src(String f) { return new ProgressiveMediaSource.Factory(new FileDataSource.Factory()).createMediaSource(MediaItem.fromUri(Uri.fromFile(new File(f)))); }

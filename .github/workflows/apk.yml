@@ -1,7 +1,7 @@
 name: 編譯播放器 App
 on:
   push:
-    branches: [player-app]
+    branches: [player-app, player-test]
 concurrency: {group: player, cancel-in-progress: true}
 permissions:
   contents: write
@@ -51,7 +51,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with: { api-level: 24, arch: x86, script: bash test/smoke.sh }
       - run: |
-          cd out && git init -q -b player-app-build
+          cd out && git init -q -b ${{ github.ref_name }}-build
           git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
           git add -A && git commit -qm "編譯結果 ${GITHUB_SHA::7}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" player-app-build
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ${{ github.ref_name }}-build

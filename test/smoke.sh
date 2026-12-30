@@ -29,6 +29,14 @@ echo "點沒下載的歌"; S send_song "{$O,\"songid\":\"7777777\",\"song_name\"
 echo "原廠自己關掉"; adb shell setprop app.ktv.lcdprimary false; sleep 5; st; echo "原廠回來"; adb shell setprop app.ktv.lcdprimary true; sleep 5; st; adb shell setprop app.ktv.lcdprimary false; sleep 4
 echo "手機叫出"; adb shell am force-stop tw.home.ktvplayer; adb shell setprop app.ktv.lcdprimary true; adb shell am startservice -n tw.home.ktvplayer/.PlayerService --ez boot true; sleep 5; S open '{"x":"1"}'; sleep 4; st; V; adb shell setprop app.ktv.lcdprimary false
 echo "從圖示打開"; adb shell am force-stop tw.home.ktvplayer; adb shell am start -n tw.home.ktvplayer/.Screen; sleep 5; st
+echo "== 聲音測試"; FT=0; ct() { if [ "$2" = 1 ]; then echo "通過：$1"; else echo "沒過：$1"; FT=$((FT+1)); fi; }
+adb shell am force-stop tw.home.ktvplayer; adb shell am start -n tw.home.ktvplayer/.Screen; sleep 9; T() { S sound_test "{\"x\":\"$1\"}"; }; tv() { T "" | grep -oE "\"$1\":[a-z0-9-]+" | cut -d: -f2; }
+M0=$(tv music); echo "音量 $M0"; T start; sleep 5; T ""; adb exec-out screencap -p > /tmp/shot-t1.png
+ct "媒體靜音，另一條聲道有音量" $([ "$(tv music)" = 0 ] && [ "$(tv mine)" -gt 0 ] && echo 1); P1=$(tv pos); sleep 2; ct "舊核心有在播" $([ "$(tv pos)" -gt "$P1" ] && echo 1)
+adb shell dumpsys media.audio_flinger | grep -A6 -iE "Tracks of|active" | head -20; T no; sleep 4; ct "沒聲音會換下一條" $([ "$(tv way)" -ge 1 ] && echo 1); T yes; sleep 4; T up; sleep 2; T yes; sleep 5; T ""; ct "新核心有在播" $([ "$(tv step)" = 2 ] && [ "$(tv pos)" -gt 45000 ] && echo 1)
+T yes; sleep 4; T ""; adb exec-out screencap -p > /tmp/shot-t4.png; T yes; sleep 2; T ""; ct "測完音量還原" $([ "$(tv music)" = "$M0" ] && [ "$(tv on)" = false ] && echo 1)
+T start; sleep 4; adb shell kill -9 $(adb shell "ps | grep 'tw.home.ktvplayer$'" | awk '{print $2}' | tr -d '\r'); sleep 7; T ""; ct "測到一半被關掉，音量也還原" $([ "$(tv music)" = "$M0" ] && echo 1)
+curl -s http://127.0.0.1:8898/log | grep 聲音測試; echo "聲音測試沒過：$FT"
 echo "== 3.0 被關掉自己回來"; adb shell setprop app.ktv.lcdprimary false; adb shell am force-stop tw.home.ktvplayer; adb shell am start -n tw.home.ktvplayer/.Screen; sleep 7
 G() { st | grep -oE "\"$1\":\"?[^,\"]*" | head -1 | sed 's/.*://; s/"//'; }
 pid() { adb shell "ps | grep ' $1\$'" | awk '{print $2}' | tr -d '\r' | head -1; }
@@ -54,4 +62,4 @@ echo "== 播放器紀錄"; curl -s http://127.0.0.1:8898/log
 echo "== 記憶體"; adb shell dumpsys meminfo tw.home.ktvplayer | grep -E "TOTAL|Native Heap|Dalvik Heap" | head -4
 echo "== 當機"; adb logcat -d | grep -E "FATAL|AndroidRuntime|tombstone" | head -20
 adb logcat -d | grep -A25 "Playback error" | head -40
-[ "$FAILS" = 0 ]
+[ "$FAILS" = 0 ] && [ "$FT" = 0 ]
