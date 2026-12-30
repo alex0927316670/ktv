@@ -11,10 +11,10 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           gh release download ktv-maker-tmp -p KTVMaker.exe
-          mkdir "E x\KTV12parts" | out-null
-          bash -c 'split -b 24000000 -d -a 2 KTVMaker.exe "E x/KTV12parts/KTV12.part"'
+          mkdir "E x\KTV13parts" | out-null
+          bash -c 'split -b 24000000 -d -a 2 KTVMaker.exe "E x/KTV13parts/KTV13.part"'
           copy *.bat "E x"
           $b=(gci "E x\*.bat")[0].FullName
           cmd /c "`"$b`""
           "exit $LASTEXITCODE"; sleep 5; gci -r "E x" | select FullName,Length | ft -auto; gps | ? Name -like 'KTV*' | select Name
-          mkdir "E x\KTV12parts" -force | out-null; copy *.bat "E x"; "x" | cmd /c "`"$b`""; "missing parts exit $LASTEXITCODE"
+          mkdir "E x\KTV13parts" -force | out-null; copy *.bat "E x"; "x" | cmd /c "`"$b`""; "missing parts exit $LASTEXITCODE"
