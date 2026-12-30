@@ -118,6 +118,12 @@ def oldsub(src):
     r=subs.oldtext(a) if len(a)>=8 else None
     return None if r is None else r[0]
 
+def grab(args,o):
+    """用 ffmpeg 做一個小檔（縮圖、試聽），做完才改名"""
+    t=o+'.t';r=subprocess.run([ffmpeg(),'-y','-v','error']+args+[t],capture_output=True,stdin=subprocess.DEVNULL,**NOWIN)
+    if r.returncode or not os.path.exists(t) or not os.path.getsize(t):raise Bad('讀不到這支影片')
+    os.replace(t,o);return o
+
 def split(src,i,karaoke,voice,work,remover,cb,stop,log=print):
     """去人聲。結果留在 work，重新輸出時直接拿來用：k.f32＝伴奏、v.npy＝人聲 16k、p.wav＝試聽"""
     kf,vf,pv=(os.path.join(work,n) for n in('k.f32','v.npy','p.wav'))

@@ -1,6 +1,7 @@
 """和主機上的 KTV 播放器說話：看歌單、傳歌、改名、刪除（只走家裡的網路）"""
 import http.client,json,os,re,urllib.parse
 PORT=int(os.environ.get('KTVM_PORT','8898'))
+EXT=('.mp4','.m4v','.mkv','.webm','.mov','.ts','.mpg','.mpeg','.avi') # 主機收得下的檔案
 LANG=[('1','國語'),('3','台語'),('2','粵語'),('4','英語'),('5','日語'),('6','韓語')]
 class Err(Exception):pass
 OFF='連不到主機，請確認主機開著、KTV 播放器在執行'
@@ -36,8 +37,8 @@ class Host:
         finally:c.close()
     def set(s,x,name,singer,lang):return s.cmd('mine_set',{'no':x['no'],'name':name,'singer':singer,'lang':lang,'lr':1 if x.get('lr') else 0,'py':initials(name)})
     def delete(s,no):return s.cmd('mine_del',{'songid':no})
-    def send(s,f,name,singer,lang,cb,stop):
-        n=os.path.getsize(f);q=urllib.parse.urlencode({'name':name,'singer':singer,'lang':lang,'kind':'a','ext':os.path.splitext(f)[1][1:].lower(),'py':initials(name)});c=s.con(60);d=0
+    def send(s,f,name,singer,lang,cb,stop,kind='a'):
+        n=os.path.getsize(f);q=urllib.parse.urlencode({'name':name,'singer':singer,'lang':lang,'kind':kind,'ext':os.path.splitext(f)[1][1:].lower(),'py':initials(name)});c=s.con(60);d=0
         try:
             c.putrequest('POST','/mine_up?'+q);c.putheader('Origin',f'http://{s.ip}:{PORT}');c.putheader('Content-Type','application/octet-stream');c.putheader('Content-Length',str(n));c.endheaders()
             with open(f,'rb') as h:

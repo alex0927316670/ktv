@@ -12,11 +12,14 @@ class A(BaseHTTPRequestHandler):
         if u.path=='/mine_up':
             q=dict(urllib.parse.parse_qsl(u.query));d=0
             while d<n:d+=len(s.rfile.read(min(65536,n-d)));time.sleep(.1)
-            S.append({'no':f'my{len(S)}','name':q['name'],'singer':q.get('singer',''),'lang':q['lang'],'py':q['py'],'size':n,'t':time.time()*1000,'a':True,'b':False,'lr':False,'warn':''});return s.out({'status':200,'message':'ok','warn':''})
+            k=q['kind'];w=next((x for x in S if x['name'].lower()==q['name'].lower() and x['singer'].lower()==q.get('singer','').lower() and not x[k]),None) # 跟主機一樣：同名又還沒有這一種的，合成一首
+            if w:w[k]=True;w['size']+=n
+            else:S.append({'no':f'my{int(time.time()*1000)}','name':q['name'],'singer':q.get('singer',''),'lang':q['lang'],'py':q['py'],'size':n,'t':time.time()*1000,'a':k=='a','b':k=='b','lr':False,'warn':''})
+            return s.out({'status':200,'message':'ok','warn':''})
         p=json.loads(s.rfile.read(n))
         if u.path=='/mine_set':
             for x in S:
-                if x['no']==p['no']:x.update(name=p['name'],singer=p['singer'],lang=p['lang'],py=p['py'])
+                if x['no']==p['no']:x.update(name=p['name'],singer=p['singer'],lang=p['lang'],py=p['py'],lr=bool(p.get('lr')))
         else:S[:]=[x for x in S if x['no']!=p['songid']]
         s.out({'status':200,'message':'ok'})
 ThreadingHTTPServer(('127.0.0.1',8898),A).serve_forever()

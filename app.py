@@ -1,11 +1,12 @@
-"""KTV 伴唱製作機 1.2：視窗用 Windows 內建的網頁元件畫（ui.html），這裡負責做事"""
+"""KTV 伴唱製作機 1.3：視窗用 Windows 內建的網頁元件畫（ui.html），這裡負責做事"""
 import os,sys,threading,queue,time,tempfile,re,traceback,json,hashlib,shutil,secrets,urllib.parse,mimetypes
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 import engine as E
 import host as H
 import align as A
 import subs as S
-VER='1.2'
+VER='1.3'
+JOB={'ks':'去人聲＋加字幕','k':'只去人聲','s':'只加字幕','a':'不用製作（已經做好的影片）','b':'不用製作（這是伴唱版）'}
 HOME=os.environ.get('APPDATA') or os.path.expanduser('~');CONF=os.path.join(HOME,'KTVMaker.json')
 CACHE=os.path.join(os.environ.get('LOCALAPPDATA') or tempfile.gettempdir(),'KTVMaker','work')
 LN=dict(H.LANG);LK={v:k for k,v in H.LANG}
@@ -23,8 +24,11 @@ def conf():
         with open(CONF,encoding='utf-8') as f:return json.load(f)
     except (OSError,ValueError):return {}
 def parse(f):
-    b=os.path.splitext(os.path.basename(f))[0];p=[x.strip() for x in re.sub(r'[－–—＿_]','-',b).split('-') if x.strip()]
-    return (p[0],'-'.join(p[1:])) if p else (b,'')
+    """檔名「歌名-歌手-伴唱」→ 歌名、歌手、是不是伴唱版"""
+    b=os.path.splitext(os.path.basename(f))[0];p=[x.strip() for x in re.sub(r'[－–—＿_]','-',b).split('-') if x.strip()];k=False
+    if len(p)>1 and re.fullmatch(r'伴唱|伴奏|卡拉OK|KTV|karaoke|off ?vocal|instrumental',p[-1],re.I):k=True;p.pop()
+    elif len(p)>1 and re.fullmatch(r'原唱|MV',p[-1],re.I):p.pop()
+    return (p[0],'-'.join(p[1:]),k) if p else (b,'',k)
 def guess(t):
     """依歌詞或歌名猜語言"""
     k=sum(A.kana(c) for c in t);h=sum('\uac00'<=c<='\ud7a3' for c in t);z=sum(A.cjk(c) for c in t);e=sum(c.isascii() and c.isalpha() for c in t)
@@ -40,29 +44,35 @@ def key(t):
 class Row:
     n=0
     def __init__(s,app,f,name=None):
-        Row.n+=1;s.i=Row.n;s.f=f;s.src=name or f;a,b=parse(s.src);s.name=a;s.singer=b;s.k=app.d['k'];s.s=app.d['s'];s.lang=guess(a);s.langset=False
+        Row.n+=1;s.i=Row.n;s.f=f;s.src=name or f;a,b,k=parse(s.src);s.name=a;s.singer=b;s.job='b' if k else app.d['job'];s.at=0;s.touch=False;s.lang=guess(a);s.langset=False
         s.raw='';s.kind='';s.st='wait';s.p=0;s.txt='等待';s.out='';s.sent=False;s.up=None;s.lines=None;s.o=dict(app.d['o']);s.box=None;s.dirty=False;s.ver=0
-        try:st=os.stat(f);k=f'{os.path.abspath(f)}|{st.st_size}|{st.st_mtime_ns}'
-        except OSError:k=f
+        try:st=os.stat(f);s.sz=st.st_size;k=f'{os.path.abspath(f)}|{st.st_size}|{st.st_mtime_ns}'
+        except OSError:k=f;s.sz=0
         s.w=os.path.join(CACHE,hashlib.sha1(k.encode('utf-8','replace')).hexdigest()[:20])
+    k=property(lambda s:s.job in('ks','k'));s=property(lambda s:s.job in('ks','s'))
+    make=property(lambda s:s.k or s.s or os.path.splitext(s.f)[1].lower() not in H.EXT) # 主機收不下的格式要先轉檔
+    ready=property(lambda s:s.st=='ok' or not s.make)
+    file=property(lambda s:s.out if s.make else s.f)
+    def sing(s):
+        if s.job=='k':s.job='ks' # 放了歌詞就是要加字幕
     def lyr(s,raw):
         L=A.lrc(raw)
         if not L:raise E.Bad('這個檔案裡沒有歌詞')
         s.raw=raw;s.kind='動態歌詞' if L[0][0] is not None else '純文字歌詞';s.lines=None
         if not s.langset:s.lang=guess(raw if any(units for units in L) else s.name)
         if s.st in('ok','bad'):s.st='wait';s.txt='等待'
-    def view(s):return {'i':s.i,'n':s.name,'g':s.singer,'l':s.lang,'s':s.s,'k':s.k,'ly':s.kind,'st':s.st,'p':s.p,'txt':s.txt,'sent':s.sent,'up':s.up is not None,'pv':s.st=='ok' and os.path.exists(os.path.join(s.w,'p.wav')),'ed':bool(s.lines),'dirty':s.dirty,'ver':s.ver}
+    def view(s):return {'i':s.i,'n':s.name,'g':s.singer,'l':s.lang,'job':s.job,'sub':s.s,'mk':s.make,'sz':s.sz,'two':s.k and s.st=='ok','at':s.at,'ly':s.kind,'st':s.st,'p':s.p,'txt':s.txt,'sent':s.sent,'up':s.up is not None,'pv':s.st=='ok' and os.path.exists(os.path.join(s.w,'p.wav')),'ed':bool(s.lines),'dirty':s.dirty,'ver':s.ver}
 
 class App:
     def __init__(s):
         c=conf();s.lock=threading.RLock();s.rows=[];s.busy=False;s.cancel=False;s.closing=False;s.rem=None;s.voice=None;s.dev='';s.msg=['',0];s.window=None;s.drops=0
-        s.ip=c.get('ip') or '192.168.10.124';s.host=H.Host(s.ip);s.link=None;s.songs=[];s.free=0;s.herr='';s.folder='';s.auto=bool(c.get('auto'));s.rep=c.get('rep',True)
-        o={**S.DF,**{k:v for k,v in (c.get('o') or {}).items() if k in S.DF}};s.d={'k':c.get('k',True),'s':c.get('s',True),'o':o};s.jobs=queue.Queue();s.sendq=queue.Queue()
+        s.ip=c.get('ip') or '192.168.10.124';s.host=H.Host(s.ip);s.link=None;s.songs=[];s.free=0;s.herr='';s.folder=c.get('folder') or ''
+        o={**S.DF,**{k:v for k,v in (c.get('o') or {}).items() if k in S.DF}};s.d={'job':c['job'] if c.get('job') in JOB else 'ks','o':o};s.jobs=queue.Queue();s.sendq=queue.Queue()
         for f in(s.worker,s.sender,s.poll,s.prune):threading.Thread(target=f,daemon=True).start()
     def say(s,t):s.msg=[t,s.msg[1]+1]
     def save(s):
         try:
-            with open(CONF,'w',encoding='utf-8') as f:json.dump({'ip':s.ip,'auto':s.auto,'rep':s.rep,**s.d},f)
+            with open(CONF,'w',encoding='utf-8') as f:json.dump({'ip':s.ip,'folder':s.folder,**s.d},f)
         except OSError as e:log(e)
     def prune(s):
         """去人聲的結果留著，重新輸出才快；只留最近 15 首"""
@@ -95,7 +105,7 @@ class App:
             if not m:lost.append(os.path.basename(nm or f));continue
             try:
                 with open(f,'rb') as h:raw=A.text(h.read(2000000))
-                for x in m:x.lyr(raw);x.s=True;done.add(x.i)
+                for x in m:x.lyr(raw);x.sing();done.add(x.i)
             except (E.Bad,OSError) as e:s.say(f'{os.path.basename(nm or f)}：{e}')
         # 影片在、歌詞也在同一個資料夾：自動配對
         for x in s.rows:
@@ -136,7 +146,6 @@ class App:
             except E.Bad as e:log(f'{x.f} {e}');x.st='bad';x.txt=str(e)
             except Exception as e:log(traceback.format_exc());x.st='bad';x.txt='空間不夠' if getattr(e,'errno',0)==28 else '出錯了：'+str(e)[:80]
             s.busy=False
-            if x.st=='ok' and mode!='align' and s.auto and not x.sent:s.send([x])
     def one(s,x,mode,t):
         i=E.check(x.f);os.makedirs(x.w,exist_ok=True);os.utime(x.w);kar=x.k and not i['two'];sub=x.s and bool(x.kind);need=sub and (x.lines is None or mode=='align');stop=lambda:s.cancel or s.closing
         have=os.path.exists(os.path.join(x.w,'k.f32')) and os.path.exists(os.path.join(x.w,'v.npy'));a=0 if have or not (kar or need) else .6;b=.12 if need else 0
@@ -157,13 +166,13 @@ class App:
             x.lines=S.split(r,x.o['fs']);x.ver+=1;log(f"對時 {x.name} {len(r)} 句，沒把握 {sum(l['w'] and l['s'] for l in r)}，沒唱到 {sum(not l['s'] for l in r)}，動態歌詞差 {off}")
             if x.box is None:
                 f(1,'找原有字幕');q=E.oldsub(x.f);x.box=q or 0
-                if q:x.o['bx']=True;x.o['btp']=int(max(50,min(90,q-3)))
+                if q and not x.touch:x.o['bx']=True;x.o['btp']=int(max(50,min(90,q-3)))
             if stop():raise E.Stop()
         if mode=='align':x.st='ok' if x.out else 'wait';x.p=0;x.dirty=True;x.txt='已重新對時，按「重新輸出」才會存進影片' if x.out else '已重新對時';s.say('已重新對時');return
         d=s.dest(x);os.makedirs(d,exist_ok=True);o=x.out if x.out and mode=='again' and os.path.dirname(x.out)==d and os.path.basename(x.out)==(E.clean(x.name)+('-'+E.clean(x.singer) if E.clean(x.singer) else ''))+'.mp4' else E.outname(d,x.name,x.singer,x.f)
         E.write(x.f,o,i,kar,x.w,cb(a+b,1),stop,{'lines':[dict(l) for l in x.lines],'o':dict(x.o),'name':x.name,'singer':x.singer} if sub else None)
-        x.out=o;x.dirty=False;x.sent=False;x.st='ok';x.p=1;e=int(time.time()-t);w=sum(bool(l.get('w')) and l.get('s',True) for l in x.lines or []) if sub else 0;log(f'{x.f} -> {o} {e} 秒')
-        x.txt=(f'完成，花了 {e//60} 分 {e%60} 秒' if e>59 else f'完成，花了 {e} 秒')+(f'。有 {w} 句沒把握，請按「微調字幕」聽一下' if w else '')
+        x.out=o;x.dirty=False;x.sent=False;x.at+=1;x.st='ok';x.p=1;e=int(time.time()-t);w=sum(bool(l.get('w')) and l.get('s',True) for l in x.lines or []) if sub else 0;log(f'{x.f} -> {o} {e} 秒')
+        x.txt=(f'完成，花了 {e//60} 分 {e%60} 秒' if e>59 else f'完成，花了 {e} 秒')+(f'。有 {w} 句沒把握，請先聽這幾句' if w else '')
     # ---- 主機 ----
     def load(s):
         h=s.host
@@ -175,31 +184,42 @@ class App:
             if j:s.songs=j['songs'];s.free=j.get('free',0)
     def poll(s):
         while True:s.load();time.sleep(15)
-    def send(s,L):
+    def send(s,L,rep={}):
         for x in L:
-            if x.st!='ok' or x.up is not None or not x.out:continue
-            x.up=0;x.p=0;x.txt='等待傳到主機';s.sendq.put(x)
+            if not x.ready or x.up is not None or not x.file:continue
+            x.up=0;x.p=0;x.txt='等待傳到主機';s.sendq.put((x,bool(rep.get(x.i,True))))
     def sender(s):
         while True:
-            x=s.sendq.get();n,g=x.name.strip(),x.singer.strip()
+            x,rep=s.sendq.get();kind='b' if x.job=='b' else 'a';n,g=x.name.strip(),x.singer.strip()
             def cb(p):x.p=p;x.txt=f'傳到主機 {p*100:.0f}%' if p<1 else '主機存檔中…'
             try:
-                if not os.path.exists(x.out):raise H.Err('成品檔案不見了')
+                if not os.path.exists(x.file):raise H.Err('影片檔案不見了')
                 same=lambda y:y['name'].strip().lower()==n.lower() and y['singer'].strip().lower()==g.lower()
-                old=[y['no'] for y in s.host.songs()['songs'] if same(y)] if s.rep else []
-                j=s.host.send(x.out,n,g,LK[x.lang],cb,lambda:s.closing)
+                hs=[y for y in s.host.songs()['songs'] if same(y)];join=any(not y.get(kind) for y in hs)
+                # 主機會把同名的原唱版和伴唱版合成一首，那一首不能刪
+                old=[y['no'] for y in hs if y.get(kind)] if rep and not join else []
+                if kind=='b' and rep and any(y.get('a') and y.get('b') for y in hs):raise H.Err('主機上那首已經有伴唱版了。要換的話，請先到「主機上的歌」刪掉它')
+                j=s.host.send(x.file,n,g,LK[x.lang],cb,lambda:s.closing,kind)
                 if j:
                     left=0
                     for no in old: # 新的傳好了才刪舊的
                         try:s.host.delete(no)
                         except H.Err as e:left+=1;log(f'刪舊的 {n} {e}')
                     x.sent=True;w=j.get('warn') or '';log(f'傳到主機 {n} {g}，取代 {len(old)-left}')
-                    x.txt='已傳到主機'+('，已取代舊的' if old and not left else '')+('，但舊的那首正在播或在已點裡，沒刪掉' if left else '')+('，但'+w if w else '')
+                    x.txt='已傳到主機'+('，和主機上同名的那首合成一首了' if join else '')+('，已取代舊的' if old and not left else '')+('，但舊的那首正在播或在已點裡，沒刪掉' if left else '')+('，但'+w if w else '')
             except H.Err as e:log(f'傳到主機失敗 {n} {e}');x.txt='沒傳成：'+str(e)
             except Exception as e:log(traceback.format_exc());x.txt='沒傳成：'+str(e)[:80]
             x.up=None;s.load()
+    def sample(s,x):
+        """還沒對時：先排出大概的時間，只用來看字幕的樣子"""
+        if not x.raw:return []
+        L=A.lrc(x.raw);out=[]
+        for k,(t,w) in enumerate(L):
+            a=8+k*4+(k//8)*8 if t is None else max(0,t);n=L[k+1][0] if k+1<len(L) and L[k+1][0] is not None else a+3.6
+            b=a+max(.8,min(6,n-a-.1));out.append({'t':w,'a':a,'b':b,'u':S.spread(w,a,b),'w':False,'s':True,'d':0})
+        return S.split(out,x.o['fs'])
     # ---- 視窗送來的指令 ----
-    def state(s):return {'rows':[x.view() for x in s.rows],'busy':s.busy or not s.jobs.empty(),'dev':s.dev,'msg':s.msg,'d':s.d,'auto':s.auto,'rep':s.rep,'folder':s.folder,'ip':s.ip,'link':s.link,'herr':s.herr,'songs':s.songs,'free':s.free,'drops':s.drops,'langs':[n for _,n in H.LANG],'ver':VER}
+    def state(s):return {'rows':[x.view() for x in s.rows],'busy':s.busy or not s.jobs.empty(),'dev':s.dev,'msg':s.msg,'d':s.d,'folder':s.folder,'ip':s.ip,'link':s.link,'herr':s.herr,'songs':s.songs,'free':s.free,'drops':s.drops,'langs':[n for _,n in H.LANG],'ver':VER}
     def dialog(s,kind,**k):
         import webview
         if not s.window:raise E.Bad('請把檔案拖進來')
@@ -211,21 +231,22 @@ class App:
         elif c=='paths':s.add(p['f'])
         elif c=='folder':
             f=s.dialog('folder')
-            if f:s.folder=f[0]
+            if f:s.folder=f[0];s.save()
         elif c=='opt':
-            if p['k'] in('auto','rep'):setattr(s,p['k'],bool(p['v']))
-            else:
-                s.d[p['k']]=bool(p['v'])
-                for x in s.rows:
-                    if x.st in('wait','bad'):setattr(x,p['k'],bool(p['v']))
+            if p['k']!='job' or p['v'] not in JOB:raise E.Bad('沒有這個選項')
+            s.d['job']=p['v']
+            for x in s.rows:
+                if x.st in('wait','bad') and x.up is None and not x.sent and x.job!='b':x.job=p['v'];x.st='wait';x.txt='等待'
             s.save()
         elif c=='set':
-            x=s.row(p['i']);k={'n':'name','g':'singer','l':'lang','s':'s','k':'k'}[p['k']]
+            x=s.row(p['i']);k={'n':'name','g':'singer','l':'lang','job':'job'}[p['k']]
             if x.st in('run','queue') or x.up is not None:raise E.Bad('這首正在處理，等一下再改')
             if k=='lang':
                 if p['v'] not in LK:raise E.Bad('沒有這個語言')
                 x.langset=True
-            if k in('s','k') and x.st=='ok' and getattr(x,k)!=p['v']:x.st='wait';x.txt='等待'
+            if k=='job':
+                if p['v'] not in JOB:raise E.Bad('沒有這個選項')
+                if x.job!=p['v']:x.st='wait';x.txt='等待';x.p=0;x.dirty=x.sent=False
             if k in('name','singer') and x.st=='ok' and x.o['tt'] and x.s and x.lines:x.dirty=True
             setattr(x,k,p['v'])
             if x.sent and k in('name','singer','lang'):x.sent=False;x.txt='改過了，要再傳一次到主機'
@@ -237,23 +258,23 @@ class App:
             x=s.row(p['i'])
             if x.st=='run' or x.up is not None:raise E.Bad('這首正在處理，先按停止')
             s.rows.remove(x)
-        elif c=='clear':s.rows=[x for x in s.rows if x.st!='ok' or x.up is not None or x.dirty]
+        elif c=='clear':s.rows=[x for x in s.rows if not x.sent or x.up is not None or x.dirty]
         elif c=='lyrfile':
             f=s.dialog('open',file_types=('歌詞 (*.lrc;*.txt)','所有檔案 (*.*)'))
             if f:
                 with open(f[0],'rb') as h:s.row(p['i']).lyr(A.text(h.read(2000000)))
-                s.row(p['i']).s=True
+                s.row(p['i']).sing()
         elif c=='lyrtext':
             x=s.row(p['i'])
             if x.st in('run','queue'):raise E.Bad('這首正在處理，等一下再改')
-            out=x.out;ed=x.lines is not None;x.lyr(p['t']);x.s=True
+            out=x.out;ed=x.lines is not None;x.lyr(p['t']);x.sing()
             if ed and p.get('go'):x.out=out;s.start([x],'align')
         elif c=='start':
-            L=[x for x in s.rows if x.st in('wait','bad')]
+            L=[x for x in s.rows if x.make and x.st in('wait','bad')]
             if not L:raise E.Bad('沒有要製作的歌')
             if any(not E.clean(x.name) for x in L):raise E.Bad('有歌名是空白的，請先填好')
             q=[x for x in L if x.s and not x.kind]
-            if q:raise E.Bad(f'「{q[0].name}」還沒放歌詞。放好歌詞，或取消加字幕')
+            if q:raise E.Bad(f'「{q[0].name}」還沒放歌詞。放好歌詞，或把「要做什麼」改成不加字幕')
             s.start(L)
         elif c=='stop':s.cancel=True
         elif c=='again':
@@ -266,28 +287,39 @@ class App:
             if x.st in('run','queue'):raise E.Bad('這首正在處理')
             s.start([x],'align')
         elif c=='edit':
-            x=s.row(p['i']);return {'lines':x.lines or [],'o':x.o,'n':x.name,'g':x.singer,'ver':x.ver,'st':x.st,'raw':x.raw,'box':x.box}
+            x=s.row(p['i']);made=x.lines is not None;return {'lines':x.lines if made else s.sample(x),'made':made,'job':x.job,'o':x.o,'n':x.name,'g':x.singer,'ver':x.ver,'st':x.st,'raw':x.raw,'box':x.box}
         elif c=='save':
             x=s.row(p['i'])
             if x.st in('run','queue') or p['ver']!=x.ver:raise E.Bad('這首正在處理，剛才的修改沒有存到')
+            if p['o'].get('bx')!=x.o['bx'] or p['o'].get('btp')!=x.o['btp']:x.touch=True
             x.o={**x.o,**{k:type(S.DF[k])(v) if not isinstance(S.DF[k],float) else float(v) for k,v in p['o'].items() if k in S.DF}}
             if x.lines is not None and p.get('lines') is not None:x.lines=[{'t':str(l['t']),'a':float(l['a']),'b':float(l['b']),'u':l['u'],'w':bool(l.get('w')),'s':bool(l.get('s',True)),'d':float(l.get('d',0))} for l in p['lines']]
-            x.dirty=x.dirty or x.st=='ok'
+            x.dirty=x.dirty or x.st=='ok';x.sent=x.sent and not x.dirty
+        elif c=='all':
+            x=s.row(p['i'])
+            for y in s.rows:
+                if y is not x and y.st not in('run','queue') and y.up is None:
+                    y.o={**x.o,'bx':y.o['bx'],'btp':y.o['btp']}
+                    if y.st=='ok' and y.s:y.dirty=True;y.sent=False
         elif c=='retext':l=p['l'];return {'u':S.retext(l,p['t'])}
         elif c=='default':s.d['o']={**s.d['o'],**{k:v for k,v in p['o'].items() if k in S.DF and k not in('bx','btp')}};s.save()
         elif c=='detect':
-            x=s.row(p['i']);q=E.oldsub(x.f);x.box=q or 0;return {'top':q}
+            x=s.row(p['i'])
+            if p.get('auto') and x.box is not None:return {'top':x.box,'o':None}
+            q=E.oldsub(x.f);x.box=q or 0
+            if p.get('auto') and q and not x.touch and x.st not in('run','queue'):x.o={**x.o,'bx':True,'btp':int(max(50,min(90,q-3)))};return {'top':q,'o':{'bx':True,'btp':x.o['btp']}}
+            return {'top':q,'o':None}
         elif c=='open':
             d=[s.dest(x) for x in s.rows if x.out]
             if not d or not os.path.isdir(d[-1]):raise E.Bad('還沒有做好的影片')
             os.startfile(d[-1])
         elif c=='send':
-            L=[s.row(p['i'])] if p.get('i') else [x for x in s.rows if x.st=='ok' and not x.sent]
+            rep={int(z['i']):bool(z['rep']) for z in p['L']};L=[s.row(i) for i in rep]
             if any(not E.clean(x.name) for x in L):raise E.Bad('有歌名是空白的，請先填好')
-            if p.get('i') and L[0].dirty:raise E.Bad('改過字幕還沒重新輸出，請先按「重新輸出」')
-            L=[x for x in L if not x.dirty]
-            if not L:raise E.Bad('沒有可以傳的歌（改過的要先重新輸出）')
-            s.send(L)
+            if any(x.dirty for x in L):raise E.Bad('有歌改過還沒重新輸出，請先按「重新輸出」')
+            L=[x for x in L if x.ready and not x.sent]
+            if not L:raise E.Bad('沒有可以傳的歌')
+            s.send(L,rep)
         elif c=='ip':
             a=re.sub(r'^https?://','',str(p['v']).strip()).split('/')[0].split(':')[0]
             if not H.okip(a):raise E.Bad('位址不對，要像 192.168.10.124')
@@ -297,7 +329,7 @@ class App:
             y=next((y for y in s.songs if y['no']==p['no']),None)
             if not y:raise E.Bad('主機上找不到這首，請重新整理')
             if not E.clean(p['n']):raise E.Bad('歌名不能空白')
-            s.host.set(y,p['n'].strip(),p['g'].strip(),LK[p['l']]);s.load()
+            y={**y,'lr':bool(p.get('lr',y.get('lr')))};s.host.set(y,p['n'].strip(),p['g'].strip(),LK[p['l']]);s.load()
         elif c=='hdel':s.host.delete(p['no']);s.load()
         else:raise E.Bad('不認得的指令')
         return s.state()
@@ -324,10 +356,19 @@ class Web(BaseHTTPRequestHandler):
             elif s.u=='/pv':s.file(os.path.join(s.app.row(s.q['i']).w,'p.wav'),'audio/wav')
             elif s.u=='/src':x=s.app.row(s.q['i']);s.file(x.f,mimetypes.guess_type(x.f)[0] or 'video/mp4')
             elif s.u=='/proxy':s.file(s.proxy(s.app.row(s.q['i'])),'video/mp4')
+            elif s.u=='/out':x=s.app.row(s.q['i']);s.file(x.file,'video/mp4')
+            elif s.u=='/kar':x=s.app.row(s.q['i']);s.file(s.small(x,f'kar{int(os.path.getmtime(x.out))}.m4a',['-i',x.out,'-map','0:a:1','-c','copy','-f','mp4']),'audio/mp4')
+            elif s.u=='/th':
+                x=s.app.row(s.q['i']);f=x.file or x.f
+                try:s.file(s.small(x,f'th{int(os.path.getmtime(f))}.jpg',['-ss',f"{E.probe(f)['dur']*.3:.2f}",'-i',f,'-frames:v','1','-vf','scale=320:-2','-f','mjpeg']),'image/jpeg')
+                except E.Bad:s.out(b'',code=404)
             else:s.out(b'',code=404)
         except (ConnectionError,TimeoutError):s.close_connection=True
         except Exception:log(traceback.format_exc());s.close_connection=True
     pl=threading.Lock()
+    def small(s,x,n,a):
+        with s.pl:
+            os.makedirs(x.w,exist_ok=True);o=os.path.join(x.w,n);return o if os.path.exists(o) else E.grab(a,o)
     def proxy(s,x):
         """視窗播不了的格式：轉一份小的來預覽"""
         import subprocess
@@ -387,7 +428,7 @@ def cli():
         import numpy as np
         i=E.check(src);w=tempfile.mkdtemp()
         with open(P[2],'rb') as f:raw=A.text(f.read())
-        n,g=parse(src);E.split(src,i,True,True,w,rm,lambda p,m:None,lambda:False);L,off=A.align(A.Model(),np.load(os.path.join(w,'v.npy')),A.lrc(raw),guess(raw));L=S.split(L);o=dict(S.DF);q=E.oldsub(src)
+        n,g,_=parse(src);E.split(src,i,True,True,w,rm,lambda p,m:None,lambda:False);L,off=A.align(A.Model(),np.load(os.path.join(w,'v.npy')),A.lrc(raw),guess(raw));L=S.split(L);o=dict(S.DF);q=E.oldsub(src)
         if q:o['bx']=True;o['btp']=int(q-3)
         E.write(src,dst,i,True,w,lambda p,m:None,lambda:False,{'lines':L,'o':o,'name':n,'singer':g});log(f"字幕 {sum(l['s'] for l in L)} 句，沒把握 {sum(l['s'] and l['w'] for l in L)}，原字幕 {q}")
     log(f'CLI 完成 {time.time()-t:.0f} 秒 {r[0].dev if r else ""}')
@@ -440,15 +481,20 @@ def shots(a,w):
             time.sleep(.3)
         return False
     try:
-        js=w.evaluate_js;ck('視窗有畫面',wait(lambda:js('!!window.READY'),40));a.add(sys.argv[k+2:]);G('1');ck('歌詞自動配對',any(x.kind for x in a.rows))
-        for x in a.rows:
-            if not x.kind:x.s=False
-        a.do('start',{});ck('做完',wait(lambda:not a.busy and a.jobs.empty() and all(x.st in('ok','bad') for x in a.rows)));G('2');x=next(x for x in a.rows if x.kind);log(x.txt);ck('有字幕的那首完成',x.st=='ok')
-        js(f'openEd({x.i})');ck('預覽影片能播',wait(lambda:js('document.getElementById("vd").readyState>=2'),40));js('seekTo(8)');G('3')
-        for t in('b','c','d'):js(f'setTab("{t}")');G('4'+t)
-        s0=x.o['fs'];js('testSlide("fs",70)');ck('滑桿會存',wait(lambda:x.o['fs']==70,10) and s0!=70);js('document.getElementById("run").click()');ck('重新輸出',wait(lambda:x.st=='ok' and not x.dirty and not a.busy,120));log(x.txt)
-        js('view(1)');a.send([x]);ck('傳到主機',wait(lambda:x.sent,60));n=len(a.songs);a.send([x]);x.sent=False;ck('同名取代，不會變兩首',wait(lambda:x.sent,60) and wait(lambda:len(a.songs)==n,20));js('view(2)');G('5')
-        y=a.songs[0];a.do('hset',{'no':y['no'],'n':y['name'],'g':y['singer'],'l':'日語'});ck('主機語言直接改',str(a.songs[0]['lang'])==str(LK['日語']))
+        js=w.evaluate_js;R=lambda q:wait(lambda:js(q),40)
+        ck('視窗有畫面',wait(lambda:js('!!window.READY'),40));a.add(sys.argv[k+2:]);x=next(x for x in a.rows if x.kind);ck('歌詞自動配對',True);time.sleep(1)
+        for y in a.rows:
+            if y is not x:a.do('set',{'i':y.i,'k':'job','v':'k'})
+        G('1');js(f'goto(2);openEd({x.i},false)');ck('製作前預覽有畫面',R('vd.readyState>=2&&vd.videoWidth>0'));ck('製作前看得到字幕樣子',R('document.querySelectorAll("#sub text").length>0'));G('2')
+        js('testSlide("fs",66)');ck('製作前調的大小會存',wait(lambda:x.o['fs']==66,10));js('flush();goto(1)')
+        a.do('start',{});js('goto(3)');G('3');ck('做完',wait(lambda:not a.busy and a.jobs.empty() and all(y.st in('ok','bad') for y in a.rows)));log(' / '.join(f'{y.n} {y.st} {y.txt}' for y in a.rows))
+        ck('有字幕的那首完成',x.st=='ok');ck('製作時用到剛才的大小',x.o['fs']==66);ck('沒有自己傳到主機',not any(y.sent for y in a.rows) and not a.songs);js('goto(4)');G('4')
+        js(f'tune={x.i};openEd({x.i},true);show()');ck('成品播得出來',R('mode==="out"&&vd.readyState>=2&&vd.videoWidth>0'));js('seekTo(8)');G('5')
+        js('vd.muted=true;vd.play();0');ck('成品真的在動',R('vd.currentTime>9'));js('sound("k")');ck('切到伴唱，聲音跟得上',R('au.readyState>=2&&!au.paused&&au.currentTime>0&&Math.abs(au.currentTime-vd.currentTime)<.4'));log(js('au.currentTime+" "+vd.currentTime'));js('vd.pause()')
+        for q in('t','l','c','d'):js(f'setTab("{q}")');G('6'+q)
+        js('testSlide("fs",70)');ck('做完再改會存',wait(lambda:x.o['fs']==70,10));ck('改了變成預覽',R('mode==="src"'));js('document.querySelector("[data-b=ro]").click()');ck('重新輸出',wait(lambda:x.st=='ok' and not x.dirty and not a.busy,120));ck('換回新的成品',R('mode==="out"&&vd.readyState>=2'));log(x.txt)
+        js('document.querySelector("[data-b=ok]").click()');ck('勾選這首',R('tick.size===1&&!tune'));js('document.querySelector("[data-b=up]").click()');ck('傳到主機',wait(lambda:x.sent,60));n=len(a.songs);x.sent=False;a.do('send',{'L':[{'i':x.i,'rep':True}]});ck('同名取代，不會變兩首',wait(lambda:x.sent,60) and wait(lambda:len(a.songs)==n,20));G('7')
+        js('document.getElementById("tB").click()');G('8');y=a.songs[0];a.do('hset',{'no':y['no'],'n':y['name'],'g':y['singer'],'l':'日語'});ck('主機語言直接改',str(a.songs[0]['lang'])==str(LK['日語']));a.do('hdel',{'no':y['no']});ck('主機刪除',wait(lambda:len(a.songs)==n-1,20))
     except Exception:log(traceback.format_exc());bad.append('例外')
     log(f'自動測試結束，沒過 {len(bad)}');open(os.path.join(d,'result.txt'),'w').write(str(len(bad)));os._exit(0)
 if __name__=='__main__':
