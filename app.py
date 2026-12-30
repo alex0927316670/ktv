@@ -32,6 +32,10 @@ def guess(t):
     if h>2 and h>=z:return '韓語'
     return '英語' if e and not z and not k else '國語'
 LEXT=('.lrc','.txt')
+def key(t):
+    '''配對用：「歌手-歌名」和「歌名 - 歌手」、有沒有加[動態歌詞]都算同一首'''
+    t=re.sub(r'動態歌詞|动态歌词|歌詞|歌词|lyrics?','',os.path.splitext(os.path.basename(t))[0],flags=re.I);t=re.sub(r'[\[\(（【「]\s*[\]\)）】」]','',t);t=re.sub(r'[－–—＿_]','-',t).replace(' ','').lower()
+    return tuple(sorted(x for x in t.split('-') if x))
 
 class Row:
     n=0
@@ -81,12 +85,13 @@ class App:
             e=os.path.splitext(f)[1].lower()
             if e in LEXT:ly.append((f,nm))
             elif e in E.EXT and not any(x.f==f and x.st!='ok' for x in s.rows):s.rows.append(Row(s,f,nm));n+=1
-        key=lambda t:re.sub(r'(動態歌詞|动态歌词|歌詞|歌词|lyrics?)','',os.path.splitext(os.path.basename(t))[0],flags=re.I).replace(' ','').strip('-_ ').lower();lost=[]
+        lost=[]
         ly.sort(key=lambda x:'動態' not in x[0] and '动态' not in x[0])
         done=set()
         for f,nm in ly:
-            k=key(nm or f);m=[x for x in s.rows if x.i not in done and x.st!='run' and (key(x.src)==k or sorted(key(x.src).split('-'))==sorted(k.split('-')))]
+            k=key(nm or f);m=[x for x in s.rows if x.i not in done and x.st!='run' and key(x.src)==k]
             if not m and len(ly)==1:m=[x for x in s.rows if not x.kind and x.st!='run'];m=m if len(m)==1 else []
+            if not m and any(x.i in done and key(x.src)==k for x in s.rows):continue # 同一首有兩份歌詞，動態的優先
             if not m:lost.append(os.path.basename(nm or f));continue
             try:
                 with open(f,'rb') as h:raw=A.text(h.read(2000000))
@@ -95,13 +100,14 @@ class App:
         # 影片在、歌詞也在同一個資料夾：自動配對
         for x in s.rows:
             if not x.kind and x.st=='wait' and x.f==x.src:
-                b=os.path.splitext(x.f)[0]
-                for q in(b+'動態歌詞.lrc',b+'.lrc',b+'.txt'):
-                    if os.path.exists(q):
-                        try:
-                            with open(q,'rb') as h:x.lyr(A.text(h.read(2000000)))
-                            break
-                        except (E.Bad,OSError):pass
+                d=os.path.dirname(x.f)
+                try:q=[y for y in os.listdir(d) if y.lower().endswith(LEXT) and key(y)==key(x.f)]
+                except OSError:q=[]
+                for y in sorted(q,key=lambda y:('動態' not in y and '动态' not in y,not y.lower().endswith('.lrc'))):
+                    try:
+                        with open(os.path.join(d,y),'rb') as h:x.lyr(A.text(h.read(2000000)))
+                        break
+                    except (E.Bad,OSError):pass
         if lost:s.say('找不到同檔名的影片：'+'、'.join(lost[:3])+'。請在那首歌按「選歌詞檔」')
         elif not n and not ly and L:s.say('這些檔案不是影片或歌詞，沒有加入')
     # ---- 製作 ----
@@ -442,7 +448,7 @@ def shots(a,w):
         for t in('b','c','d'):js(f'setTab("{t}")');G('4'+t)
         s0=x.o['fs'];js('testSlide("fs",70)');ck('滑桿會存',wait(lambda:x.o['fs']==70,10) and s0!=70);js('document.getElementById("run").click()');ck('重新輸出',wait(lambda:x.st=='ok' and not x.dirty and not a.busy,120));log(x.txt)
         js('view(1)');a.send([x]);ck('傳到主機',wait(lambda:x.sent,60));n=len(a.songs);a.send([x]);x.sent=False;ck('同名取代，不會變兩首',wait(lambda:x.sent,60) and wait(lambda:len(a.songs)==n,20));js('view(2)');G('5')
-        y=a.songs[0];a.do('hset',{'no':y['no'],'n':y['name'],'g':y['singer'],'l':'日語'});ck('主機語言直接改',a.songs[0]['lang']==LK['日語'])
+        y=a.songs[0];a.do('hset',{'no':y['no'],'n':y['name'],'g':y['singer'],'l':'日語'});ck('主機語言直接改',str(a.songs[0]['lang'])==str(LK['日語']))
     except Exception:log(traceback.format_exc());bad.append('例外')
     log(f'自動測試結束，沒過 {len(bad)}');open(os.path.join(d,'result.txt'),'w').write(str(len(bad)));os._exit(0)
 if __name__=='__main__':

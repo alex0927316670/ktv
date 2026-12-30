@@ -151,9 +151,7 @@ def write(src,dst,i,karaoke,work,cb,stop,sub=None):
             g+='[a]';cur='a'
             if sub['o']['tt']:tf=os.path.join(tmp,'t.png');subs.title(sub['name'],sub['singer'],H,tf);cmd+=['-i',tf];g+=f";[{cur}][{n}:v]overlay=0:0:enable='lt(t,5)'[b]";cur='b';n+=1
             cmd+=['-f','rawvideo','-pix_fmt','rgba','-s',f'{band.W}x{band.h}','-r','30','-thread_queue_size','16','-i','pipe:0'];g+=f";[{cur}][{n}:v]overlay=0:{band.top}:eof_action=pass,format=yuv420p[v]"
-            gf=os.path.join(tmp,'g.txt')
-            with open(gf,'w',encoding='utf-8') as f:f.write(g)
-            cmd+=['-filter_complex_script',gf,'-map','[v]']
+            cmd+=['-filter_complex',g,'-map','[v]']
         else:cmd+=['-map','0:v:0']
         cmd+=['-map','0:a:0','-map',f'{ks}:a:0'] if karaoke else ['-map','0:a']
         cmd+=['-c:v','copy'] if copy else ['-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-g','60']+([] if sub else ['-vf',"scale='min(1920,iw)':'min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2"])
