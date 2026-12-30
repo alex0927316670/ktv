@@ -77,7 +77,7 @@ const kd=x=>x.job==='b'?'b':'a',same=x=>S.songs.filter(y=>low(y.name)===low(x.n)
 const say=m=>{$('msg').textContent=m;clearTimeout(sayT);if(m)sayT=setTimeout(()=>{$('msg').textContent=''},9000)};$('msg').style.cssText='color:var(--yel);flex:1 1 200px';
 async function call(c,p,quiet){let j;try{j=await(await fetch('/api/'+c+'?'+K,{method:'POST',body:JSON.stringify(p||{})})).json()}catch(e){if(!quiet)say('程式沒有回應，請關掉重開');throw e}if(!j.ok){if(!quiet)say(j.e);throw new Error(j.e)}if(j.r&&j.r.rows)take(j.r);return j.r}
 const go=(c,p)=>call(c,p).then(()=>true).catch(()=>{refresh(true);return false});
-addEventListener('unhandledrejection',e=>e.preventDefault());
+addEventListener('unhandledrejection',e=>{console.warn(e.reason);e.preventDefault()});
 function ask(title,body,yes,no='取消'){return new Promise(r=>{const d=$('dg');let v=null;d.innerHTML=`<h2>${esc(title)}</h2>${body}<div class="seg" style="margin-top:14px"><button class="go" id="dY">${esc(yes)}</button><button id="dN">${esc(no)}</button></div>`;const f=d.querySelector('input,textarea');$('dY').onclick=()=>{v=f?f.value:true;d.close()};$('dN').onclick=()=>d.close();if(f&&f.tagName==='INPUT')f.onkeydown=e=>{if(e.key==='Enter')$('dY').click()};d.onclose=()=>r(v);d.showModal();if(f)f.focus()})}
 /* 狀態 */
 const sig={};
@@ -163,7 +163,7 @@ vd.onloadeddata=()=>{if(!vd.videoWidth&&!prox)vd.onerror();else paint()};
 function sound(k){const x=R1(cur);snd=k==='k'&&x&&x.two?'k':'o';vd.muted=snd==='k';if(snd==='k'){const u=`/kar?i=${cur}&v=${x.at}&${K}`;if(au.getAttribute('src')!==u)au.src=u;au.currentTime=vd.currentTime;if(!vd.paused)au.play().catch(()=>say('伴唱的聲音播不出來'))}else au.pause();show()}
 $('snd').onclick=e=>{const b=e.target.closest('button');if(b)sound(b.dataset.v)};
 function leave(){closeEd();tune=0;for(const k in sig)delete sig[k];show();scrollTo(0,0)}$('bk').onclick=leave;$('to1').onclick=()=>goto(1);
-async function load3(){const i=cur;try{const r=await call('edit',{i});if(cur!==i)return;E=r;E.at=R1(i).at}catch(e){return}H=[];$('et').textContent=E.n+'　'+E.g;ctl();lines();paint();show()}
+async function load3(){const i=cur;try{const r=await call('edit',{i});if(cur!==i)return;E=r;E.at=R1(i).at}catch(e){return}H=[];$('et').textContent=E.n+'　'+E.g;ctl();lines();show();paint()}
 let sv=0,pend=false,sent=Promise.resolve();
 function changed(){pend=true;if(tune&&mode==='out'){t=vd.currentTime;vd.pause();source('src')}clearTimeout(sv);sv=setTimeout(flush,400)}
 function flush(){clearTimeout(sv);if(pend&&E){pend=false;const p={i:cur,ver:E.ver,o:E.o,lines:E.made?E.lines:null};sent=sent.then(()=>call('save',p)).catch(()=>{})}return sent}
@@ -193,7 +193,7 @@ $('pst').onclick=async()=>{const v=await ask('貼上整份歌詞',`<label class=
 function plan(){const o=E.o,A=E.lines.map((x,i)=>({i,t:x.t,on0:x.s&&x.t.trim()&&x.u.length,u:x.u.map(z=>[z[0],z[1],z[2]+x.d-o.of,z[3]+x.d-o.of]),s:Math.max(0,x.a+x.d-o.of),e:Math.max(.05,x.b+x.d-o.of)})).filter(x=>x.on0).sort((a,b)=>a.s-b.s);let pe=-99,sl=0,b0=0,f=false;const D=[];
  A.forEach((x,i)=>{const nb=x.s-pe>o.gp,n=A[i+1],m=A[i+2];if(nb){sl=0;b0=Math.max(x.s-(o.cd?o.bt*o.cn+1.2:2),pe+.6,0);x.on=b0;if(o.cd)for(let k=0;k<o.cn;k++)if(x.s-o.bt*k>b0+.1)D.push([k,b0,x.s-o.bt*k])}else x.on=f?b0:A[i-1].s+.4;f=nb;x.sl=sl;sl^=1;x.off=x.e+.6;if(n&&n.s-x.e<o.gp)x.off=Math.max(x.off,n.s+.35);if(m)x.off=Math.max(x.e+.1,Math.min(x.off,m.s-.35));pe=x.e});return {A,D}}
 const mk=(tag,a)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in a)e.setAttribute(k,a[k]);return e};
-function paint(){if(!edOn()||!E)return;const o=E.o,{A,D}=plan(),Y=[576+o.yy,659+o.yy],sb=$('sub'),dt=$('dots');sb.textContent='';dt.textContent='';const f=A[0],last=Math.max(0,...A.map(x=>x.off)),vis=A.some(x=>t>=Math.min(x.on,x.s)&&t<=x.off);
+function paint(){if(!edOn()||!E||$('se').hidden)return;const o=E.o,{A,D}=plan(),Y=[576+o.yy,659+o.yy],sb=$('sub'),dt=$('dots');sb.textContent='';dt.textContent='';const f=A[0],last=Math.max(0,...A.map(x=>x.off)),vis=A.some(x=>t>=Math.min(x.on,x.s)&&t<=x.off);
  $('bb').setAttribute('y',7.2*o.btp);$('bb').style.display=o.bx&&f&&(o.bw==='all'?t>=f.on&&t<=last+.5:vis)?'':'none';$('ti').style.display=o.tt&&t<5?'':'none';$('ti1').textContent=E.n;$('ti2').textContent=E.g?'主唱：'+E.g:'';
  D.forEach(([k,a,b])=>{if(t>=a&&t<b)dt.append(mk('circle',{cx:108+k*45,cy:Y[0]-o.fs*1.08,r:12,fill:o.col,stroke:'#fff','stroke-width':3}))});
  A.forEach(q=>{if(t<q.on||t>q.off)return;const w={y:Y[q.sl]+o.fs*.34,'font-size':o.fs,'letter-spacing':2,'stroke-width':o.ow},a=mk('text',{...w,fill:'#fff',stroke:'#000'}),b=mk('text',{...w,fill:o.col,stroke:'#fff'});a.textContent=b.textContent=q.t;sb.append(a);let W=a.getComputedTextLength()-2;if(W>1126){const z=1126/W;for(const e of[a,b]){e.setAttribute('font-size',o.fs*z);e.setAttribute('letter-spacing',2*z)}W=1126}const X=q.sl?1216-W:90;a.setAttribute('x',X);b.setAttribute('x',X);
