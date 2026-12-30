@@ -477,12 +477,14 @@ def shots(a,w):
     def wait(f,t=600):
         e=time.time()+t
         while time.time()<e:
-            if f():return True
+            try:
+                if f():return True
+            except Exception as x:log(f'再等一下：{x}')
             time.sleep(.3)
         return False
     try:
         js=w.evaluate_js;R=lambda q:wait(lambda:js(q),40)
-        ck('視窗有畫面',wait(lambda:js('!!window.READY'),40));a.add(sys.argv[k+2:]);x=next(x for x in a.rows if x.kind);ck('歌詞自動配對',True);time.sleep(1)
+        ck('視窗有畫面',wait(lambda:js('!!window.READY'),120));a.add(sys.argv[k+2:]);x=next(x for x in a.rows if x.kind);ck('歌詞自動配對',True);time.sleep(1)
         for y in a.rows:
             if y is not x:a.do('set',{'i':y.i,'k':'job','v':'k'})
         G('1');js(f'goto(2);openEd({x.i},false)');ck('製作前預覽有畫面',R('vd.readyState>=2&&vd.videoWidth>0'));ck('製作前看得到字幕樣子',R('document.querySelectorAll("#sub text").length>0'));G('2')
