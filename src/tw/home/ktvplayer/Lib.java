@@ -9,7 +9,7 @@ class Lib {
     static final String[] EXT = {".jlv", ".mpg", ".mp4", ".mkv", ".mp3"};
     static final Set<String> SKIP = new HashSet<>(Arrays.asList("kugou", "score", "record", "photomv", "baotai", "baotai_new"));
     volatile Map<String, String> map = new HashMap<>();
-    volatile String root = "";
+    volatile String root = ""; volatile Borrow borrow;
 
     void scan() {
         for (String r : ROOTS) {
@@ -33,7 +33,7 @@ class Lib {
 
     /** 清單是開機時掃的；沒有的話直接看一次檔案，剛下載好的歌也找得到。 */
     String find(String no) {
-        String p = map.get(no);
+        String p = map.get(no), real = borrow == null ? null : borrow.real(no); if (real != null) return real; // 借給原廠播無聲影片的那首，用保管的原檔
         if (p != null && new File(p).length() > 0) return p;
         for (String r : root.isEmpty() ? ROOTS : new String[]{root})
             for (String d : new String[]{"cloud", no.length() > 3 ? no.substring(0, 3) : no})

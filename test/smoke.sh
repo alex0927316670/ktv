@@ -49,6 +49,24 @@ echo "兩個一起被關掉"; back "一起關掉" 'adb shell "kill -9 $a $(pid t
 echo "短時間太多次：不再蓋上去"; adb shell kill -9 $(pid tw.home.ktvplayer); sleep 6; adb shell kill -9 $(pid tw.home.ktvplayer); sleep 6; st; ck "一直當就停手" $([ "$(G on)" = false ] && echo 1)
 echo "自己收起來後被關掉：不會跳出來"; adb shell run-as tw.home.ktvplayer true 2>/dev/null; adb shell "rm -f /data/data/tw.home.ktvplayer/files/back.txt"; adb shell am start -n tw.home.ktvplayer/.Screen; sleep 5; adb shell input keyevent HOME; sleep 3; echo "收起後 on=$(G on)"; adb shell kill -9 $(pid tw.home.ktvplayer); sleep 7; echo "回來後 on=$(G on)"; ck "自己收起來的不會跳出來" $([ "$(G on)" = false ] && echo 1)
 echo "蓋在原廠上面時被關掉"; adb shell setprop app.ktv.lcdprimary true; S open '{"x":"1"}'; sleep 6; st; back "蓋在原廠上" 'adb shell kill -9 $a'; adb shell setprop app.ktv.lcdprimary false; sleep 4
+echo "== 3.1 原廠播無聲的歌"; pkill -f test/cloud.py; python3 test/cloud.py > /tmp/cloud.txt 2>&1 & sleep 1
+L=/mnt/justlinkMedia/.jlinksrc/song; C() { curl -s "http://127.0.0.1:9000/$1"; echo; }; has() { python3 -c "import json,sys,urllib.request as u;l=json.load(u.urlopen('http://127.0.0.1:9000/log'));print('、'.join(l),file=sys.stderr);sys.exit(0 if eval(sys.argv[1]) else 1)" "$1" && echo 1; }
+sz() { adb shell "ls -l $1" 2>/dev/null | tr -d '\r' | grep -oE " [0-9]{4,} " | head -1 | tr -d ' '; }
+adb shell am force-stop tw.home.ktvplayer; adb shell "rm -f /data/data/tw.home.ktvplayer/files/back.txt /data/data/tw.home.ktvplayer/files/live*; mkdir -p $L/401 $L/cloud; cp $L/900/9000002.jlv $L/401/4014650.jlv; chmod -R 777 /mnt/justlinkMedia/.jlinksrc"; REAL=$(sz $L/401/4014650.jlv)
+adb shell setprop debug.ktv.api http://10.0.2.2:9000; adb shell setprop app.ktv.lcdprimary true; adb shell am startservice -n tw.home.ktvplayer/.PlayerService --ez boot true; sleep 5; S open '{"x":"1"}'; sleep 3; for i in 1 2 3 4 5 6; do [ "$(G n)" = 0 ] && break; R 1 >/dev/null; sleep 1; done
+S send_song "{$O,\"songid\":\"9000001\",\"song_name\":\"正在唱\",\"singer_name\":\"測\"}"; sleep 25; st; echo "借用的歌 $REAL → $(sz $L/401/4014650.jlv)"
+ck "換上無聲影片" $([ "$(sz $L/401/4014650.jlv)" = 5272187 ] && echo 1); ck "原廠在播無聲的歌" $(has "l[-1].startswith('原廠播 4014650') or '原廠播 4014650（沒有別的歌）' in l"); C log >/dev/null
+P0=$(G pos); A0=$(pid tw.home.ktvplayer); for n in 7770001 7770002; do S send_song "{$O,\"songid\":\"$n\",\"song_name\":\"新歌$n\",\"singer_name\":\"測\"}"; done; sleep 20; st
+ck "唱到一半點兩首新歌，都下載好排進來" $([ "$(G n)" = 3 ] && echo 1); ck "原廠沒有換歌、沒有被按暫停或切歌" $(has "sum(x.startswith('原廠播') for x in l)==1 and not any(x.startswith('遙控') for x in l) and '取消 7770002' in l")
+ck "正在唱的歌沒有中斷" $([ "$(G no)" = 9000001 ] && [ "$A0" = "$(pid tw.home.ktvplayer)" ] && [ $(( $(G pos) - P0 )) -gt 15000 ] && echo 1)
+echo "被關掉再回來"; adb shell kill -9 $(pid tw.home.ktvplayer); sleep 25; ck "回來後原廠還是同一首，不重點" $(has "sum(x.startswith('原廠播') for x in l)==1 and l.count('點 4014650')==1"); ck "回來後還在唱同一首" $([ "$(G no)" = 9000001 ] && echo 1)
+adb exec-out screencap -p > /tmp/shot-quiet.png
+echo "換回原廠"; S power '{"x":"1"}'; sleep 6; echo "$(sz $L/401/4014650.jlv)"; ck "離開時原檔還原" $([ "$(sz $L/401/4014650.jlv)" = "$REAL" ] && echo 1); ck "離開時切掉無聲的歌" $(has "'遙控 1' in l")
+echo "資料夾不能寫：改回 3.0 的方式"; adb shell am force-stop tw.home.ktvplayer; C mode?dl=1; adb shell "chown -R root:root $L/401; chmod 755 $L/401; rm -f $L/cloud/777*"; adb shell am startservice -n tw.home.ktvplayer/.PlayerService --ez boot true; sleep 5; S open '{"x":"1"}'; sleep 20
+S send_song "{$O,\"songid\":\"7770003\",\"song_name\":\"新歌3\",\"singer_name\":\"測\"}"; sleep 15; st; ck "換不了檔案也抓得到新歌" $(st | grep -q 7770003 && [ "$(sz $L/401/4014650.jlv)" = "$REAL" ] && has "not any('4014650' in x for x in l) and '下載完 7770003' in l")
+echo "原廠只排隊不下載：改回 3.0 的方式"; adb shell am force-stop tw.home.ktvplayer; C mode?dl=0; adb shell "chmod -R 777 $L/401"; adb shell am startservice -n tw.home.ktvplayer/.PlayerService --ez boot true; sleep 5; S open '{"x":"1"}'; sleep 20
+S send_song "{$O,\"songid\":\"7770004\",\"song_name\":\"新歌4\",\"singer_name\":\"測\"}"; sleep 55; ck "45 秒沒下載就切過去" $(has "'遙控 1' in l and any(x.startswith('原廠播 7770004') for x in l)"); cat /tmp/cloud.txt
+adb shell setprop app.ktv.lcdprimary false; adb shell setprop debug.ktv.api '""'
 sleep 70; echo "== 守門紀錄"; curl -s http://127.0.0.1:8898/log | sed -n '/== 守門/,$p'; echo "沒過的項目：$FAILS"
 echo "== 播放器紀錄"; curl -s http://127.0.0.1:8898/log
 echo "== 記憶體"; adb shell dumpsys meminfo tw.home.ktvplayer | grep -E "TOTAL|Native Heap|Dalvik Heap" | head -4

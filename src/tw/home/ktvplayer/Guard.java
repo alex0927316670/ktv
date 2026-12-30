@@ -26,7 +26,7 @@ public class Guard extends Service {
         /* 連守門程式也被關掉時，由系統鬧鐘叫回來 */
         PendingIntent p = PendingIntent.getService(this, 0, new Intent(this, Guard.class), PendingIntent.FLAG_UPDATE_CURRENT);
         ((AlarmManager) getSystemService(ALARM_SERVICE)).setRepeating(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + WAKE, WAKE, p);
-        ui.post(look);
+        ui.post(look); ui.post(fine);
     }
     @Override public int onStartCommand(Intent i, int f, int id) { hold(); return START_STICKY; }
     @Override public void onDestroy() { ui.removeCallbacksAndMessages(null); if (bound) try { unbindService(link); } catch (Exception ignored) { } super.onDestroy(); }
@@ -48,6 +48,18 @@ public class Guard extends Service {
     /** 原廠的程序：Android 7 只能從它的服務看到。 */
     int vendor() { int all = 0; Set<Integer> s = new HashSet<>(); try { for (ActivityManager.RunningServiceInfo r : am.getRunningServices(200)) if (r.pid > 0 && r.service.getPackageName().equals(VENDOR) && s.add(r.pid)) all += pss(r.pid); } catch (Exception ignored) { } return all; }
 
+    /** 每 2 秒記一筆，只留最近 30 秒，被關掉時才寫進紀錄：看是記憶體、影片用的記憶體（CMA），還是優先順序掉下去。 */
+    final ArrayDeque<String> close = new ArrayDeque<>(); int pid;
+    static String word(String all, String k) { for (String l : all.split("\n")) if (l.startsWith(k + ":")) return String.valueOf(Deck.num(l.replaceAll("[^0-9]", ""), 0) >> 10); return "?"; }
+    static String proc(String p) { try (BufferedReader r = new BufferedReader(new FileReader(p))) { StringBuilder b = new StringBuilder(); for (String l; (l = r.readLine()) != null; ) b.append(l).append('\n'); return b.toString().trim(); } catch (IOException e) { return ""; } }
+    final Runnable fine = new Runnable() { public void run() {
+        if (downAt == 0) {
+            if (pid == 0 || !new File("/proc/" + pid).exists()) pid = mine();
+            String m = proc("/proc/meminfo"), t = new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date()) + " 可用 " + word(m, "MemAvailable") + " 空 " + word(m, "MemFree") + " 影片用剩 " + word(m, "CmaFree") + " 交換剩 " + word(m, "SwapFree") + " 優先 " + proc("/proc/" + pid + "/oom_score_adj");
+            synchronized (close) { close.add(t); while (close.size() > 15) close.poll(); }
+        }
+        ui.postDelayed(this, 2000);
+    } };
     final Runnable look = new Runnable() { public void run() {
         hold(); ActivityManager.MemoryInfo m = mem(); long now = SystemClock.elapsedRealtime();
         String t = "剩 " + mb(m.availMem) + "／" + mb(m.totalMem) + "MB" + (m.lowMemory ? "（不足）" : "");
@@ -88,6 +100,8 @@ public class Guard extends Service {
             else b.append("播放器沒有出錯紀錄，是被系統或別的程式關掉").append(m.lowMemory || m.availMem < m.threshold * 2 ? "，當時記憶體不足" : "");
         }
         synchronized (last) { for (String s : last) b.append("\n    ").append(s); }
+        synchronized (close) { for (String s : close) b.append("\n    ").append(s); }
+        b.append("\n    系統關程式的門檻 ").append(proc("/sys/module/lowmemorykiller/parameters/minfree")).append("｜").append(proc("/sys/module/lowmemorykiller/parameters/adj"));
         b.append("\n    關掉後剩 ").append(mb(m.availMem)).append("MB，系統門檻 ").append(mb(m.threshold)).append("MB");
         log(b.toString());
     }

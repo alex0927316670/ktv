@@ -26,7 +26,7 @@ jobs:
           P=$(ls -d $ANDROID_HOME/platforms/android-3[4-9] | head -1); B=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           mkdir -p o/c o/d out
           $B/aapt2 compile --dir res -o o/res.zip
-          $B/aapt2 link -I $P/android.jar --manifest AndroidManifest.xml -o o/a.apk o/res.zip
+          $B/aapt2 link -I $P/android.jar --manifest AndroidManifest.xml -A assets -o o/a.apk o/res.zip
           javac -nowarn -encoding UTF-8 -source 8 -target 8 -bootclasspath $P/android.jar -cp "$(ls lib/*.jar | tr '\n' ':')" -d o/c $(find src -name '*.java')
           jar cf o/app.jar -C o/c .
           printf '%s\n' '-keep class tw.home.ktvplayer.** { *; }' '-dontobfuscate' '-dontwarn **' '-ignorewarnings' > o/keep.pro
@@ -48,10 +48,12 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
       - name: 模擬 Android 7 實際播放
+        if: ${{ !contains(github.event.head_commit.message, '[只打包]') }}
+        timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
         with: { api-level: 24, arch: x86, script: bash test/smoke.sh }
       - run: |
-          cd out && git init -q -b player-app-build
+          cd out && git init -q -b ${{ github.ref_name }}-build
           git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
           git add -A && git commit -qm "編譯結果 ${GITHUB_SHA::7}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" player-app-build
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ${{ github.ref_name }}-build
