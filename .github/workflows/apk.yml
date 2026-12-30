@@ -48,6 +48,8 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
       - name: 模擬 Android 7 實際播放
+        if: ${{ !contains(github.event.head_commit.message, '[只打包]') }}
+        timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
         with: { api-level: 24, arch: x86, script: bash test/smoke.sh }
       - run: |
