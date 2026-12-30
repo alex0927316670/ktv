@@ -1,0 +1,49 @@
+// 測試用：把 back 資料夾掛到 mnt，一次只處理一件事（跟主機硬碟的 ntfs-3g 一樣），每件事可以加延遲。只在模擬機使用。
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"sync/atomic"
+	"syscall"
+	"time"
+
+	"github.com/hanwen/go-fuse/v2/fs"
+	"github.com/hanwen/go-fuse/v2/fuse"
+)
+
+var meta, read, nmeta, nread int64
+
+func nap(p, n *int64) { atomic.AddInt64(n, 1); time.Sleep(time.Duration(atomic.LoadInt64(p)) * time.Millisecond) }
+
+type node struct{ fs.LoopbackNode }
+
+func (n *node) Lookup(c context.Context, name string, o *fuse.EntryOut) (*fs.Inode, syscall.Errno) { nap(&meta, &nmeta); return n.LoopbackNode.Lookup(c, name, o) }
+func (n *node) Getattr(c context.Context, f fs.FileHandle, o *fuse.AttrOut) syscall.Errno { nap(&meta, &nmeta); return n.LoopbackNode.Getattr(c, f, o) }
+func (n *node) Open(c context.Context, fl uint32) (fs.FileHandle, uint32, syscall.Errno) { nap(&meta, &nmeta); f, a, e := n.LoopbackNode.Open(c, fl); if e == 0 && f != nil { f = &file{f} }; return f, a, e }
+
+type file struct{ fs.FileHandle }
+
+func (f *file) Read(c context.Context, b []byte, off int64) (fuse.ReadResult, syscall.Errno) { nap(&read, &nread); return f.FileHandle.(fs.FileReader).Read(c, b, off) }
+func (f *file) Release(c context.Context) syscall.Errno { return f.FileHandle.(fs.FileReleaser).Release(c) }
+
+func main() {
+	go func() {
+		for i := 0; ; i++ {
+			if b, e := os.ReadFile(os.Args[3]); e == nil { var m, r int64; if k, _ := fmt.Sscan(string(b), &m, &r); k == 2 { atomic.StoreInt64(&meta, m); atomic.StoreInt64(&read, r) } }
+			os.WriteFile(os.Args[3]+".n", []byte(fmt.Sprintf("%d %d\n", atomic.LoadInt64(&nmeta), atomic.LoadInt64(&nread))), 0666)
+			time.Sleep(100 * time.Millisecond)
+		}
+	}()
+	var st syscall.Stat_t
+	if e := syscall.Stat(os.Args[1], &st); e != nil { panic(e) }
+	r := &fs.LoopbackRoot{Path: os.Args[1], Dev: uint64(st.Dev)}
+	r.NewNode = func(r *fs.LoopbackRoot, p *fs.Inode, name string, st *syscall.Stat_t) fs.InodeEmbedder { return &node{fs.LoopbackNode{RootData: r}} }
+	root := &node{fs.LoopbackNode{RootData: r}}
+	r.RootNode = root
+	s := time.Second
+	srv, e := fs.Mount(os.Args[2], root, &fs.Options{EntryTimeout: &s, AttrTimeout: &s, NullPermissions: true, MountOptions: fuse.MountOptions{AllowOther: true, SingleThreaded: true, DirectMountStrict: true, DisableReadDirPlus: true, FsName: "slowfs", Name: "slowfs"}})
+	if e != nil { panic(e) }
+	fmt.Println("mounted"); srv.Wait()
+}
