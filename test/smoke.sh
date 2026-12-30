@@ -59,7 +59,7 @@ ck "換上無聲影片" $([ "$(sz $L/401/4014650.jlv)" = 5272187 ] && echo 1); c
 P0=$(G pos); A0=$(pid tw.home.ktvplayer); for n in 7770001 7770002; do S send_song "{$O,\"songid\":\"$n\",\"song_name\":\"新歌$n\",\"singer_name\":\"測\"}"; done; sleep 20; st
 ck "唱到一半點兩首新歌，都下載好排進來" $([ "$(G n)" = 3 ] && echo 1); ck "原廠沒有換歌、沒有被按暫停或切歌" $(has "sum(x.startswith('原廠播') for x in l)==1 and not any(x.startswith('遙控') for x in l) and '取消 7770002' in l")
 ck "正在唱的歌沒有中斷" $([ "$(G no)" = 9000001 ] && [ "$A0" = "$(pid tw.home.ktvplayer)" ] && [ $(( $(G pos) - P0 )) -gt 15000 ] && echo 1)
-echo "被關掉再回來"; adb shell kill -9 $(pid tw.home.ktvplayer); sleep 25; ck "回來後原廠還是同一首，不重點" $(has "sum(x.startswith('原廠播') for x in l)==1 and l.count('點 4014650')==1"); ck "回來後還在唱同一首" $([ "$(G no)" = 9000001 ] && echo 1)
+echo "被關掉再回來"; S seek '{"to":"3000"}'; sleep 3; adb shell kill -9 $(pid tw.home.ktvplayer); sleep 25; ck "回來後原廠還是同一首，不重點" $(has "sum(x.startswith('原廠播') for x in l)==1 and l.count('點 4014650')==1"); ck "回來後還在唱同一首" $([ "$(G no)" = 9000001 ] && echo 1)
 adb exec-out screencap -p > /tmp/shot-quiet.png
 echo "換回原廠"; S power '{"x":"1"}'; sleep 6; echo "$(sz $L/401/4014650.jlv)"; ck "離開時原檔還原" $([ "$(sz $L/401/4014650.jlv)" = "$REAL" ] && echo 1); ck "離開時切掉無聲的歌" $(has "'遙控 1' in l")
 echo "資料夾不能寫：改回 3.0 的方式"; adb shell am force-stop tw.home.ktvplayer; C mode?dl=1; adb shell "chown -R root:root $L/401; chmod 755 $L/401; rm -f $L/cloud/777*"; adb shell am startservice -n tw.home.ktvplayer/.PlayerService --ez boot true; sleep 5; S open '{"x":"1"}'; sleep 20

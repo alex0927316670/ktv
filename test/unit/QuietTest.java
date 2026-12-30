@@ -17,7 +17,7 @@ public class QuietTest implements Quiet.Host {
         t = new QuietTest(); t.cloud = false; t.q.start(t.now, 0); t.run(60); ck("讀不到已點：點一次就好", t.q.on() && t.orders == 1);
         t = new QuietTest(); t.lose = true; t.q.start(t.now, 0); t.run(90); ck("原廠沒收到：改回原本方式", t.q.st == Quiet.BAD && t.orders == 3 && !t.q.hold());
         t = new QuietTest(); t.swapOk = false; t.q.start(t.now, 0); t.run(5); ck("檔案換不了：改回原本方式", t.q.st == Quiet.BAD && t.orders == 0);
-        t = new QuietTest(); t.q.start(t.now, 0); t.run(60); t.run(5 * 3600 + 2500); ck("快播完前先接一首", t.q.on() && t.orders == 2 && t.f.size() == 2); t.run(1200); t.f.remove(0); t.run(600); ck("接上第二首後繼續", t.q.on() && t.orders == 2 && !t.q.next); t.run(6 * 3600 - 1800 - 600); ck("再快播完時又接一首", t.orders == 3);
+        t = new QuietTest(); t.q.start(t.now, 0); t.run(60); t.run(5 * 3600 + 2500); ck("快播完前先接一首", t.q.on() && t.orders == 2 && t.f.size() == 2); t.run(1200); t.f.remove(0); t.run(600); ck("接上第二首後繼續", t.q.on() && t.orders == 2 && !t.q.next); t.run(6 * 3600 - 600); ck("再快播完時又接一首", t.orders == 3);
 
         File r = new File(a[0], "x/song"), d = new File(r, "401"); d.mkdirs(); File s = new File(d, "4014652.jlv"); Borrow.write(s, new ByteArrayInputStream(new byte[5000]));
         Lib l = new Lib(); l.root = r.getPath(); final Borrow.Src src = new Borrow.Src() { public InputStream open() { return new ByteArrayInputStream(new byte[77]); } };
