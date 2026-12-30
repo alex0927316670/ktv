@@ -51,4 +51,4 @@ jobs:
       - name: 模擬 Android 7 實際播放
         timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 24, arch: x86, script: bash test/slow.sh ${{ matrix.v }} }
+        with: { api-level: 24, arch: x86, script: "bash test/slow.sh ${{ matrix.v }}" }
