@@ -256,7 +256,7 @@ html{font-size:clamp(8px,min(2.5vh,1.25vw),17px)}
 .sgrid span{font-size:1.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sgrid small{display:block;color:var(--mute);font-size:.85rem}
 .sgrid button{position:relative}.sgrid .rkb{position:absolute;top:.15rem;left:.15rem;min-width:1.5rem;height:1.5rem;border-radius:1rem;background:var(--line);color:var(--ink);font-style:normal;font-size:.85rem;font-weight:700;display:grid;place-items:center;padding:0 .3rem}.sgrid .rkb.t3{background:var(--acc2);color:#000}
-#lpSearch.sgk #sKind{display:none}
+#sKind{display:none!important}
 .sr>#sFilt{display:flex;flex-wrap:nowrap;gap:.4rem;margin-bottom:.4rem}.sr>#sFilt button{flex:1;background:var(--line);border-color:var(--line);font-size:1.25rem;color:var(--ink)}.sr>#sFilt button.on{background:var(--acc2);border-color:var(--acc2);color:#000;font-weight:700}
 #sHist{display:flex;align-items:center;gap:.5rem;min-width:0}#sHist.hide{display:none}
 #sHist .hl{flex:1;min-width:0;display:flex;gap:.5rem;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}#sHist .hl::-webkit-scrollbar{display:none}
@@ -1255,7 +1255,15 @@ function minePut(){if(!pack)return;
     let e=packIx.get(g);if(!e){packIx.set(g,e={f:sgF(g),r:[]});for(const y of sgKs(g)){const z=packSk.get(y);z?z.push(g):packSk.set(y,[g])}}e.r.push(i);mineSg.push(g)}
   mvC.clear();packSg=null}
 let mineV=store.get('ktv.mineV',0),mineB=false;
-async function mineSync(v){if(!v||v===mineV||mineB)return;mineB=true;try{const j=await bxReq('mine',null,8000);if(j.status===200){mineRows=j.songs;mineV=j.ver;store.set('ktv.mine',mineRows);store.set('ktv.mineV',mineV);minePut()}}catch(e){}finally{mineB=false}}
+async function mineSync(v){if(!v||v===mineV||mineB)return;mineB=true;try{const j=await bxReq('mine',null,8000);if(j.status===200){mineRows=j.songs;mineV=j.ver;store.set('ktv.mine',mineRows);store.set('ktv.mineV',mineV);minePut();mineShow()}}catch(e){}finally{mineB=false}}
+/* 新歌一到，正在看的搜尋結果馬上補上（刪掉或改名的也跟著更新） */
+let sgOk=null;
+function mineShow(){try{
+  if(!pack||sLoading){setTimeout(mineShow,1000);return}if(mineKey===(mineKey=JSON.stringify(mineRows.map(x=>[x.no,x.name,x.singer]))))return;
+  const raw=$('sQ').value,q=toQuery(raw),sg=sMode==='singerSongs'&&sgOk,base=sItems.filter(x=>!isMine(x)),was=sItems.length-base.length;let hit=null;
+  if(sg)hit=packSinger(sg.ok).filter(isMine);else if(sMode==='songs'&&q&&!sSex)hit=packName(raw,q).filter(isMine);
+  if(!hit||!hit.length&&!was)return;mergeAt=Date.now();sItems=sg?sg.srt(hit.concat(base)):rankQ(hit.concat(base),raw,q);keepRight()}catch(e){}}
+let mineKey='';
 let packing=true;const packGo=async ms=>{for(;packing&&!pack&&ms>0;ms-=25)await new Promise(r=>setTimeout(r,25))};
 async function packLoad(){
   try{
@@ -1290,7 +1298,7 @@ function packSinger(test){const o=[];if(pack)for(const e of packIx.values())if(t
 function packSingers(){if(!pack)return [];if(!packSg){const st=new Set();for(const g of packIx.keys())g.split(/[,，]/).forEach(n=>st.add(n.trim()));packSg=[...st].map(n=>({singer_name:n}))}return packSg}
 /* 完全同名的排最前面，其次開頭相同；同一級裡維持原本順序 */
 function rankQ(list,raw,q){const cjk=/[\u3400-\u9fff]/.test(raw),w=cjk?normT(raw):q.replace(/\s+/g,'').toLowerCase();
-  const k=s=>{const n=s._t!==undefined?s._t.replace(/[（(].*$/,'')||s._t:normT(s.song_name||'');if(!cjk)return n===w?0:[...n].length===w.length?0:1;return n===w?0:n.startsWith(w)?1:2};
+  const k=s=>{if(isMine(s))return -1;const n=s._t!==undefined?s._t.replace(/[（(].*$/,'')||s._t:normT(s.song_name||'');if(!cjk)return n===w?0:[...n].length===w.length?0:1;return n===w?0:n.startsWith(w)?1:2};
   return list.map((s,i)=>[k(s),(String(s.picture_type)==='6'||JUNK.test(s.song_name||'')||isLive(s)?1:0),i,s]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]).map(x=>x[3])}
 const addNew=(a,b)=>{const h=new Set(a.map(x=>String(sid(x))));return a.concat(b.filter(x=>!h.has(String(sid(x)))))};
 try{caches.delete('ktv-build')}catch(e){}
@@ -1644,6 +1652,7 @@ function updHist(){const H=store.get('ktv.hist',[]),el=$('sHist'),show=songPg()&
   if(show)el.innerHTML=`<div class="hl" aria-label="搜尋紀錄">${H.map((h,i)=>`<button data-h="${i}">${esc(h)}</button>`).join('')}</div><button class="hc" data-hc="1" aria-label="清除搜尋紀錄">清除</button>`}
 function saveHist(){if(!songPg())return;const q=$('sQ').value.trim();if(!q)return;store.set('ktv.hist',[q,...store.get('ktv.hist',[]).filter(h=>h!==q)].slice(0,12))}
 function renderSearchLeft(){
+  if(!swipe()&&lv==='search'){sKind='song';if(sMode==='singers')sMode='songs'} /* 這一頁一律搜尋歌名，找歌手到「歌星點歌」 */
   $('lpSearch').classList.toggle('sd',detail());
   $('lpSearch').classList.toggle('sg',swipe()&&sKind==='singer'&&!detail());
   $('sIme').classList.toggle('hide',swipe());
@@ -1836,7 +1845,7 @@ async function runSearch(){
       }
       if(q&&!first.length&&/[\u3400-\u9fff]/.test(raw)){const w=normT(raw);const more=await addLocals(items,x=>normT(x.song_name).includes(w));if(tok!==sTok)return;items=sSex?more.filter(s=>items.includes(s)||(sexMap||{})[(s.singer_name||'').split(/[,，]/)[0]]===sSex):more}
       if(first.length){ /* 已經先顯示了：只補上雲端多出來的，畫面停在原位 */
-        const all=addNew(first,items),n=all.length-first.length;
+        const all=addNew(addNew(sItems.filter(isMine),first),items),n=all.length-first.length;
         if(n)mergeAt=Date.now();if(n){sItems=rankQ(all,raw,q);keepRight()}return}
       sItems=q?rankQ(items,raw,q):items;
     }else if(sMode==='singers'&&swipe()){
@@ -1933,14 +1942,14 @@ async function openSingerSongs(name,img){
     const nT=T(sq).toLowerCase(),pk=pKey(name),whole=[...sq].length===1||/^[a-z]+$/i.test(sq); /* 「信」「Tank」這種短名要整個名字相同，才不會混進張信哲 */
     const okF=f=>singersOf({singer_name:f}).some(y=>sgKey(y)===pk)||(whole?f.split(/[,，、&\/]/).some(x=>x.trim().replace(/\s*[(（].*$/,'')===nT):f.includes(nT)),okS=s=>okF(T(s.singer_name||'').toLowerCase());
     const srt=l=>l.sort((a,b)=>nameLen(a.song_name)-nameLen(b.song_name)||strokeC.compare(cleanName(a.song_name),cleanName(b.song_name)));
-    await packGo(4000);if(tok!==sTok)return;let first=packSinger(okF);if(first.length){sItems=srt(first.slice());sLoading='';renderSearchRight()}
+    sgOk={ok:okF,srt};await packGo(4000);if(tok!==sTok)return;let first=packSinger(okF);if(first.length){sItems=srt(first.slice());sLoading='';renderSearchRight()}
     let it;try{it=await pullAll('/wechat_service/search',{_query:'',singer_name:sq,song_lib_id:lib},3000,()=>tok===sTok)}catch(e){if(!first.length)throw e;return}
     /* 同一位歌手在雲端有好幾種寫法，分開登記，都要問 */
     const spell=new Set(/[a-z]/i.test(sq)&&/[-\s.]/.test(sq)?[sq.replace(/[-.]+/g,' ').trim(),sq.replace(/[-\s.]+/g,'')]:[]);if(pack)for(const g of packIx.keys())if(!/[,，]/.test(g)&&pKey(g)===pk)spell.add(g);
     {const lc=new Set([sq.toLowerCase()]);for(const g of [...spell].slice(0,8)){if(tok!==sTok)return;if(lc.has(g.toLowerCase()))continue;lc.add(g.toLowerCase());try{it=addNew(it,await pullAll('/wechat_service/search',{_query:'',singer_name:g,song_lib_id:lib},1000,()=>tok===sTok))}catch(e){}}}
     if(tok!==sTok)return;sMore='';
     let hit=it.filter(okS);if(!hit.length&&!first.length)hit=it;
-    if(first.length){const all=addNew(first,hit);if(all.length>first.length){mergeAt=Date.now();sItems=srt(all);keepRight()}return}
+    if(first.length){const all=addNew(addNew(sItems.filter(isMine),first),hit);if(all.length>first.length){mergeAt=Date.now();sItems=srt(all);keepRight()}return}
     hit=await addLocals(hit,x=>singersOf(x).some(y=>y===nT||pKey(y)===pk));if(tok!==sTok)return;sItems=hit;
     srt(sItems); /* 先依字數、再依筆畫排序 */
     sLoading='';renderSearchRight();
@@ -2517,7 +2526,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261230231933';
+const BUILD='20261231011550';
 /* 有新版時只在背景準備好，不打斷使用者；下次打開（或在設定裡按更新）才換上 */
 let newBuild='',verChk=false;
 const verTx=b=>`${+b.slice(4,6)}/${+b.slice(6,8)} ${b.slice(8,10)}:${b.slice(10,12)}`;
