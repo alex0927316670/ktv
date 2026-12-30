@@ -11,12 +11,12 @@ class Live {
     Live(File dir) { f = new File(dir, "live.txt"); h = new File(dir, "back.txt"); }
 
     static String c(String s) { return s.replaceAll("[\t\r\n]", " "); }
-    void save(long now) { put(f, now + "\t" + c(no) + "\t" + pos + "\t" + vocal + "\t" + tone + "\t" + (paused ? 1 : 0) + "\t" + (muted ? 1 : 0) + "\t" + (pub ? 1 : 0) + "\t" + c(name) + "\t" + c(singer)); }
+    void save(long now) { put(f, now + "\t" + c(no) + "\t" + pos + "\t" + vocal + "\t" + tone + "\t" + (paused ? 1 : 0) + "\t" + (muted ? 1 : 0) + "\t" + (pub ? 1 : 0) + "\t" + c(name) + "\t" + c(singer) + "\t."); }
     /** 使用者自己收起或關機：不用接。 */
     void clear() { f.delete(); }
     void fresh() { f.delete(); h.delete(); }
     boolean load(long now) {
-        String[] a = get(f).split("\t", -1); if (a.length < 10) return false;
+        String[] a = get(f).split("\t", -1); if (a.length < 11) return false; // 最後的「.」：歌手空白時才不會被去掉
         try { at = Long.parseLong(a[0]); pos = Integer.parseInt(a[2]); vocal = Integer.parseInt(a[3]); tone = Integer.parseInt(a[4]); } catch (NumberFormatException e) { return false; }
         no = a[1]; paused = a[5].equals("1"); muted = a[6].equals("1"); pub = a[7].equals("1"); name = a[8]; singer = a[9];
         return at <= now && now - at < OLD; // 比現在還晚＝主機重開過
