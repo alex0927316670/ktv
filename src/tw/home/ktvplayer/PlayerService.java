@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 
 /** 播放器本體。做成服務＋最上層視窗：下載時原廠軟體在底下跑，畫面和播放都不中斷。 */
 public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.Host, Relay.Host, Lan.Host, Mine.Host {
-    static final String VER = "3.1", PREF = "ktv";
+    static final String VER = "3.2", PREF = "ktv";
     static final int BG = 0xff160d20, PINK = 0xffff3d8b, GOLD = 0xffffcf33, PANEL = 0xff2a1d38;
     final Handler ui = new Handler(Looper.getMainLooper());
     final Lib lib = new Lib();
@@ -185,9 +185,9 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
     static String prop(String k) { try { return String.valueOf(Class.forName("android.os.SystemProperties").getMethod("get", String.class).invoke(null, k)); } catch (Throwable e) { return ""; } }
     void show() {
         if (deck.on) return;
-        deck.on = true; am.requestAudioFocus(null, CH, AudioManager.AUDIOFOCUS_GAIN); openTv(); deck.touch();
+        deck.on = true; Hold.set(this, true); am.requestAudioFocus(null, CH, AudioManager.AUDIOFOCUS_GAIN); openTv(); deck.touch();
     }
-    void hide() { live.clear(); if (!deck.on) return; deck.on = false; closeTv(); am.abandonAudioFocus(null); }
+    void hide() { live.clear(); if (!deck.on) return; deck.on = false; Hold.set(this, false); closeTv(); am.abandonAudioFocus(null); }
 
     @Override public void onDestroy() {
         hide();
@@ -632,7 +632,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
         if (bar == null || fetch == null) { beat++; ui.postDelayed(this, 500); return; }
         int d = dur(), p = pos();
         if (!dragging) { bar.setProgress(d > 0 ? (int) (1000L * p / d) : 0); times.setText(d > 0 ? clock(p) + " / " + clock(d) : ""); }
-        if (beat % 2 == 0) { boolean w = !fetch.wait.isEmpty(); long now = System.currentTimeMillis(); if (deck.on) { saveLive(); watchUnder(now); watchFlag(now); fetch.tick(now); lan.fast = !fetch.wait.isEmpty(); if (volNow() != lastSys) applyGain(); } relay.tick(now); if (w) changed(); }
+        if (beat % 2 == 0) { boolean w = !fetch.wait.isEmpty(); long now = System.currentTimeMillis(); if (deck.on) { if (beat % 60 == 0) Hold.set(PlayerService.this, true); saveLive(); watchUnder(now); watchFlag(now); fetch.tick(now); lan.fast = !fetch.wait.isEmpty(); if (volNow() != lastSys) applyGain(); } relay.tick(now); if (w) changed(); }
         if (++beat % 10 == 0) {
             paintQr();
             if (deck.on && built && wins.size() < 2 && ((DisplayManager) getSystemService(DISPLAY_SERVICE)).getDisplays().length > 1 && retry++ < 3) again();

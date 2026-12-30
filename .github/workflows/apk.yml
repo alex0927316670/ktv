@@ -49,9 +49,10 @@ jobs:
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
       - name: 模擬 Android 7 實際播放
         if: ${{ !contains(github.event.head_commit.message, '[只打包]') }}
-        timeout-minutes: 15
+        timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 24, arch: x86, script: bash test/smoke.sh }
+        env: { ONLY: "${{ contains(github.event.head_commit.message, '[只測等級]') }}" }
+        with: { api-level: 24, arch: x86, script: bash test/hold.sh }
       - run: |
           cd out && git init -q -b ${{ github.ref_name }}-build
           git config user.name github-actions && git config user.email github-actions@users.noreply.github.com

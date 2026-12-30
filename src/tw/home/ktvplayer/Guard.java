@@ -55,7 +55,7 @@ public class Guard extends Service {
     final Runnable fine = new Runnable() { public void run() {
         if (downAt == 0) {
             if (pid == 0 || !new File("/proc/" + pid).exists()) pid = mine();
-            String m = proc("/proc/meminfo"), t = new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date()) + " 可用 " + word(m, "MemAvailable") + " 空 " + word(m, "MemFree") + " 影片用剩 " + word(m, "CmaFree") + " 交換剩 " + word(m, "SwapFree") + " 優先 " + proc("/proc/" + pid + "/oom_score_adj");
+            String m = proc("/proc/meminfo"), t = new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date()) + " 空 " + word(m, "MemFree") + " 暫存 " + word(m, "Cached") + " 其中共用 " + word(m, "Shmem") + " 交換剩 " + word(m, "SwapFree") + " 優先 " + proc("/proc/" + pid + "/oom_score_adj");
             synchronized (close) { close.add(t); while (close.size() > 15) close.poll(); }
         }
         ui.postDelayed(this, 2000);
