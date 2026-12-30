@@ -317,7 +317,6 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
         final int tk = ++token;
         if (holder == null) return;
         ui.removeCallbacks(hideBanner);
-        if (hold) { standby.setVisibility(View.VISIBLE); banner.setVisibility(View.GONE); return; }
         if (s == null && deck.idle()) return;
         if (s == null) { standby.setVisibility(View.VISIBLE); banner.setVisibility(View.GONE); return; }
         final boolean my = Mine.is(s.no); final String[] mf = my ? mine.files(s.no) : null; final Mine.Row mr = my ? mine.row(s.no) : null;
