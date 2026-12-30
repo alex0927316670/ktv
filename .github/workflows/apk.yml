@@ -1,13 +1,13 @@
 name: 編譯播放器 App
 on:
   push:
-    branches: [player-app]
+    branches: [player-soak]
 permissions:
   contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: 下載 ExoPlayer
@@ -48,9 +48,4 @@ jobs:
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
       - name: 模擬 Android 7 實際播放
         uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 24, arch: x86, script: bash test/smoke.sh }
-      - run: |
-          cd out && git init -q -b player-app-build
-          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
-          git add -A && git commit -qm "編譯結果 ${GITHUB_SHA::7}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" player-app-build
+        with: { api-level: 24, arch: x86, script: bash test/soak.sh }
