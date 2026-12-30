@@ -63,7 +63,7 @@ echo "被關掉再回來"; S seek '{"to":"3000"}'; sleep 3; adb shell kill -9 $(
 adb exec-out screencap -p > /tmp/shot-quiet.png
 echo "換回原廠"; S power '{"x":"1"}'; sleep 6; echo "$(sz $L/401/4014650.jlv)"; ck "離開時原檔還原" $([ "$(sz $L/401/4014650.jlv)" = "$REAL" ] && echo 1); ck "離開時切掉無聲的歌" $(has "'遙控 1' in l")
 echo "資料夾不能寫：改回 3.0 的方式"; adb shell am force-stop tw.home.ktvplayer; C mode?dl=1; adb shell "chown -R root:root $L/401; chmod 755 $L/401; rm -f $L/cloud/777*"; adb shell am startservice -n tw.home.ktvplayer/.PlayerService --ez boot true; sleep 5; S open '{"x":"1"}'; sleep 20
-S send_song "{$O,\"songid\":\"7770003\",\"song_name\":\"新歌3\",\"singer_name\":\"測\"}"; sleep 15; st; ck "換不了檔案也抓得到新歌" $(st | grep -q 7770003 && [ "$(sz $L/401/4014650.jlv)" = "$REAL" ] && has "not any('4014650' in x for x in l) and '下載完 7770003' in l")
+S send_song "{$O,\"songid\":\"7770003\",\"song_name\":\"新歌3\",\"singer_name\":\"測\"}"; sleep 15; st; ck "換不了檔案也抓得到新歌" $(curl -s http://127.0.0.1:8898/log | grep -q "下載完成 7770003" && [ "$(sz $L/401/4014650.jlv)" = "$REAL" ] && has "not any('4014650' in x for x in l) and '下載完 7770003' in l")
 echo "原廠只排隊不下載：改回 3.0 的方式"; adb shell am force-stop tw.home.ktvplayer; C mode?dl=0; adb shell "chmod -R 777 $L/401"; adb shell am startservice -n tw.home.ktvplayer/.PlayerService --ez boot true; sleep 5; S open '{"x":"1"}'; sleep 20
 S send_song "{$O,\"songid\":\"7770004\",\"song_name\":\"新歌4\",\"singer_name\":\"測\"}"; sleep 55; ck "45 秒沒下載就切過去" $(has "'遙控 1' in l and any(x.startswith('原廠播 7770004') for x in l)"); cat /tmp/cloud.txt
 adb shell setprop app.ktv.lcdprimary false; adb shell setprop debug.ktv.api '""'
