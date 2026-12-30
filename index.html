@@ -961,7 +961,7 @@ function bxPaint(){
   if(v){const p=bxDrag?bx.dur*$('bxR').value/1000:bxPos();$('bxA').textContent=bxClk(p);$('bxB').textContent=bxClk(bx.dur);if(!bxDrag)$('bxR').value=Math.round(p/bx.dur*1000)}
   const g=$('bxGo'),gt=bxOn()?'斷開連接':'連接';if(g.textContent!==gt){g.textContent=gt;g.classList.toggle('add',!bxOn());$('bxIp').disabled=bxOn()}
   const bs=bxOn()?'已連上':bxStop?'已斷開':'沒連上';if($('boxState').textContent!==bs){$('boxState').textContent=bs;$('boxState').className=bxOn()?'ok':''}
-  const ch=!dev||bxOn()?'':bxStop?'已斷開播放器，按這裡連接':(bxPoll.n||0)<2?'':bx?'播放器沒有開在前面':'沒連上播放器，按這裡重連';if(ch!==bxChip){bxChip=ch;landNow(queue)}
+  const ch=!dev?'':bxOn()?(bx.sys===0&&!bx.muted?'主機音量是 0，按這裡打開':''):bxStop?'已斷開播放器，按這裡連接':(bxPoll.n||0)<2?'':bx?(parseFloat(bx.ver)>=2.9?'打開 KTV 播放器':'播放器沒有開在前面'):'沒連上播放器，按這裡重連';if(ch!==bxChip){bxChip=ch;landNow(queue)}
   if(st){st.textContent=!bxIp?'尚未連接':bxStop?'已斷開':bxOn()?'已連上':bx?'播放器沒有開在前面，目前用原廠':'連不到，目前用原廠';st.className=bxOn()?'ok':''}
   const c=$('bxCtl'),n=bxOn();if(c.hidden===n)c.hidden=!n;
   const bt=n&&typeof bx.boot==='boolean'?(bx.boot?'開':'關'):'播放器沒連上',tt=n&&bx.tw?'方式 '+bx.tw:'播放器沒連上';
@@ -2468,7 +2468,10 @@ $('bxOff').onclick=async()=>{if(!confirm('會結束播放器並打開主機的�
 $('bxGo').onclick=()=>bxOn()?bxCut():bxLink($('bxIp').value);
 /* 斷開後記住，不會自己連回去；點歌改走原廠 */
 function bxCut(){if(!confirm('斷開後點歌會改走原廠，也看不到自己加的歌。要斷開嗎？'))return;bxStop=true;store.set('ktv.boxOff',true);clearTimeout(bxT);bx=null;bxSeq=-1;tune={p:0,id:'',t:0,s:0};paintTune();paintVocal();qLast=null;bxPaint();refreshCount();toast('已斷開播放器')}
-$('lNow').addEventListener('click',e=>{if(e.target.closest('.bxc'))bxLink(bxIp)});$('bxIp').value=bxIp;
+$('lNow').addEventListener('click',async e=>{if(!e.target.closest('.bxc'))return;
+  if(bxOn()){if(bx.sys===0)try{await bxReq('send_remote',{number:'3'});bxTake(await bxReq('state'))}catch(x){}return}
+  if(bx&&!bxStop&&parseFloat(bx.ver)>=2.9){try{await bxReq('open',{x:1});toast('正在打開播放器');await new Promise(k=>setTimeout(k,1800));bxTake(await bxReq('state'));bxPaint()}catch(x){toast('連不到播放器')}return}
+  bxLink(bxIp)});$('bxIp').value=bxIp;
 setInterval(()=>{if(bxOn()&&!document.hidden)bxPaint()},500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&bxIp)bxPoll()});
 $('lBar').onclick=async e=>{
@@ -2514,7 +2517,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261229192659';
+const BUILD='20261230231933';
 /* 有新版時只在背景準備好，不打斷使用者；下次打開（或在設定裡按更新）才換上 */
 let newBuild='',verChk=false;
 const verTx=b=>`${+b.slice(4,6)}/${+b.slice(6,8)} ${b.slice(8,10)}:${b.slice(10,12)}`;
