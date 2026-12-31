@@ -377,7 +377,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
         if (s == null) { standby.setVisibility(View.VISIBLE); banner.setVisibility(View.GONE); return; }
         final boolean my = Mine.is(s.no);
         if (my && mine.dir == null && !scanned) return; // 硬碟還沒準備好
-        final int from = s.id == resumeId ? resumeAt : 0; resumeId = 0; opening = tk;
+        final int from = s.id == resumeId ? resumeAt : opening != 0 && s.id == openId ? openFrom : 0; resumeId = 0; opening = tk; openId = s.id; openFrom = from; // 還在開檔案時又被叫一次：位置不能弄丟
         ui.postDelayed(new Runnable() { public void run() { if (tk == token && !ready && (mp != null || opening == tk)) { opening = 0; later(tk, "15 秒內沒有開始播放"); } } }, 15000);
         /* 找檔案、第一次打開檔案都要等硬碟：在旁邊做好，再回來播 */
         opener.execute(new Runnable() { public void run() {
@@ -385,11 +385,11 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
             final String[] g = f; final Mine.Row mr = w; ui.post(new Runnable() { public void run() { if (tk == token && opening == tk) { opening = 0; start(s, tk, g, mr, from); } } });
         } });
     }
-    int opening; final ExecutorService opener = Executors.newCachedThreadPool();
+    int opening, openId, openFrom; final ExecutorService opener = Executors.newCachedThreadPool();
     void start(final Deck.Song s, final int tk, String[] mf, final Mine.Row mr, final int from) {
         if (holder == null) { resumeId = s.id; resumeAt = from; return; } // 畫面剛好不見：回來時從同一個位置播
         final boolean my = Mine.is(s.no); final String path = mf == null ? null : mf[0];
-        if (path == null && !my && lib.map.isEmpty()) return; // 硬碟還沒準備好，掃完會再播
+        if (path == null && !my && lib.map.isEmpty()) { resumeId = s.id; resumeAt = from; return; } // 硬碟還沒準備好，掃完會再播
         if (path == null || my && mr == null) { later(tk, "找不到檔案"); return; }
         try {
             final boolean old = !(newCore() || my) || useOld.contains(s.no); final Core[] me = new Core[1];
