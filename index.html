@@ -1341,7 +1341,7 @@ async function fetchQueue(){
     all.forEach(x=>{if(x.song_name||x.songname)return;const k=String(sid(x)),a=m.get(k),b=h[k];x.song_name=a?a.song_name:b?b.n:'歌號 '+k;x.singer_name=a?a.singer_name:b?b.s:'';x.lang=x.lang||(a?a.lang:b?b.l:'')})}
   if(n<qDone&&qLast)return qLast; /* 較慢回來的舊資料不要蓋掉新的 */
   qDone=n;
-  learnLocal(r.sung.map(sid).concat(r.list.filter(x=>+x.localexist===1).map(sid)));
+  if(learnLocal(r.sung.map(sid).concat(r.list.filter(x=>+x.localexist===1).map(sid))))setTimeout(rerenderLocal,0); /* 剛下載好的歌：列表馬上標「已下載」 */
   /* 主機的「唱過」不收被切掉的歌：這次點過的（6 小時內）依時間插回去，更早的才算上次點播 */
   const P=qPast(r),H=store.get('ktv.qh',{}),A=r.sung.slice();let lim=Infinity;
   for(const x of A)x._t=lim=Math.min(lim,(H[sid(x)]||{}).t||lim);
@@ -2526,7 +2526,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261231125224';
+const BUILD='20261231133103';
 /* 有新版時只在背景準備好，不打斷使用者；下次打開（或在設定裡按更新）才換上 */
 let newBuild='',verChk=false;
 const verTx=b=>`${+b.slice(4,6)}/${+b.slice(6,8)} ${b.slice(8,10)}:${b.slice(10,12)}`;
