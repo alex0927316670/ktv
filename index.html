@@ -1177,7 +1177,7 @@ async function order(s,top){
     const j=await post('/wechat_client/send_song',{mac:dev.mac,roomid:dev.id,songid:sid(s),stop:0,song_lib_id:lib,openid:'',singer_name:s.singer_name||s.singername,song_name:s.song_name||s.songname,model:dev.model,type:0});
     if(j.status!==200){toast(boxErr(j.message,'點歌失敗'));return}
     if(j.wait){otoast('主機下載中，好了會自動排進清單',T(cleanT(s)),3500);try{logPlay(s)}catch(e){}refreshCount();return}
-    try{if(!(view==='search'&&lv==='rank'&&CATS[hCat][1]==='VT'))logPlay(s);const h=store.get('ktv.qh',{});delete qDel[sid(s)];qNote(h,s,Date.now());h[sid(s)].o=1;store.set('ktv.qh',h)}catch(e){}
+    try{logPlay(s);const h=store.get('ktv.qh',{});delete qDel[sid(s)];qNote(h,s,Date.now());h[sid(s)].o=1;store.set('ktv.qh',h)}catch(e){}
     if(top){
       await new Promise(r=>setTimeout(r,700));
       const k=await post('/wechat_client/areadysong',{mac:dev.mac,roomid:dev.id,msgtype:'order_insert',songid:sid(s)});
@@ -1577,7 +1577,7 @@ function songAction(a,s,rerender){
 }
 
 /* ================= 首頁 ================= */
-const CATS=[['熱門國語','HOT','zh'],['熱門台語','HOT','tw'],['國語合唱','DUET','zh'],['台語合唱','DUET','tw'],['新歌推薦','NEW'],['抖音神曲',112],['金曲必點',113],['公播歌單',111],['粵語排行',118],['英語排行',124],['繁簡測試 3','VT']],CATV=[0,1,10,2,3,4,5,6,7,8,9];
+const CATS=[['熱門國語','HOT','zh'],['熱門台語','HOT','tw'],['國語合唱','DUET','zh'],['台語合唱','DUET','tw'],['新歌推薦','NEW'],['抖音神曲',112],['金曲必點',113],['公播歌單',111],['粵語排行',118],['英語排行',124]],CATV=[0,1,2,3,4,5,6,7,8,9];
 const catCache={};
 let hCat=0,hPage=0,hLen=0,hView=[];
 $('lCats').innerHTML=CATV.map(i=>`<button data-c="${i}">${CATS[i][0]}</button>`).join('');
@@ -2087,7 +2087,6 @@ async function fetchCat(i){
     D.forEach(s=>{if(used.has(s)||del[s.song_no]||ids.has(s.song_no)||ks.has(hotKey(s)))return;ids.add(s.song_no);ks.add(hotKey(s));out.push({...s})});
     return out;
   }
-  if(CATS[i][1]==='VT'){await ensureHotData();return ((seedData||{}).vtest||[]).map(s=>({...s}))}
   if(CATS[i][1]==='NEW'){await ensureHotData();return ((seedData||{}).newrel||[]).map(s=>({...s}))}
   return dropRoman(await bestVers(await pullAll('/wechat_service/get_song_data',{play_list_id:CATS[i][1],song_lib_id:lib},300)));
 }
@@ -2526,7 +2525,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261231133103';
+const BUILD='20261231164247';
 /* 有新版時只在背景準備好，不打斷使用者；下次打開（或在設定裡按更新）才換上 */
 let newBuild='',verChk=false;
 const verTx=b=>`${+b.slice(4,6)}/${+b.slice(6,8)} ${b.slice(8,10)}:${b.slice(10,12)}`;
