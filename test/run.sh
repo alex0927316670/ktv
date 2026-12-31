@@ -24,10 +24,11 @@ play $V; play $P; v0=$(sysv); echo "主機音量 $v0"; grep -n 'Name Active\|Cli
 echo "開始：原廠"; vol $V; echo "播放器"; vol $P
 ck "一開始原廠有聲音" $([ -n "$(vol $V)" ] && [ "$(quiet $V)" = 0 ] && echo 1); ck "一開始播放器有聲音" $([ -n "$(vol $P)" ] && [ "$(quiet $P)" = 0 ] && echo 1)
 r=$(tap 原廠靜音); echo "$r"; adb exec-out screencap -p > out/shot.png; echo "靜音後：原廠"; vol $V; echo "播放器"; vol $P
-ck "看得到移除前的提醒" $(grep -q '移除這個程式之前' o/u.xml && echo 1); adb shell wm size 1280x720; adb shell wm density 320; main; sleep 1; adb exec-out screencap -p > out/shot2.png; adb shell wm size reset; adb shell wm density reset; main
+ck "看得到移除前的提醒" $(grep -q '移除這個程式之前' o/u.xml && echo 1)
 ck "畫面寫原廠已靜音" $(echo "$r" | grep -q 已靜音 && echo 1); ck "播到一半，原廠馬上沒聲音" $([ "$(quiet $V)" -ge 1 ] && echo 1); ck "播放器照常有聲" $([ -n "$(vol $P)" ] && [ "$(quiet $P)" = 0 ] && echo 1)
 play $V; echo "原廠換一首"; vol $V; ck "原廠換歌後還是沒聲音" $([ "$(quiet $V)" -ge 1 ] && echo 1)
 adb shell am force-stop $V; sleep 1; play $V; echo "原廠重開"; vol $V; ck "原廠重新啟動後還是沒聲音" $([ "$(quiet $V)" -ge 1 ] && echo 1)
 ck "主機音量沒變" $([ "$v0" = "$(sysv)" ] && echo 1)
 r=$(tap 恢復聲音); echo "$r"; echo "恢復後"; vol $V; ck "恢復後原廠有聲音" $([ -n "$(vol $V)" ] && [ "$(quiet $V)" = 0 ] && echo 1); ck "畫面寫原廠有聲音" $(echo "$r" | grep -q 有聲音 && echo 1)
+adb shell wm size 1280x720; adb shell wm density 320; main; adb exec-out screencap -p > out/shot2.png
 echo "沒過：$F"; [ $F = 0 ] || { grep -A8 'Name Active Client' o/af.txt; adb logcat -d | grep -E 'KTVMUTE|AndroidRuntime' | tail -20; exit 1; }
