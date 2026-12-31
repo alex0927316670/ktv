@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 
 /** 播放器本體。做成服務＋最上層視窗：下載時原廠軟體在底下跑，畫面和播放都不中斷。 */
 public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.Host, Relay.Host, Lan.Host, Mine.Host {
-    static final String VER = "3.2", PREF = "ktv";
+    static final String VER = "3.3", PREF = "ktv";
     static final int BG = 0xff160d20, PINK = 0xffff3d8b, GOLD = 0xffffcf33, PANEL = 0xff2a1d38;
     final Handler ui = new Handler(Looper.getMainLooper());
     final Lib lib = new Lib();
@@ -75,8 +75,23 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
             ui.post(new Runnable() { public void run() { changed(); if (mp == null && deck.on) play(deck.now()); if (deck.on) hushVendor(); else giveBack(); } });
         } }.start();
         ((DisplayManager) getSystemService(DISPLAY_SERVICE)).registerDisplayListener(dl, ui);
-        ui.post(tick);
+        ui.post(tick); new Thread(stall, "stall").start();
     }
+
+    /** 按鍵那條執行緒卡住超過 0.2 秒時，記下它當時在做什麼。 */
+    volatile boolean gone;
+    final Runnable stall = new Runnable() { public void run() {
+        long told = 0; final Thread main = Looper.getMainLooper().getThread();
+        while (!gone) try {
+            final java.util.concurrent.CountDownLatch l = new java.util.concurrent.CountDownLatch(1); long t = SystemClock.elapsedRealtime();
+            ui.post(new Runnable() { public void run() { l.countDown(); } });
+            if (!l.await(200, TimeUnit.MILLISECONDS)) {
+                StringBuilder b = new StringBuilder(); int n = 0; for (StackTraceElement e : main.getStackTrace()) { boolean me = e.getClassName().startsWith("tw.home"); if (n < 3 || me) b.append(b.length() > 0 ? " < " : "").append(e.getClassName().replaceAll(".*\\.", "")).append('.').append(e.getMethodName()).append(me ? ":" + e.getLineNumber() : ""); if (++n > 40) break; }
+                l.await(); long d = SystemClock.elapsedRealtime() - t; if (t - told > 5000 || d > 1000) { told = t; log("卡住 " + d + "ms：" + (b.length() > 400 ? b.substring(0, 400) : b)); }
+            }
+            Thread.sleep(300);
+        } catch (InterruptedException e) { return; }
+    } };
 
     // ---------------- 被關掉後自己回來 ----------------
     Live live; volatile boolean scanned;
@@ -190,7 +205,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
     void hide() { live.clear(); if (!deck.on) return; deck.on = false; Hold.set(this, false); closeTv(); am.abandonAudioFocus(null); }
 
     @Override public void onDestroy() {
-        hide();
+        hide(); gone = true; prober.shutdown(); opener.shutdown();
         ui.removeCallbacksAndMessages(null); try { unbindService(guardLink); } catch (Exception ignored) { }
         ((DisplayManager) getSystemService(DISPLAY_SERVICE)).unregisterDisplayListener(dl);
         http.close(); super.onDestroy();
@@ -348,7 +363,10 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
     @Override public long mineVer() { return mine == null || mine.dir == null ? 0 : mine.ver; }
     @Override public String mine(String cmd, Map<String, String> p) { return cmd.equals("list") ? mine.json() : cmd.equals("set") ? mine.set(p) : mine.del(J.s(p, "songid")); }
     @Override public String receive(InputStream in, long len, Map<String, String> p) { return mine.receive(in, len, p); }
-    @Override public boolean has(String no) { return Mine.is(no) ? mine.files(no) != null : lib.find(no) != null; }
+    /** 點歌時先在網路執行緒查好有沒有檔案（known），排到按鍵那條執行緒時就不用再碰硬碟。 */
+    final Map<String, long[]> known = new java.util.concurrent.ConcurrentHashMap<>();
+    boolean hasNow(String no) { return Mine.is(no) ? mine.files(no) != null : lib.find(no) != null; }
+    @Override public boolean has(String no) { long[] k = known.remove(no); return k != null && SystemClock.elapsedRealtime() - k[1] < 10000 ? k[0] == 1 : hasNow(no); }
 
     @Override public void play(final Deck.Song s) {
         release();
@@ -357,12 +375,22 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
         ui.removeCallbacks(hideBanner);
         if (s == null && deck.idle()) return;
         if (s == null) { standby.setVisibility(View.VISIBLE); banner.setVisibility(View.GONE); return; }
-        final boolean my = Mine.is(s.no); final String[] mf = my ? mine.files(s.no) : null; final Mine.Row mr = my ? mine.row(s.no) : null;
+        final boolean my = Mine.is(s.no);
         if (my && mine.dir == null && !scanned) return; // 硬碟還沒準備好
-        final String path = my ? (mf == null ? null : mf[0]) : lib.find(s.no);
+        final int from = s.id == resumeId ? resumeAt : 0; resumeId = 0; opening = tk;
+        ui.postDelayed(new Runnable() { public void run() { if (tk == token && !ready && (mp != null || opening == tk)) { opening = 0; later(tk, "15 秒內沒有開始播放"); } } }, 15000);
+        /* 找檔案、第一次打開檔案都要等硬碟：在旁邊做好，再回來播 */
+        opener.execute(new Runnable() { public void run() {
+            String[] f = null; Mine.Row w = null; try { w = my ? mine.row(s.no) : null; f = my ? mine.files(s.no) : new String[]{lib.find(s.no), null}; for (String x : f == null ? new String[0] : f) if (x != null) new FileInputStream(x).close(); } catch (Exception e) { log("先打開檔案 " + e); }
+            final String[] g = f; final Mine.Row mr = w; ui.post(new Runnable() { public void run() { if (tk == token && opening == tk) { opening = 0; start(s, tk, g, mr, from); } } });
+        } });
+    }
+    int opening; final ExecutorService opener = Executors.newCachedThreadPool();
+    void start(final Deck.Song s, final int tk, String[] mf, final Mine.Row mr, final int from) {
+        if (holder == null) { resumeId = s.id; resumeAt = from; return; } // 畫面剛好不見：回來時從同一個位置播
+        final boolean my = Mine.is(s.no); final String path = mf == null ? null : mf[0];
         if (path == null && !my && lib.map.isEmpty()) return; // 硬碟還沒準備好，掃完會再播
-        if (path == null) { later(tk, "找不到檔案"); return; }
-        final int from = s.id == resumeId ? resumeAt : 0; resumeId = 0;
+        if (path == null || my && mr == null) { later(tk, "找不到檔案"); return; }
         try {
             final boolean old = !(newCore() || my) || useOld.contains(s.no); final Core[] me = new Core[1];
             final Core.Ear ear = new Core.Ear() {
@@ -388,7 +416,6 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
             };
             final Core m = old ? new OldCore(ear) : new NewCore(this, ear); me[0] = mp = m; applyGain();
             m.open(path, my ? mf[1] : null, my && !mr.lr, holder, from, side(s.no, deck.vocal), deck.tone);
-            ui.postDelayed(new Runnable() { public void run() { if (m == mp && !ready) later(token, "15 秒內沒有開始播放"); } }, 15000);
         } catch (Exception e) { later(tk, "打不開檔案 " + e.getMessage()); }
     }
 
@@ -445,8 +472,10 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
     @Override public String handle(final String cmd, final Map<String, String> p) {
         if (cmd.equals("test_crash") && new File("/data/local/tmp/ktvmeter").exists()) ui.post(new Runnable() { public void run() { throw new IllegalStateException("測試當機"); } }); // 只有測試機有這個檔案
         FutureTask<String> f = new FutureTask<>(new Callable<String>() { public String call() { return deck.handle(cmd, p); } });
+        if (cmd.equals("mine") && mine != null) return mine.json();
+        String no = cmd.equals("send_song") ? J.s(p, "songid") : ""; if (no.matches("[A-Za-z0-9_]{1,24}") && scanned) known.put(no, new long[]{hasNow(no) ? 1 : 0, SystemClock.elapsedRealtime()});
         ui.post(f);
-        try { return f.get(3, TimeUnit.SECONDS); } catch (Exception e) { log("指令 " + cmd + " 失敗 " + e); return Deck.bad("主機忙碌中，請再試一次"); }
+        try { return f.get(3, TimeUnit.SECONDS); } catch (Exception e) { f.cancel(false); /* 太晚的按鍵作廢，不要之後才突然補做 */ log("指令 " + cmd + " 失敗 " + e); return Deck.bad("主機忙碌中，請再試一次"); }
     }
     /** 存在檔案裡，播放器被系統關掉也看得到之前的記錄。 */
     @Override public void zip(OutputStream o) throws IOException { Diag.zip(o, log()); }
@@ -456,15 +485,24 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
 
     // ---------------- 下載（由原廠軟體執行） ----------------
     String base() { return lib.root.isEmpty() ? Lib.ROOTS[0] : lib.root; }
-    @Override public File done(String no) { File t = temp(no); if (t.exists() && t.lastModified() > System.currentTimeMillis() - 5000) return null; String p = lib.find(no); return p == null ? null : new File(p); }
-    @Override public File temp(String no) { return new File(base() + "/cloud/" + no + ".jlv.tmp"); }
-    @Override public void ready(Deck.Song s) { deck.add(s); }
-    void newest() {
-        File[] f = new File(base(), "cloud").listFiles(); if (f == null) { log("看不到下載資料夾"); return; }
-        Arrays.sort(f, new Comparator<File>() { public int compare(File a, File b) { return Long.compare(b.lastModified(), a.lastModified()); } });
-        for (int i = 0; i < Math.min(3, f.length); i++) log("  最近的檔案 " + f[i].getName() + " " + (f[i].length() >> 20) + "MB " + new SimpleDateFormat("MM/dd HH:mm", Locale.US).format(new Date(f[i].lastModified())));
+    /* 查「下載好了沒」要翻歌曲硬碟，下載時硬碟很忙，所以在旁邊的執行緒查，這裡只拿最近一次的結果 */
+    final ExecutorService prober = Executors.newSingleThreadExecutor();
+    volatile boolean probing; volatile String probeNo = ""; volatile long[] probeIs; volatile long probeAt;
+    @Override public long[] probe(final String no) {
+        long[] r = no.equals(probeNo) && SystemClock.elapsedRealtime() - probeAt < 5000 ? probeIs : null;
+        if (!probing) { probing = true; prober.execute(new Runnable() { public void run() {
+            long[] v = null; try { v = look(no); } catch (Exception e) { log("查下載 " + e); }
+            probeNo = ""; probeIs = v; probeAt = SystemClock.elapsedRealtime(); probeNo = no; probing = false;
+        } }); }
+        return r;
     }
-    @Override public void fail(Deck.Song s, String why) { newest(); log("下載失敗 " + s.no + " " + s.name + "：" + why); say(why + "　" + s.tv); deck.err = s.tv + "：" + why; deck.touch(); }
+    long[] look(String no) {
+        File t = new File(base() + "/cloud/" + no + ".jlv.tmp"); long z = t.length();
+        if (z > 0 && t.lastModified() > System.currentTimeMillis() - 5000) return new long[]{-1, z};
+        String p = lib.find(no); long d = p == null ? 0 : new File(p).length(); return new long[]{d > 0 ? d : -1, z};
+    }
+    @Override public void ready(Deck.Song s) { deck.add(s); }
+    @Override public void fail(Deck.Song s, String why) { log("下載失敗 " + s.no + " " + s.name + "：" + why); say(why + "　" + s.tv); deck.err = s.tv + "：" + why; deck.touch(); }
     @Override public long used(long add) {
         String d = new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date());
         long n = d.equals(sp.getString("dlDay", "")) ? sp.getLong("dlSize", 0) : 0;
