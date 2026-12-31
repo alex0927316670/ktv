@@ -2151,20 +2151,24 @@ function logPlay(s){
 }
 let phView=[];
 /* 首頁排行榜：先畫 60 首，往下滑再接著畫；內容沒變就完全不重畫 */
-let phN=0,phSig='',phSgSig='';
+let phN=0,phSig='',phSgSig='',phFor=-1; /* phFor：現在畫面上是哪個排行 */
 function phFill(){const g=it=>it.map(s=>sid(s)+(isFav(s)?'f':'')+(isLocal(s)?'d':'')).join(),sig=phCat+'|'+g(phView),el=$('phRank');
   if(sig===phSig&&el.querySelector('.srow'))return;
-  const st=el.scrollTop;phSig=sig;phN=Math.max(60,Math.min(phN,phView.length));
-  el.innerHTML=phView.slice(0,phN).map(rankRow).join('')||'<div class="lempty">沒有歌曲</div>';el.scrollTop=st}
+  const st=el.scrollTop,a=phFor===phCat?anc(el):null;phSig=sig;phFor=phCat;phN=Math.max(60,a?a.i+60:0,Math.min(phN,phView.length));
+  el.innerHTML=phView.slice(0,phN).map(rankRow).join('')||'<div class="lempty">沒有歌曲</div>';el.scrollTop=st;
+  /* 點歌後名次會小幅變動：最上面那首只挪了幾名，就停在原本的列，不跟著它跑 */
+  if(a){const L=el.querySelectorAll('.srow'),j=[...L].findIndex(x=>x.dataset.sno===a.n);if(L[a.i]&&Math.abs(j-a.i)<=3)a.n=L[a.i].dataset.sno;toAnc(el,a,()=>phSig===sig)}}
 function phMore(to){if(phN>=phView.length)return;const a=phN;phN=Math.min(phView.length,Math.max(to||0,phN+60));$('phRank').insertAdjacentHTML('beforeend',phView.slice(a,phN).map((x,i)=>rankRow(x,a+i)).join(''))}
 $('phRank').addEventListener('scroll',e=>{const b=e.target;if(b.scrollTop+b.clientHeight>b.scrollHeight-900)phMore()},{passive:true});
 async function renderPHome(){
   if(!dev){$('phRank').innerHTML='<div class="lempty">請先按右上角設定，連接點歌機</div>';$('phSing').innerHTML='';return}
-  if(!catCache[phCat]){phSig='';$('phRank').innerHTML='<div class="lempty">讀取中…</div>'}
+  /* 點歌後榜單要重算：畫面上已經有這個排行就留著，算好再換，不要清空（清空會跳回最上面） */
+  const shown=()=>phFor===phCat&&!!$('phRank').querySelector('.srow');
+  if(!catCache[phCat]&&!shown()){phSig='';phFor=-1;$('phRank').innerHTML='<div class="lempty">讀取中…</div>'}
   try{
     const c=phCat,it=await catData(c);if(c!==phCat)return;
     phView=it;phFill();
-  }catch(e){$('phRank').innerHTML='<div class="lempty">讀取失敗</div>'}
+  }catch(e){if(!shown())$('phRank').innerHTML='<div class="lempty">讀取失敗</div>'}
   try{
     if(!phSingers)phSingers=await rankedSingers();
     const h=phSingers.map((s,i)=>`<button data-s="${i}" data-sgn="${esc(s.singer_name)}" data-img="${esc(s.singer_img||'')}">${s._rk?`<i class="rkb${s._rk<=3?' t3':''}">${s._rk}</i>`:''}${avatar(s.singer_name,s.singer_img)}<span>${esc(T(s.singer_name))}</span></button>`).join('');
@@ -2525,7 +2529,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20261231164247';
+const BUILD='20261231173130';
 /* 有新版時只在背景準備好，不打斷使用者；下次打開（或在設定裡按更新）才換上 */
 let newBuild='',verChk=false;
 const verTx=b=>`${+b.slice(4,6)}/${+b.slice(6,8)} ${b.slice(8,10)}:${b.slice(10,12)}`;
@@ -2802,7 +2806,10 @@ async function navBack(s,force){
     return}
   if(s.lv==='rank'){hLen=s.hl;await loadCat(s.hc);if(tk!==navTk)return;hShow=Math.max(60,s.hsh);renderHome()}
   setLv(s.lv);
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(tk!==navTk)return;if(s.lv==='rank'){$('hList').scrollTop=s.hs;toAnc($('hList'),s.an,()=>tk===navTk)}if(s.lv==='phome')setTimeout(()=>{const b=$('phRank');while(s.ps+b.clientHeight>b.scrollHeight&&phN<phView.length)phMore(phN+120);b.scrollTop=s.ps;toAnc(b,s.an,()=>tk===navTk)},30)}));
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(tk!==navTk)return;if(s.lv==='rank'){$('hList').scrollTop=s.hs;toAnc($('hList'),s.an,()=>tk===navTk)}if(s.lv==='phome')setTimeout(async()=>{const b=$('phRank');
+    /* 重新載入時歌單可能還沒到：等它畫出來再回到原位，使用者先動了就不搶 */
+    for(let i=0;i<400&&!b.querySelector('.srow');i++){await nap(25);if(tk!==navTk||handT!==h0)return}
+    while(s.ps+b.clientHeight>b.scrollHeight&&phN<phView.length)phMore(phN+120);b.scrollTop=s.ps;toAnc(b,s.an,()=>tk===navTk)},30)}));
 }
 /* 隨時記住看到哪裡：切出去、被手機關掉，12 小時內回來都接著看 */
 let lastT=0,lastOk=false;
