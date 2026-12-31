@@ -1,6 +1,6 @@
 """假的雲端＋假的原廠：第一首是正在播的，沒下載的歌排隊時在背景「下載」。每次換到不是無聲的歌就記一筆「出聲」。"""
 import http.server, json, subprocess, threading, time, urllib.parse
-Q, LOG = [], []; mode = {'dl': True}
+Q, LOG = [], []; mode = {'dl': True, 'lose': 0}
 S = '/mnt/justlinkMedia/.jlinksrc/song'
 def note(s): LOG.append(s); print(s, flush=True)
 def dl(no):
@@ -16,11 +16,14 @@ class H(http.server.BaseHTTPRequestHandler):
         p = urllib.parse.urlparse(self.path)
         if p.path == '/log': return self.out(LOG)
         if p.path == '/mode': mode['dl'] = 'dl=1' in p.query; Q.clear(); LOG.clear(); return self.out(1)
+        if p.path == '/lose': mode['lose'] = int(p.query); return self.out(1)
         self.out({'status': 200, 'result': {'items': {'song_list': [{'song_no': n} for n in Q], 'sung_list': []}}})
     def do_POST(self):
         d = json.loads(self.rfile.read(int(self.headers['Content-Length']))); p = self.path
         if p.endswith('send_song'):
-            n = d['songid']; Q.append(n); note('點 ' + n)
+            n = d['songid']
+            if n.startswith('777') and mode['lose'] > 0: mode['lose'] -= 1; note('弄丟 ' + n); return self.out({'status': 200, 'message': 'ok'})
+            Q.append(n); note('點 ' + n)
             if len(Q) == 1: now('沒有別的歌')
             if n.startswith('777') and mode['dl']: threading.Thread(target=dl, args=(n,)).start()
         elif p.endswith('send_remote'):

@@ -654,6 +654,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
     }
     @Override public void post(Runnable r) { ui.post(r); }
     @Override public void order(Deck.Song s) {
+        for (Relay.Task t : new ArrayList<>(relay.list)) if (t.path.endsWith("send_song") && t.body.contains(J.q(s.no))) relay.list.remove(t); // 上一次還沒送出去的就不用了，免得點兩次
         relay.add("/wechat_client/send_song", "{" + s.raw + ",\"songid\":" + J.q(s.no) + ",\"stop\":0,\"song_lib_id\":" + J.q(s.lib) + ",\"openid\":\"\",\"singer_name\":" + J.q(s.singer) + ",\"song_name\":" + J.q(s.name) + ",\"type\":0}", 80000);
     }
     /** 抓好後原廠會想自己播這首：把它切掉，免得白白佔資源。 */
