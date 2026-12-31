@@ -1,0 +1,45 @@
+name: 編譯原廠靜音
+on:
+  push:
+    branches: [mute-app]
+concurrency: {group: mute, cancel-in-progress: true}
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: 編譯
+        run: |
+          set -e
+          P=$(ls -d $ANDROID_HOME/platforms/android-3[4-9] | head -1); B=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); mkdir -p o out
+          K=https://raw.githubusercontent.com/aosp-mirror/platform_build/android-7.0.0_r1/target/product/security
+          curl -fsSL -o o/p.pk8 $K/platform.pk8; curl -fsSL -o o/p.pem $K/platform.x509.pem
+          keytool -genkeypair -keystore o/t.jks -storepass aaaaaa -keypass aaaaaa -alias a -dname CN=t -keyalg RSA -validity 9999
+          mk() { # 名稱 資料夾 清單 資源
+            mkdir -p o/$1/c o/$1/d; R=; [ -d $2/res ] && { $B/aapt2 compile --dir $2/res -o o/$1/r.zip; R=o/$1/r.zip; }
+            $B/aapt2 link -I $P/android.jar --manifest $3 -o o/$1/a.apk $R
+            javac -nowarn -encoding UTF-8 -source 8 -target 8 -bootclasspath $P/android.jar -d o/$1/c $(find $2/src -name '*.java')
+            java -cp $B/lib/d8.jar com.android.tools.r8.D8 --release --min-api 22 --lib $P/android.jar --output o/$1/d $(find o/$1/c -name '*.class')
+            (cd o/$1/d && zip -q ../a.apk classes.dex); $B/zipalign -f 4 o/$1/a.apk o/$1/z.apk
+          }
+          mk mute app app/AndroidManifest.xml; $B/apksigner sign --key o/p.pk8 --cert o/p.pem --out out/mute.apk o/mute/z.apk
+          for x in vendor:com.player.boxplayer.karaok player:tw.home.fakeplayer; do n=${x%%:*}; sed "s/PKG/${x#*:}/" fake/AndroidManifest.xml > o/$n.xml; mk $n fake o/$n.xml; $B/apksigner sign --ks o/t.jks --ks-pass pass:aaaaaa --out o/$n.apk o/$n/z.apk; done
+          $B/apksigner verify --print-certs out/mute.apk; $B/aapt2 dump badging out/mute.apk | head -4
+          python3 -c "
+          import wave,struct,math
+          w=wave.open('o/t.wav','wb'); w.setparams((2,2,44100,0,'NONE','')); w.writeframes(b''.join(struct.pack('<hh',*[int(9000*math.sin(i*.0627))]*2) for i in range(441000)))"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - name: 模擬 Android 7 測聲音
+        timeout-minutes: 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 24, arch: x86, script: bash test/run.sh }
+      - if: always()
+        run: |
+          cd out && git init -q -b mute-app-build
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -A && git commit -qm "編譯結果 ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" mute-app-build

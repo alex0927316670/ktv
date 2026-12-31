@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="PKG" android:versionCode="1">
+  <uses-sdk android:minSdkVersion="22" android:targetSdkVersion="22"/>
+  <application android:label="fake"><service android:name="fake.Tone" android:exported="true"/></application>
+</manifest>
