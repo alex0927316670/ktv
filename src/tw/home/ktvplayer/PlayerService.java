@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 
 /** 播放器本體。做成服務＋最上層視窗：下載時原廠軟體在底下跑，畫面和播放都不中斷。 */
 public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.Host, Relay.Host, Lan.Host, Mine.Host {
-    static final String VER = "3.3", PREF = "ktv";
+    static final String VER = "3.4", PREF = "ktv";
     static final int BG = 0xff160d20, PINK = 0xffff3d8b, GOLD = 0xffffcf33, PANEL = 0xff2a1d38;
     final Handler ui = new Handler(Looper.getMainLooper());
     final Lib lib = new Lib();
@@ -332,9 +332,16 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
     }
 
     /** 掃一次就連上播放器；手機點過歌後，QR 也會帶上點歌機資料，朋友掃了就能用。 */
+    /** 查網路位址在忙的時候要兩百毫秒，所以在旁邊查，這裡拿上一次的。 */
+    volatile String ipIs; volatile long ipAt; volatile boolean ipBusy;
+    String ipNow() {
+        if (ipIs == null) { ipIs = ip(); ipAt = SystemClock.elapsedRealtime(); }
+        else if (!ipBusy && SystemClock.elapsedRealtime() - ipAt > 4000) { ipBusy = true; prober.execute(new Runnable() { public void run() { String n = ip(), o = ipIs; ipIs = n; ipAt = SystemClock.elapsedRealtime(); ipBusy = false; if (!n.equals(o)) ui.post(new Runnable() { public void run() { paintQr(); } }); } }); }
+        return ipIs;
+    }
     void paintQr() {
         if (info == null) return;
-        String ip = ip(), u = ip.isEmpty() ? Http.SITE + "/ktv/#" : "http://" + ip + ":8898/#";
+        String ip = ipNow(), u = ip.isEmpty() ? Http.SITE + "/ktv/#" : "http://" + ip + ":8898/#";
         u += deck.mac.isEmpty() ? "box=" + ip : "cfg=mac=" + deck.mac + "&id=" + deck.room + "&model=" + deck.model + "&box=" + ip;
         info.setText((ip.isEmpty() ? "沒有連上網路" : "播放器 " + VER + "　主機位址 " + ip) + "　" + (lib.map.isEmpty() ? "讀取歌曲中…" : lib.map.size() + " 首歌") + (http == null || http.err.isEmpty() ? "" : "　連線服務錯誤：" + http.err));
         if (stTitle != null) stTitle.setText(ip.isEmpty() ? "主機沒有連上網路" : lib.map.isEmpty() ? "讀取歌曲中…" : "連同一個 WiFi，用手機相機掃描點歌");
@@ -393,8 +400,10 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
         if (path == null || my && mr == null) { later(tk, "找不到檔案"); return; }
         try {
             final boolean old = !(newCore() || my) || useOld.contains(s.no); final Core[] me = new Core[1];
+            final int t0 = side(s.no, deck.vocal);
             final Core.Ear ear = new Core.Ear() {
                 public void log(String x) { PlayerService.this.log(x); }
+                public int want() { return side(s.no, deck.vocal); }
                 public void done() { if (me[0] == mp && ready) deck.advance(true); }
                 public void error(final String why) { ui.post(new Runnable() { public void run() {
                     if (me[0] != mp || mp == null) return;
@@ -403,7 +412,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
                 } }); }
                 public void ready(int w, int h) {
                     if (me[0] != mp) return;
-                    ready = true; applyGain();
+                    ready = true; if (!old && want() != t0) mp.vocal(want()); applyGain();
                     if (w > 0) standby.setVisibility(View.GONE);
                     if (deck.paused) mp.play(false);
                     PlayerService.this.log("播放 " + s.no + " " + s.name + "，" + dur() / 1000 + " 秒 " + w + "x" + h + (old ? "，舊核心" : "，新核心"));
@@ -415,7 +424,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
                 Core m0() { return me[0]; }
             };
             final Core m = old ? new OldCore(ear) : new NewCore(this, ear); me[0] = mp = m; applyGain();
-            m.open(path, my ? mf[1] : null, my && !mr.lr, holder, from, side(s.no, deck.vocal), deck.tone);
+            m.open(path, my ? mf[1] : null, my && !mr.lr, holder, from, t0, deck.tone);
         } catch (Exception e) { later(tk, "打不開檔案 " + e.getMessage()); }
     }
 
@@ -678,9 +687,10 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
         ui.postDelayed(this, 500);
     } };
 
+    String saved = "";
     @Override public void changed() {
         if (title == null) return;
-        sp.edit().putString("deck", deck.save()).apply();
+        String d = deck.save(); if (!d.equals(saved)) { saved = d; sp.edit().putString("deck", d).apply(); }
         Deck.Song s = deck.now();
         title.setText(s == null ? "請用手機點歌" : (s.pub ? "公播中　" : "正在播放　") + s.tv + "　" + s.tvs);
         playB.setText(deck.paused ? "播放" : "暫停"); vocalB.setText(deck.vocal == 0 ? "現在：原唱" : "現在：伴唱");

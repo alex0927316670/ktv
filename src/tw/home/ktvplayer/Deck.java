@@ -68,9 +68,9 @@ class Deck {
     /** 畫面準備好但沒有歌：有公播就開始播。 */
     boolean idle() { if (!list.isEmpty() || pubs.isEmpty()) return false; Song p = nextPub(); if (p == null) return false; list.add(p); vocal = 0; paused = false; tone = 0; out.play(p); touch(); return true; }
     void setPub(String v, String items, boolean seq) {
-        pubs.clear(); pubI = pubBad = 0; pubv = v;
+        pubTxt = null; pubs.clear(); pubI = pubBad = 0; pubv = v;
         for (String l : items.split("\n")) { String[] a = l.split("\t", -1); if (a.length < 3 || !a[0].matches("[A-Za-z0-9_]{1,24}")) continue; Song s = new Song(); s.no = a[0]; s.name = a[1]; s.singer = a[2]; pubs.add(s); }
-        if (!seq) Collections.shuffle(pubs);
+        pubTxt = null; if (!seq) Collections.shuffle(pubs);
         else for (int i = 0; i < pubs.size(); i++) if (pubs.get(i).no.equals(pubLast)) pubI = i + 1; // 名次更新時從剛才那首接著播，不從頭來
         if (pubs.isEmpty() && pubNow()) { list.remove(0); start(); } else if (list.isEmpty()) start(); else touch();
     }
@@ -190,16 +190,19 @@ class Deck {
     }
 
     /* 存檔：主機重開後清單還在 */
-    static String esc(String s) { return s.replaceAll("[\t\n\r]", " "); }
+    static String esc(String s) { return s.indexOf('\t') < 0 && s.indexOf('\n') < 0 && s.indexOf('\r') < 0 ? s : s.replace('\t', ' ').replace('\n', ' ').replace('\r', ' '); }
+    String pubTxt; // 公播清單很長又很少變，整理好的文字留著用
     String save() {
         StringBuilder b = new StringBuilder("D\t" + esc(mac) + "\t" + esc(room) + "\t" + esc(model) + "\n");
         for (Song s : list) if (!s.pub) b.append("L\t").append(esc(s.no)).append('\t').append(esc(s.name)).append('\t').append(esc(s.singer)).append('\t').append(esc(s.tv)).append('\t').append(esc(s.tvs)).append('\n');
         for (Song s : sung) b.append("S\t").append(esc(s.no)).append('\t').append(esc(s.name)).append('\t').append(esc(s.singer)).append('\t').append(esc(s.tv)).append('\t').append(esc(s.tvs)).append('\n');
         b.append("V\t").append(esc(pubv)).append("\t\t\n");
-        for (Song s : pubs) b.append("P\t").append(esc(s.no)).append('\t').append(esc(s.name)).append('\t').append(esc(s.singer)).append('\n');
-        return b.toString();
+        if (pubTxt != null) return b.append(pubTxt).toString();
+        int at = b.length(); for (Song s : pubs) b.append("P\t").append(esc(s.no)).append('\t').append(esc(s.name)).append('\t').append(esc(s.singer)).append('\n');
+        pubTxt = b.substring(at); return b.toString();
     }
     void load(String t) {
+        pubTxt = null;
         for (String l : t.split("\n")) {
             String[] a = l.split("\t", -1);
             if (a.length < 4) continue;
