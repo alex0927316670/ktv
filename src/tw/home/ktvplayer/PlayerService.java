@@ -385,7 +385,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
             final String[] g = f; final Mine.Row mr = w; ui.post(new Runnable() { public void run() { if (tk == token && opening == tk) { opening = 0; start(s, tk, g, mr, from); } } });
         } });
     }
-    int opening, openId, openFrom; final ExecutorService opener = Executors.newCachedThreadPool();
+    int opening, openFrom; long openId; final ExecutorService opener = Executors.newCachedThreadPool();
     void start(final Deck.Song s, final int tk, String[] mf, final Mine.Row mr, final int from) {
         if (holder == null) { resumeId = s.id; resumeAt = from; return; } // 畫面剛好不見：回來時從同一個位置播
         final boolean my = Mine.is(s.no); final String path = mf == null ? null : mf[0];
