@@ -1146,7 +1146,7 @@ $('singers').onclick=e=>{
 function songRow(s,extra){
   s=withMv(s);
   const tag=lgTag(s);
-  return `<div class="song" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="t"><div class="n">${titleHTML(s,micTag(s)+(tag?`<span class="tag">${tag}</span>`:''))}</div><div class="s">${esc(T(s.singer_name||s.singername))}${'localexist' in s&&!isLocal(s)?'<span class="tag dw">下載中</span>':isLocal(s)?`<span class="tag dl">${isMine(s)?'自己加的':'已下載'}</span>`:''}</div></div>${extra}</div>`;
+  return `<div class="song" data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="t"><div class="n">${titleHTML(s,micTag(s)+(tag?`<span class="tag">${tag}</span>`:''))}</div><div class="s">${esc(T(s.singer_name||s.singername))}${'localexist' in s&&!isLocal(s)?'<span class="tag dw">下載中</span>':isLocal(s)?`<span class="tag dl">${isMine(s)?'自製':'已下載'}</span>`:''}</div></div>${extra}</div>`;
 }
 function renderResults(){
   const vis=items.map((s,i)=>[s,i]).filter(([s])=>passLen(s));
@@ -1553,7 +1553,7 @@ setInterval(async()=>{if(hotKs||!seedData||!chartData||document.hidden||Date.now
 function songRowL(s,i,inRk){
   let mq='';if(!inRk&&s._mvn===undefined&&isMV(s)){const c=mvC.get(String(sid(s)));if(c===undefined)mq=' data-mq="1"';else s={...s,_mvn:c}}
   const tag=lgTag(s),f=isFav(s);
-  return `<div class="srow${s._alt?' alt':''}"${mq} data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="in"><div class="t"><div class="n">${titleHTML(s,(inRk?'':micTag(s))+(tag?`<span class="lg">${tag}</span>`:''))}</div><div class="s"><span class="sgn">${esc(T(s.singer_name||s.singername))}</span>${isLocal(s)?`<span class="dl1">${isMine(s)?'自己加的':'已下載'}</span>`:''}${s._nAlt?`<button class="valt" data-alt="${esc(s._gk)}">${altOpen.has(s._gk)?'收起':'其他版本'}</button>`:''}</div></div>`+
+  return `<div class="srow${s._alt?' alt':''}"${mq} data-sno="${esc(sid(s))}" data-sn="${esc(s.song_name||s.songname||'')}" data-sg="${esc(s.singer_name||s.singername||'')}" data-lg="${esc(s.lang||'')}"><div class="in"><div class="t"><div class="n">${titleHTML(s,(inRk?'':micTag(s))+(tag?`<span class="lg">${tag}</span>`:''))}</div><div class="s"><span class="sgn">${esc(T(s.singer_name||s.singername))}</span>${isLocal(s)?`<span class="dl1">${isMine(s)?'自製':'已下載'}</span>`:''}${s._nAlt?`<button class="valt" data-alt="${esc(s._gk)}">${altOpen.has(s._gk)?'收起':'其他版本'}</button>`:''}</div></div>`+
     `<button class="b-alb" data-a="alb" data-i="${i}"><span class="lo">歷年專輯</span><span class="sh">歷年</span></button><button class="b-fav${f?' on':''}" data-a="fav" data-i="${i}">收藏</button>`+
     `<button data-a="top" data-i="${i}">插播</button><button class="b-add" data-a="add" data-i="${i}">點歌</button></div></div>`;
 }
