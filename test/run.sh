@@ -9,7 +9,7 @@ pid() { adb shell "ps | grep ' $1'" | awk '{print $2}' | tr -d '\r' | head -1; }
 play() { adb shell am startservice -n $1/fake.Tone >/dev/null; sleep 3; }
 dump() { adb shell dumpsys media.audio_flinger | tr -d '\r' > o/af.txt; }
 # 這個程式的音軌左右聲道音量（dB）；靜音時是 -inf
-vol() { dump; awk -v p="$(pid $1)" '/Active|Client|Name/{h=$0} $0 ~ ("(^| )" p "( |$)")' o/af.txt | head -3; }
+vol() { dump; awk -v p="$(pid $1)" '/Name Active Client/{t=1;next} /Effect Chains|^Output thread|^ *$/{t=0} t && / yes /{for(i=1;i<=NF;i++) if($i==p){print;break}}' o/af.txt; }
 quiet() { vol $1 | grep -c -- '-inf'; }
 main() { adb shell am start -W -n tw.home.ktvmute/.Main >/dev/null; sleep 2; adb shell uiautomator dump /data/local/tmp/u.xml >/dev/null 2>&1; adb pull /data/local/tmp/u.xml o/u.xml >/dev/null 2>&1; }
 tap() { main; local b=$(python3 - "$1" <<'Y'
@@ -29,4 +29,4 @@ play $V; echo "原廠換一首"; vol $V; ck "原廠換歌後還是沒聲音" $([
 adb shell am force-stop $V; sleep 1; play $V; echo "原廠重開"; vol $V; ck "原廠重新啟動後還是沒聲音" $([ "$(quiet $V)" -ge 1 ] && echo 1)
 ck "主機音量沒變" $([ "$v0" = "$(sysv)" ] && echo 1)
 r=$(tap 恢復聲音); echo "$r"; echo "恢復後"; vol $V; ck "恢復後原廠有聲音" $([ -n "$(vol $V)" ] && [ "$(quiet $V)" = 0 ] && echo 1); ck "畫面寫原廠有聲音" $(echo "$r" | grep -q 有聲音 && echo 1)
-echo "沒過：$F"; [ $F = 0 ] || { head -c 6000 o/af.txt; adb logcat -d | grep -E 'KTVMUTE|AndroidRuntime' | tail -20; exit 1; }
+echo "沒過：$F"; [ $F = 0 ] || { grep -A8 'Name Active Client' o/af.txt; adb logcat -d | grep -E 'KTVMUTE|AndroidRuntime' | tail -20; exit 1; }
