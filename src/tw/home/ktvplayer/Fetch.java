@@ -9,7 +9,7 @@ class Fetch {
     final List<Deck.Song> wait = new ArrayList<>();
     final Host h;
     long warm = 12000, start = 100000, stall = 120000;     // 等原廠啟動、多久沒開始、多久沒進度就放棄
-    Deck.Song cur; long upAt, sent, moved, size, last = -1, oldTemp, cutAt; boolean keep, quiet; // quiet＝原廠正在播無聲的歌，新歌只會排隊，不用搶著取消； cutAt＝什麼時候取消原廠的已點；keep＝取消後下載會停，改回下載完才取消
+    Deck.Song cur; long upAt, sent, moved, size, last = -1, oldTemp, cutAt; boolean keep, quiet; int again; // quiet＝原廠正在播無聲的歌，新歌只會排隊，不用搶著取消； cutAt＝什麼時候取消原廠的已點；keep＝取消後下載會停，改回下載完才取消
 
     Fetch(Host h) { this.h = h; }
 
@@ -33,7 +33,7 @@ class Fetch {
             if (upAt == 0) { upAt = now; h.engine(); return; }
             if (now - upAt < warm || h.hold()) return;
             long[] b = h.probe(wait.get(0).no); if (b == null) return; // 先知道以前有沒有留下暫存檔
-            keep = false; quiet = h.quiet();
+            keep = false; again = 0; quiet = h.quiet();
             cur = wait.get(0); size = 0; last = -1; cutAt = 0; sent = moved = now; oldTemp = b[1];
             h.log("請原廠下載 " + cur.no + " " + cur.name);
             h.order(cur); return;
@@ -52,7 +52,8 @@ class Fetch {
             if (quiet) h.unorder(s, false); else if (cutAt == 0 || h.pending(s.no)) h.unorder(s, true); h.ready(s); return;
         }
         /* 原廠播無聲的歌時沒有去下載排隊的歌：改回原本的方式 */
-        if (quiet && last < 0 && now - moved > 45000) { quiet = false; moved = now; h.noQuiet(); return; }
+        if (quiet && last < 0 && again < 2 && now - moved > 15000) { again++; moved = now; h.log("原廠 15 秒沒有開始下載 " + cur.no + "，再點一次（第 " + again + " 次）"); h.order(cur); return; } // 指令有時會在雲端掉了
+        if (quiet && last < 0 && now - moved > 20000) { quiet = false; moved = now; h.noQuiet(); return; }
         if (now - moved > (last < 0 ? start : stall)) {
             Deck.Song s = cur; cur = null; wait.remove(s); h.unorder(s, false);
             h.fail(s, last < 0 ? "原廠軟體沒有開始下載" : "下載中斷");
