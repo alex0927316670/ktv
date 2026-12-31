@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 
 /** 播放器本體。做成服務＋最上層視窗：下載時原廠軟體在底下跑，畫面和播放都不中斷。 */
 public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.Host, Relay.Host, Lan.Host, Mine.Host {
-    static final String VER = "3.4", PREF = "ktv";
+    static final String VER = "3.5", PREF = "ktv";
     static final int BG = 0xff160d20, PINK = 0xffff3d8b, GOLD = 0xffffcf33, PANEL = 0xff2a1d38;
     final Handler ui = new Handler(Looper.getMainLooper());
     final Lib lib = new Lib();

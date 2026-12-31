@@ -44,10 +44,11 @@ class OldCore implements Core {
             if (mp == null) return;
             ready = true;
             if (way == 2) call("enableTone", 1);
-            /* 先選好伴唱和音調才開始播：播了再換音軌，主機會重新讀檔，開頭就卡一下 */
-            gain(g); boolean sw = pick(ear.want()); if (n != 0 || lastTone != 0) tone(n);
-            /* 換了音軌：主機已經先存了兩秒多舊音軌的聲音，不清掉就會先播完舊的、再從頭播新的。跳轉一次才會清掉，跳完再開始 */
-            if (sw) clean(from, n); else { if (from > 0) mp.seekTo(from); go(n); }
+            gain(g); if (n != 0 || lastTone != 0) tone(n);
+            /* 兩條音軌的歌：還沒播就選音軌，主機會播一秒多再從頭重來，而且之後回報的音軌是錯的。
+               改成先靜音播起來、播放中再選，跳回開頭，好了才出聲 */
+            if (audio().size() > 1) { mute = true; mp.setVolume(0, 0); if (from > 0) mp.seekTo(from); mp.start(); final MediaPlayer m = mp; new Handler().postDelayed(new Runnable() { public void run() { if (mp == m && !going) clean(from, n); } }, 200); }
+            else { pick(ear.want()); if (from > 0) mp.seekTo(from); go(n); }
         } });
         if (first) { mp.setVolume(1, 1); mp.setDisplay(v); call("enableTone", 1); ear.log("建立播放器，載入歌曲前開啟韌體變調（方式 " + way + "）：" + ret); }
         else if (way == 2) call("enableTone", 1);
@@ -55,18 +56,19 @@ class OldCore implements Core {
         if (way == 2) call("enableTone", 1);
         mp.prepareAsync();
     }
-    boolean going;
+    boolean going, mute; int cur = -1; // cur：自己記住現在選的是哪一條，不問主機（主機會答錯）
     void clean(final int at, final int n) {
         final MediaPlayer m = mp; final boolean[] once = {false};
+        pick(ear.want());
         final Runnable next = new Runnable() { public void run() {
-            if (once[0]) return; once[0] = true; m.setOnSeekCompleteListener(null); if (mp != m || going) return;
-            if (pick(ear.want())) clean(at, n); else go(n); // 等的時候又按了切換
+            if (once[0]) return; once[0] = true; if (mp != m || going) return; m.setOnSeekCompleteListener(null);
+            if (cur != ear.want()) clean(at, n); else go(n); // 等的時候又按了切換
         } };
         m.setOnSeekCompleteListener(new MediaPlayer.OnSeekCompleteListener() { public void onSeekComplete(MediaPlayer x) { next.run(); } });
         m.seekTo(at); new Handler().postDelayed(next, 1500);
     }
     void go(int n) {
-        going = true; mp.start(); if (way == 2) call("enableTone", 1);
+        going = true; mute = false; mp.start(); gain(g); if (way == 2) call("enableTone", 1);
         if (tracks < 2) pick(ear.want()); if (n != 0) tone(n); // 聲道和音調要播放中才保證有效，這兩個不會重新讀檔
         ear.ready(mp.getVideoWidth(), mp.getVideoHeight());
     }
@@ -74,26 +76,33 @@ class OldCore implements Core {
     @Override public void seek(int ms) { if (ready) mp.seekTo(ms); }
     @Override public int pos() { return ready ? mp.getCurrentPosition() : 0; }
     @Override public int dur() { return ready ? Math.max(0, mp.getDuration()) : 0; }
-    @Override public void vocal(int type) {
-        if (ready && going && pick(type)) mp.seekTo(mp.getCurrentPosition()); // 清掉先存好的舊聲音，馬上換
-    }
-    /** 選原唱或伴唱；回傳有沒有換音軌。 */
-    boolean pick(int type) {
-        boolean sw = false;
+    @Override public void vocal(int type) { if (ready && going) pick(type); }
+    List<Integer> audio() {
         List<Integer> a = new ArrayList<>(); MediaPlayer.TrackInfo[] t = mp.getTrackInfo();
         for (int i = 0; i < t.length; i++) if (t[i].getTrackType() == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO) a.add(i);
-        tracks = a.size();
-        if (a.size() > 1) { int now = -1; try { now = mp.getSelectedTrack(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO); } catch (Exception ignored) { } if (now != a.get(type)) { mp.selectTrack(a.get(type)); sw = true; } call("switchChannel", 2); if (tone != 0) tone(tone); }
+        return a;
+    }
+    /** 選原唱或伴唱。 */
+    void pick(int type) {
+        List<Integer> a = audio(); tracks = a.size();
+        if (a.size() > 1) {
+            if (type != cur) {
+                int now = -1; try { now = mp.getSelectedTrack(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO); } catch (Exception ignored) { }
+                /* 主機說「已經是這條」就不會動作，但它會答錯：先換到另一條再換回來，一定會真的換 */
+                boolean lie = now == a.get(type); if (lie) mp.selectTrack(a.get(1 - type));
+                mp.selectTrack(a.get(type)); ear.log("選聲音 " + (type == 0 ? "原唱" : "伴唱") + "，主機原本回報第 " + now + " 軌" + (lie ? "（跟要選的一樣，強制重選）" : "")); cur = type;
+            }
+            call("switchChannel", 2); if (tone != 0) tone(tone);
+        }
         else if (plain) call("switchChannel", 2);
         else if (!call("switchChannel", type == 0 ? 1 : 0)) mp.setVolume(type == 0 ? 0 : g, type == 0 ? g : 0);
-        return sw;
     }
     @Override public void tone(int n) {
         int was = tone; tone = n; if (!ready) return; lastTone = n;
         if (way == 2) call("enableTone", 1);
         call("setPitch", n); if (n != 0 || was != 0) ear.log("升降調 " + n + "，方式 " + way + "：" + ret);
     }
-    @Override public void gain(float v) { g = v; if (ready) mp.setVolume(v, v); }
+    @Override public void gain(float v) { g = v; if (ready && !mute) mp.setVolume(v, v); }
     /** 換歌時只重設，播放器留著給下一首用。 */
     @Override public void release() {
         ready = false; MediaPlayer m = mp; mp = null; if (m == null || m != keep) return;
