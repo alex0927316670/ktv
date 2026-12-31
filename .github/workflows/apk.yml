@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - run: if [ ${{ matrix.v }} = old ]; then git checkout b0e63ec -- src AndroidManifest.xml; fi
+      - run: if [ ${{ matrix.v }} = old ]; then git checkout b0e63ec -- src AndroidManifest.xml; fi; python3 test/tone/patch.py
       - name: 下載 ExoPlayer
         run: |
           set -e
@@ -39,7 +39,6 @@ jobs:
           $B/aapt2 dump badging out/unsigned.apk | head -5
           keytool -genkeypair -keystore o/t.jks -storepass aaaaaa -keypass aaaaaa -alias a -dname CN=t -keyalg RSA -validity 9999
           java -jar out/apksigner.jar sign --ks o/t.jks --ks-pass pass:aaaaaa --out o/test.apk out/unsigned.apk
-          mkdir -p o/tc; javac -nowarn -source 8 -target 8 -encoding UTF-8 -bootclasspath $P/android.jar -d o/tc test/tone/Tone.java; java -cp $B/lib/d8.jar com.android.tools.r8.D8 --min-api 24 --lib $P/android.jar --output o/tone.jar o/tc/*.class
       - name: 做測試影片
         run: |
           which ffmpeg || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg >/dev/null)
