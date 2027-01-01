@@ -1,0 +1,20 @@
+on: push
+jobs:
+  t:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - shell: cmd
+        run: |
+          mkdir "a b"
+          copy read.bat "a b\KTV-讀取主機歌單.bat"
+          set KTVNOPAUSE=1
+          set KTVIP=127.0.0.1
+          echo == no server
+          call "a b\KTV-讀取主機歌單.bat"
+          start /b python srv.py
+          ping -n 4 127.0.0.1 >nul
+          echo == server
+          call "a b\KTV-讀取主機歌單.bat"
+          dir "a b"
