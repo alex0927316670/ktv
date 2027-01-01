@@ -974,6 +974,7 @@ function bxTake(j){
   if(was!==bxOn()){qLast=null;paintVocal();if(!j.on){tune={p:0,id:'',t:0,s:0};paintTune()}}
   if(j.on)(j.wait||[]).forEach(w=>{const e=document.querySelector(`#queue [data-wt="${w.no}"]`);if(e)e.textContent=w.mb?'下載中 '+w.mb+'MB':'等待下載'});
   if(j.on)bxAsk(j.ask);
+  bxWaitSee(j);
   mineSync(j.mine);
   if(j.on&&j.err&&j.err!==bxErr&&bxErr!==null)otoast('沒有播出',T(j.err),5000);bxErr=j.on?j.err||'':bxErr;
   if(j.on&&!was)setTimeout(pmSync,3000);
@@ -985,6 +986,20 @@ async function bxPoll(){
   if(bxIp&&!bxStop)bxT=setTimeout(bxPoll,bxOn()?1500:bx?4000:15000);
 }
 bxPoll.f=0;
+/* 播放器會記下每首下載完成的歌，每台手機都來讀同一份，所以不是自己點的也會標「已下載」。
+   連上時讀一次、有歌剛離開等待清單時讀一次，其他時候最多 10 分鐘一次 */
+let bxLogT=0,bxLogB=false;
+function bxLogTake(x){const now=Date.now(),y=new Date().getFullYear(),no=new Set(locNo);let ch=false,sv=false;if(!localMeta)return false;
+  for(const m of x.matchAll(/^(\d\d)\/(\d\d) (\d\d):(\d\d):(\d\d) +下載完成 ([A-Za-z0-9_]{1,24})，/gm)){
+    let at=new Date(y,m[1]-1,+m[2],+m[3],+m[4],+m[5]).getTime();if(at>now+864e5)at=new Date(y-1,m[1]-1,+m[2],+m[3],+m[4],+m[5]).getTime();
+    const n=m[6];if(localSet.has(n)||at<localMeta.at-LOC_KEEP||no.has(n)&&at<=localMeta.at)continue;
+    no.delete(n);localSet.add(n);locAt[n]=at;ch=sv=true}
+  if(sv){locNo=[...no];store.set('ktv.localNo',locNo);store.set('ktv.localAt',locAt);mkLocalRows();fillLocBox()}return ch}
+async function bxLogRead(force){if(bxLogB||!bx||!localMeta||!force&&Date.now()-bxLogT<6e5)return;bxLogB=true;bxLogT=Date.now();
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
+  try{const q=await fetch(`http://${bxIp}:8898/log`,{...(LOCAL?{}:{targetAddressSpace:'local'}),cache:'no-store',signal:c.signal});if(q.ok&&bxLogTake(await q.text()))rerenderLocal()}
+  catch(e){bxLogT=Date.now()-54e4}finally{clearTimeout(t);bxLogB=false}}
+function bxWaitSee(j){const w=(j.wait||[]).map(x=>String(x.no)),gone=(bxWaitSee.w||[]).some(n=>!w.includes(n));bxWaitSee.w=w;if(gone)setTimeout(()=>bxLogRead(true),1500+Math.random()*2500);else bxLogRead()}
 function paintVocal(){const b=$('lBar').querySelector('[data-r="6"] span'),l=bxOn()?(bx.vocal?'伴唱中':'原唱中'):SHORT['6'];if(b&&b.textContent!==l)b.textContent=l}
 async function bxLink(ip){
   ip=String(ip||'').trim().replace(/^https?:\/\//,'').replace(/[:/].*$/,'');
@@ -1220,7 +1235,7 @@ async function syncLocal(first){if(!first&&Date.now()-locT<5*6e4)return;locT=Dat
   const a=await Promise.all([first?locGet('local.json','no-cache'):null,locGet(BOXLIST,'no-cache')]);
   let ch=false;a.forEach(j=>{if(applyLocal(j))ch=true});if(ch)rerenderLocal()}
 function fillLocBox(){const i=$('locInfo'),st=$('locState');if(!i)return;const learned=Object.keys(locAt).length,d=localMeta&&localMeta.at?new Date(localMeta.at):null,when=d?`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`:localMeta?localMeta.updated:'';
-  i.textContent=localMeta?`點歌機歌單：${localMeta.count.toLocaleString()} 首（${when} 從主機讀取）${learned?`；之後這台裝置又記到 ${learned} 首剛下載的，下次讀主機時會再核對`:''}。`:'尚未讀取歌單';
+  i.textContent=localMeta?`點歌機歌單：${localMeta.count.toLocaleString()} 首（${when} 從主機讀取）${learned?`；之後又新下載 ${learned} 首（播放器的紀錄）`:''}。`:'尚未讀取歌單';
   if(st)st.textContent=localMeta?`${localMeta.count.toLocaleString()} 首`:''}
 syncLocal(true);setInterval(()=>{if(!document.hidden)syncLocal()},6e4);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncLocal()});
 async function updateLocal(){
@@ -2554,7 +2569,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20270102050047';
+const BUILD='20270102050444';
 /* 有新版時只在背景準備好，不打斷使用者；下次打開（或在設定裡按更新）才換上 */
 let newBuild='',verChk=false;
 const verTx=b=>`${+b.slice(4,6)}/${+b.slice(6,8)} ${b.slice(8,10)}:${b.slice(10,12)}`;
