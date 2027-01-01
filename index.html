@@ -1188,17 +1188,41 @@ async function order(s,top){
 }
 
 /* ---------- 點歌機上已下載的歌 ---------- */
-let localSet=new Set(store.get('ktv.localAdd',[]));
+/* 以主機的歌單為準。這台裝置自己記的（ktv.localAt：歌號→時間）只用來補「剛下載好、歌單還沒讀到」的歌；
+   歌單是之後才讀的、裡面卻沒有，就當作主機沒有，並記在 ktv.localNo，不再因為「唱過」又標回去 */
+const LOC_KEEP=12*36e5;
+let locAt=store.get('ktv.localAt',null),locNo=store.get('ktv.localNo',[]);
+if(!locAt){locAt={};store.get('ktv.localAdd',[]).forEach(n=>{locAt[n]=1});store.set('ktv.localAt',locAt)}
+let localSet=new Set(Object.keys(locAt));
 /* 自己加的歌（歌號 my 開頭）：存在主機的播放器裡，只有播放器播得出來 */
 const isMine=s=>/^my/.test(String(sid(s)));
 const isLocal=s=>!!s&&(isMine(s)||!BADNO.has(String(sid(s)))&&localSet.has(String(sid(s))));
-function learnLocal(nos){const a=new Set(store.get('ktv.localAdd',[]));let ch=false;nos.forEach(n=>{n=String(n);if(n&&!localSet.has(n)){localSet.add(n);a.add(n);ch=true}});if(ch)store.set('ktv.localAdd',[...a].slice(-3000));return ch}
-let localMeta=null;
-function applyLocal(j){localMeta={updated:j.updated,count:(j.nos||[]).length};const a=store.get('ktv.localAdd',[]);localSet=new Set(a.map(String));(j.nos||[]).forEach(n=>localSet.add(String(n)));fillLocBox()}
-function fillLocBox(){const i=$('locInfo'),st=$('locState');if(!i)return;const learned=store.get('ktv.localAdd',[]).length;
-  i.textContent=localMeta?`點歌機歌單：${localMeta.count.toLocaleString()} 首（${localMeta.updated} 從主機讀取）；這支手機另外記住點過的 ${learned} 首。`:'尚未讀取歌單';
+/* here：主機清單說「有檔案」的，一定算；sung：只是唱過的，主機歌單說沒有就不算 */
+function learnLocal(here,sung){const now=Date.now(),no=new Set(locNo);let ch=false,sv=false;
+  const put=n=>{if(!localSet.has(n)){localSet.add(n);ch=true}locAt[n]=now;sv=true};
+  here.forEach(n=>{n=String(n);if(!n)return;if(no.delete(n)){locNo=[...no];store.set('ktv.localNo',locNo)}if(!localSet.has(n)||locAt[n]&&now-locAt[n]>36e5)put(n)});
+  sung.forEach(n=>{n=String(n);if(n&&!localSet.has(n)&&!no.has(n))put(n)});
+  if(sv)store.set('ktv.localAt',locAt);return ch}
+let localMeta=null,localRaw=[],localAdd=[];
+const locOk=j=>!!j&&Array.isArray(j.nos)&&j.nos.length>5000;
+/* 回傳：歌單有沒有變 */
+function applyLocal(j){if(!locOk(j))return false;const at=+j.at||0;if(localMeta&&at<=localMeta.at)return false;
+  const s=new Set(j.nos.map(String)),no=new Set(locNo),old=localSet;
+  Object.keys(locAt).forEach(n=>{if(s.has(n))delete locAt[n];else if(locAt[n]<at-LOC_KEEP){delete locAt[n];no.add(n)}});
+  locNo=[...no].filter(n=>!s.has(n)).slice(-3000);store.set('ktv.localNo',locNo);store.set('ktv.localAt',locAt);
+  Object.keys(locAt).forEach(n=>s.add(n));localMeta={updated:j.updated,at,count:j.nos.length};localSet=s;localAdd=j.add||[];mkLocalRows();fillLocBox();
+  let ch=s.size!==old.size;if(!ch)for(const n of s)if(!old.has(n)){ch=true;break}return ch}
+/* 電腦每次讀完主機，放在 box-list；網站自己帶的那份是備用。兩份取比較新的 */
+const BOXLIST='https://raw.githubusercontent.com/alex0927316670/ktv/box-list/local.json';
+const locGet=(u,c)=>fetch(u,{cache:c}).then(r=>r.ok?r.json():null).catch(()=>null);
+let locT=0;
+async function syncLocal(first){if(!first&&Date.now()-locT<5*6e4)return;locT=Date.now();
+  const a=await Promise.all([first?locGet('local.json','no-cache'):null,locGet(BOXLIST,'no-cache')]);
+  let ch=false;a.forEach(j=>{if(applyLocal(j))ch=true});if(ch)rerenderLocal()}
+function fillLocBox(){const i=$('locInfo'),st=$('locState');if(!i)return;const learned=Object.keys(locAt).length,d=localMeta&&localMeta.at?new Date(localMeta.at):null,when=d?`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`:localMeta?localMeta.updated:'';
+  i.textContent=localMeta?`點歌機歌單：${localMeta.count.toLocaleString()} 首（${when} 從主機讀取）${learned?`；之後這台裝置又記到 ${learned} 首剛下載的，下次讀主機時會再核對`:''}。`:'尚未讀取歌單';
   if(st)st.textContent=localMeta?`${localMeta.count.toLocaleString()} 首`:''}
-fetch('local.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{applyLocal(j);rerenderLocal()}).catch(()=>{});
+syncLocal(true);setInterval(()=>{if(!document.hidden)syncLocal()},6e4);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncLocal()});
 async function updateLocal(){
   const btn=$('locUpd'),pg=$('locProg'),bar=$('locBar'),pct=$('locPct');
   btn.disabled=true;pg.hidden=false;const set=(p,t)=>{bar.style.width=p+'%';pct.textContent=t||Math.round(p)+'%'};set(2,'連線中…');
@@ -1207,7 +1231,7 @@ async function updateLocal(){
     const tot=+r.headers.get('content-length')||150000,rd=r.body.getReader(),parts=[];let got=0;
     for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;set(Math.min(85,5+got/tot*80),'下載歌單中…')}
     const buf=new Uint8Array(got);let o=0;for(const p of parts){buf.set(p,o);o+=p.length}
-    set(90,'整理中…');applyLocal(JSON.parse(new TextDecoder().decode(buf)));
+    set(90,'整理中…');applyLocal(JSON.parse(new TextDecoder().decode(buf)));applyLocal(await locGet(BOXLIST,'reload'));
     if(dev){set(95,'讀取最近唱過的歌…');try{await fetchQueue()}catch(e){}}
     await dbClear();shortList=null;for(const k in catCache)delete catCache[k];chartData=seedData=null;
     set(100,'完成');fillLocBox();rerenderLocal();toast('已更新已下載歌單');
@@ -1223,8 +1247,9 @@ function rerenderLocal(){try{
 
 /* 主機裡有、但雲端曲庫查不到的歌：從主機歌單補進歌手頁和搜尋，避免對不起來或重複下載 */
 let locP=null;
-function locals(){return locP||(locP=fetch('locals.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{localRows=j.rows.map(r=>{const a=r.split('|');return {song_no:a[0],song_name:a[1],singer_name:a[2],lang:a[3],picture_type:a[4]}});return localRows}).catch(()=>{locP=null;return []}))}
-let localRows=[],locIdx=null;
+function locals(){return (locP||(locP=fetch('locals.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{localRaw=j.rows;mkLocalRows()}).catch(()=>{locP=null}))).then(()=>localRows)}
+var localRows=[],locIdx=null;
+function mkLocalRows(){if(!localRaw.length)return;locIdx=null;const seen=new Set();localRows=localRaw.concat(localAdd).map(r=>{const a=r.split('|');return {song_no:a[0],song_name:a[1],singer_name:a[2],lang:a[3],picture_type:a[4]}}).filter(x=>!seen.has(x.song_no)&&seen.add(x.song_no)&&(!localMeta||localSet.has(x.song_no)))}
 /* ---------- 常用歌單（pack.txt）：存在手機裡，搜尋時先顯示；雲端照樣每次都問，多出來的再補上 ----------
    每行：歌號|歌名|歌手|語言|畫面類型|拼音首字母 */
 let pack=null,packMeta=null,packSg=null,packN=null,packIx=null,packSk=null,packNo=null;
@@ -1341,7 +1366,7 @@ async function fetchQueue(){
     all.forEach(x=>{if(x.song_name||x.songname)return;const k=String(sid(x)),a=m.get(k),b=h[k];x.song_name=a?a.song_name:b?b.n:'歌號 '+k;x.singer_name=a?a.singer_name:b?b.s:'';x.lang=x.lang||(a?a.lang:b?b.l:'')})}
   if(n<qDone&&qLast)return qLast; /* 較慢回來的舊資料不要蓋掉新的 */
   qDone=n;
-  if(learnLocal(r.sung.map(sid).concat(r.list.filter(x=>+x.localexist===1).map(sid))))setTimeout(rerenderLocal,0); /* 剛下載好的歌：列表馬上標「已下載」 */
+  if(learnLocal(r.list.filter(x=>+x.localexist===1).map(sid),r.sung.map(sid)))setTimeout(rerenderLocal,0); /* 剛下載好的歌：列表馬上標「已下載」 */
   /* 主機的「唱過」不收被切掉的歌：這次點過的（6 小時內）依時間插回去，更早的才算上次點播 */
   const P=qPast(r),H=store.get('ktv.qh',{}),A=r.sung.slice();let lim=Infinity;
   for(const x of A)x._t=lim=Math.min(lim,(H[sid(x)]||{}).t||lim);
@@ -2529,7 +2554,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20270102044537';
+const BUILD='20270102050047';
 /* 有新版時只在背景準備好，不打斷使用者；下次打開（或在設定裡按更新）才換上 */
 let newBuild='',verChk=false;
 const verTx=b=>`${+b.slice(4,6)}/${+b.slice(6,8)} ${b.slice(8,10)}:${b.slice(10,12)}`;
