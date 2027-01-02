@@ -5,7 +5,7 @@ from PIL import Image,ImageDraw,ImageFont
 import align as A
 DF={'of':.3,'cd':True,'cn':4,'bt':.8,'gp':4.5,'fs':56,'yy':0,'col':'#0014b4','ow':7,'tt':True,'bx':False,'btp':68,'bw':'all'}
 FONTS=['Huninn-Regular.ttf','ZenMaruGothic-Medium.ttf','Jua-Regular.ttf'];SYS=['C:/Windows/Fonts/msjh.ttc','C:/Windows/Fonts/malgun.ttf','C:/Windows/Fonts/segoeui.ttf']
-MAXW=1126;IND=128;_has={};_font={}
+MAXW=1126;_has={};_font={}
 def has(f,c):
     if f not in _has:
         from fontTools.ttLib import TTFont
@@ -44,32 +44,43 @@ def retext(l,t):
     if len(u)==len(l.get('u') or []):return [[i,j,o[2],o[3]] for (i,j,_),o in zip(u,l['u'])]
     return spread(t,l['a'],l['b'])
 
+def chorus(T):
+    """哪幾句是副歌（重複段落）的第一句：這句和下一句在別的地方也連著出現，而前一句不一樣"""
+    K=[re.sub(r'\s','',x) for x in T];n=len(K);r=set()
+    for i in range(1,n-1):
+        if any(j!=i and K[j]==K[i] and K[j+1]==K[i+1] and (j==0 or K[j-1]!=K[i-1]) for j in range(n-1)):r.add(i)
+    return r
 def plan(lines,o):
     L=[]
     for l in lines:
         if not l.get('s',True) or not l['t'].strip() or not l.get('u'):continue
         z=l.get('d',0)-o['of'];L.append({'t':l['t'],'s':max(0,l['a']+z),'e':max(.05,l['b']+z),'u':[[i,j,a+z,b+z] for i,j,a,b in l['u']]})
-    L.sort(key=lambda x:x['s']);pe=-99;sl=0;b0=0;f=False;D=[]
+    L.sort(key=lambda x:x['s']);pe=-99;sl=0;b0=0;f=False;D=[];C=chorus([x['t'] for x in L]);top=-9
     for i,x in enumerate(L):
         nb=x['s']-pe>o['gp']
         if nb:
             sl=0;b0=max(x['s']-(o['bt']*o['cn']+1.2 if o['cd'] else 2),pe+.6,0);x['on']=b0
             if o['cd']:D+=[(k,b0,x['s']-o['bt']*k,i) for k in range(int(o['cn'])) if x['s']-o['bt']*k>b0+.1]
         else:x['on']=b0 if f else L[i-1]['s']+.4
+        x['top']=False
+        if nb:top=i
+        elif i in C and i-top>=4:top=i;x['top']=sl==1;sl=0 # 副歌第一句一定從上面開始
         f=nb;x['sl']=sl;sl^=1;x['off']=x['e']+.6
         if i+1<len(L) and L[i+1]['s']-x['e']<o['gp']:x['off']=max(x['off'],L[i+1]['s']+.35)
         if i+2<len(L):x['off']=max(x['e']+.1,min(x['off'],L[i+2]['s']-.35))
         pe=x['e']
     last={}
+    g=None
     for x in L: # 同一行：上一句完全消失，下一句才出現
-        y=last.get(x['sl']);last[x['sl']]=x
+        if g and g['top']:x['on']=min(x['on'],g['on'])
+        g=x;y=last.get(x['sl']);last[x['sl']]=x
         if not y or x['on']>=y['off']+.1:continue
         x['on']=y['off']+.1
         if x['on']>x['s']-.6:y['off']=min(y['off'],max(y['e'],x['s']-.7));x['on']=y['off']+.1
     return L,D
-def place(w0,w1,vw=1280):
-    """上下兩句當一組放中間，下句比上句往右縮一點。回傳 (上句左邊, 下句左邊)"""
-    d=max(0,min(IND*vw/1280,lim(vw)-w1));x=(1280-max(w0,d+w1))/2;return x,x+d
+def place(w,sl,vw=1280):
+    """原版 KTV 的排法：上句從畫面左邊一成開始，下句在右邊一成結束；太長的才往外借一點"""
+    x0=(1280-vw)/2;return x0+max(.06*vw,min(.105*vw,.94*vw-w)) if sl==0 else x0+min(.94*vw,max(.895*vw,.06*vw+w))-w
 def rgb(h):return tuple(int(h[i:i+2],16) for i in(1,3,5))
 class Band:
     """畫面下方那一條：每格算一張透明圖"""
@@ -79,8 +90,7 @@ class Band:
         r=12*K;q=int(r*2+8*K);im=Image.new('RGBA',(q*4,q*4));d=ImageDraw.Draw(im);c=q*2;d.ellipse([c-(r+1.5*K)*4,c-(r+1.5*K)*4,c+(r+1.5*K)*4,c+(r+1.5*K)*4],fill=(255,255,255,255));d.ellipse([c-(r-1.5*K)*4,c-(r-1.5*K)*4,c+(r-1.5*K)*4,c+(r-1.5*K)*4],fill=rgb(o['col'])+(255,));s.dot=np.array(im.resize((q,q),Image.LANCZOS))
     def left(s,i):
         """這一句的左邊位置（以 1280 為準）"""
-        j=i-s.L[i]['sl'];w=[min(s.M,measure(s.L[k]['t'],s.o['fs']*s.K,2*s.K)[-1]/s.K) if k<len(s.L) and s.L[k]['sl']==n else 0 for n,k in((0,j),(1,j+1))]
-        return place(*w,s.vw)[s.L[i]['sl']]
+        x=s.L[i];return place(min(s.M,measure(x['t'],s.o['fs']*s.K,2*s.K)[-1]/s.K),x['sl'],s.vw)
     def art(s,i):
         if i in s.cache:return s.cache[i]
         x=s.L[i];K=s.K;fs=s.o['fs'];w=measure(x['t'],fs*K,2*K)[-1];z=min(1,s.M*K/w);px=fs*K*z;X=measure(x['t'],px,2*K*z);sw=max(1,round(s.o['ow']*K/2));m=sw+4

@@ -1,4 +1,4 @@
-"""KTV 伴唱製作機 1.6：視窗用 Windows 內建的網頁元件畫（ui.html），這裡負責做事"""
+"""KTV 伴唱製作機 1.7：視窗用 Windows 內建的網頁元件畫（ui.html），這裡負責做事"""
 import os,sys,threading,queue,time,tempfile,re,traceback,json,hashlib,shutil,secrets,urllib.parse,mimetypes
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 import engine as E
@@ -6,7 +6,7 @@ import host as H
 import align as A
 import subs as S
 import lyrics as Y
-VER='1.6'
+VER='1.7'
 JOB={'ks':'去人聲＋加字幕','k':'只去人聲','s':'只加字幕','a':'不用製作（已經做好的影片）','b':'不用製作（這是伴唱版）'}
 HOME=os.environ.get('APPDATA') or os.path.expanduser('~');CONF=os.path.join(HOME,'KTVMaker.json')
 CACHE=os.path.join(os.environ.get('LOCALAPPDATA') or tempfile.gettempdir(),'KTVMaker','work')
