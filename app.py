@@ -1,11 +1,11 @@
-"""KTV 伴唱製作機 1.3：視窗用 Windows 內建的網頁元件畫（ui.html），這裡負責做事"""
+"""KTV 伴唱製作機 1.4：視窗用 Windows 內建的網頁元件畫（ui.html），這裡負責做事"""
 import os,sys,threading,queue,time,tempfile,re,traceback,json,hashlib,shutil,secrets,urllib.parse,mimetypes
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 import engine as E
 import host as H
 import align as A
 import subs as S
-VER='1.3'
+VER='1.4'
 JOB={'ks':'去人聲＋加字幕','k':'只去人聲','s':'只加字幕','a':'不用製作（已經做好的影片）','b':'不用製作（這是伴唱版）'}
 HOME=os.environ.get('APPDATA') or os.path.expanduser('~');CONF=os.path.join(HOME,'KTVMaker.json')
 CACHE=os.path.join(os.environ.get('LOCALAPPDATA') or tempfile.gettempdir(),'KTVMaker','work')
@@ -45,7 +45,7 @@ class Row:
     n=0
     def __init__(s,app,f,name=None):
         Row.n+=1;s.i=Row.n;s.f=f;s.src=name or f;a,b,k=parse(s.src);s.name=a;s.singer=b;s.job='b' if k else app.d['job'];s.at=0;s.touch=False;s.lang=guess(a);s.langset=False
-        s.raw='';s.kind='';s.st='wait';s.p=0;s.txt='等待';s.out='';s.sent=False;s.up=None;s.lines=None;s.o=dict(app.d['o']);s.box=None;s.dirty=False;s.ver=0
+        s.raw='';s.cred=[];s.kind='';s.st='wait';s.p=0;s.txt='等待';s.out='';s.sent=False;s.up=None;s.lines=None;s.o=dict(app.d['o']);s.box=None;s.dirty=False;s.ver=0
         try:st=os.stat(f);s.sz=st.st_size;k=f'{os.path.abspath(f)}|{st.st_size}|{st.st_mtime_ns}'
         except OSError:k=f;s.sz=0
         s.w=os.path.join(CACHE,hashlib.sha1(k.encode('utf-8','replace')).hexdigest()[:20])
@@ -58,7 +58,7 @@ class Row:
     def lyr(s,raw):
         L=A.lrc(raw)
         if not L:raise E.Bad('這個檔案裡沒有歌詞')
-        s.raw=raw;s.kind='動態歌詞' if L[0][0] is not None else '純文字歌詞';s.lines=None
+        s.raw=raw;s.cred=A.credits(raw)[1] or s.cred;s.kind='動態歌詞' if L[0][0] is not None else '純文字歌詞';s.lines=None
         if not s.langset:s.lang=guess(raw if any(units for units in L) else s.name)
         if s.st in('ok','bad'):s.st='wait';s.txt='等待'
     def view(s):return {'i':s.i,'n':s.name,'g':s.singer,'l':s.lang,'job':s.job,'sub':s.s,'mk':s.make,'sz':s.sz,'two':s.k and s.st=='ok','at':s.at,'ly':s.kind,'st':s.st,'p':s.p,'txt':s.txt,'sent':s.sent,'up':s.up is not None,'pv':s.st=='ok' and os.path.exists(os.path.join(s.w,'p.wav')),'ed':bool(s.lines),'dirty':s.dirty,'ver':s.ver}
@@ -170,9 +170,9 @@ class App:
             if stop():raise E.Stop()
         if mode=='align':x.st='ok' if x.out else 'wait';x.p=0;x.dirty=True;x.txt='已重新對時，按「重新輸出」才會存進影片' if x.out else '已重新對時';s.say('已重新對時');return
         d=s.dest(x);os.makedirs(d,exist_ok=True);o=x.out if x.out and mode=='again' and os.path.dirname(x.out)==d and os.path.basename(x.out)==(E.clean(x.name)+('-'+E.clean(x.singer) if E.clean(x.singer) else ''))+'.mp4' else E.outname(d,x.name,x.singer,x.f)
-        E.write(x.f,o,i,kar,x.w,cb(a+b,1),stop,{'lines':[dict(l) for l in x.lines],'o':dict(x.o),'name':x.name,'singer':x.singer} if sub else None)
-        x.out=o;x.dirty=False;x.sent=False;x.at+=1;x.st='ok';x.p=1;e=int(time.time()-t);w=sum(bool(l.get('w')) and l.get('s',True) for l in x.lines or []) if sub else 0;log(f'{x.f} -> {o} {e} 秒')
-        x.txt=(f'完成，花了 {e//60} 分 {e%60} 秒' if e>59 else f'完成，花了 {e} 秒')+(f'。有 {w} 句沒把握，請先聽這幾句' if w else '')
+        E.write(x.f,o,i,kar,x.w,cb(a+b,1),stop,{'lines':[dict(l) for l in x.lines],'o':dict(x.o),'name':x.name,'singer':x.singer,'cred':x.cred} if sub else None)
+        x.out=o;x.dirty=False;x.sent=False;x.at+=1;x.st='ok';x.p=1;e=int(time.time()-t);w=sum(bool(l.get('w')) and l.get('s',True) for l in x.lines or []) if sub else 0;m=[l['t'] for l in x.lines or [] if not l.get('s',True)] if sub else [];log(f'{x.f} -> {o} {e} 秒')
+        x.txt=(f'完成，花了 {e//60} 分 {e%60} 秒' if e>59 else f'完成，花了 {e} 秒')+(f'。有 {w} 句沒把握，請先聽這幾句' if w else '')+(f'。有 {len(m)} 句影片裡好像沒唱，沒放進去：{"、".join(m[:2])}{"…" if len(m)>2 else ""}' if m else '')
     # ---- 主機 ----
     def load(s):
         h=s.host
@@ -287,7 +287,7 @@ class App:
             if x.st in('run','queue'):raise E.Bad('這首正在處理')
             s.start([x],'align')
         elif c=='edit':
-            x=s.row(p['i']);made=x.lines is not None;return {'lines':x.lines if made else s.sample(x),'made':made,'job':x.job,'o':x.o,'n':x.name,'g':x.singer,'ver':x.ver,'st':x.st,'raw':x.raw,'box':x.box}
+            x=s.row(p['i']);made=x.lines is not None;return {'lines':x.lines if made else s.sample(x),'made':made,'job':x.job,'o':x.o,'n':x.name,'g':x.singer,'cr':x.cred,'ver':x.ver,'st':x.st,'raw':x.raw,'box':x.box}
         elif c=='save':
             x=s.row(p['i'])
             if x.st in('run','queue') or p['ver']!=x.ver:raise E.Bad('這首正在處理，剛才的修改沒有存到')
@@ -430,7 +430,7 @@ def cli():
         with open(P[2],'rb') as f:raw=A.text(f.read())
         n,g,_=parse(src);E.split(src,i,True,True,w,rm,lambda p,m:None,lambda:False);L,off=A.align(A.Model(),np.load(os.path.join(w,'v.npy')),A.lrc(raw),guess(raw));L=S.split(L);o=dict(S.DF);q=E.oldsub(src)
         if q:o['bx']=True;o['btp']=int(q-3)
-        E.write(src,dst,i,True,w,lambda p,m:None,lambda:False,{'lines':L,'o':o,'name':n,'singer':g});log(f"字幕 {sum(l['s'] for l in L)} 句，沒把握 {sum(l['s'] and l['w'] for l in L)}，原字幕 {q}")
+        E.write(src,dst,i,True,w,lambda p,m:None,lambda:False,{'lines':L,'o':o,'name':n,'singer':g,'cred':A.credits(raw)[1]});log(f"字幕 {sum(l['s'] for l in L)} 句，沒把握 {sum(l['s'] and l['w'] for l in L)}，原字幕 {q}")
     log(f'CLI 完成 {time.time()-t:.0f} 秒 {r[0].dev if r else ""}')
 def main():
     log('啟動 '+VER);a,url=serve()

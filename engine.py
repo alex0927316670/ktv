@@ -155,7 +155,7 @@ def write(src,dst,i,karaoke,work,cb,stop,sub=None):
             z=subs.boxes(sub['lines'],sub['o'])
             if z:y=int(H*sub['o']['btp']/100);g+=f",drawbox=x=0:y={y}:w=iw:h={H-y}:color=black:t=fill:enable='"+'+'.join(f'between(t,{a:.2f},{b:.2f})' for a,b in z)+"'"
             g+='[a]';cur='a'
-            if sub['o']['tt']:tf=os.path.join(tmp,'t.png');subs.title(sub['name'],sub['singer'],H,tf);cmd+=['-i',tf];g+=f";[{cur}][{n}:v]overlay=0:0:enable='lt(t,5)'[b]";cur='b';n+=1
+            if sub['o']['tt']:tf=os.path.join(tmp,'t.png');tr=subs.card(sub['name'],sub['singer'],sub.get('cred'));subs.title(tr,H,tf);te=subs.titleend(sub['lines'],sub['o'],len(tr));cmd+=['-i',tf];g+=f";[{cur}][{n}:v]overlay=0:0:enable='lt(t,{te})'[b]";cur='b';n+=1
             cmd+=['-f','rawvideo','-pix_fmt','rgba','-s',f'{band.W}x{band.h}','-r','30','-thread_queue_size','16','-i','pipe:0'];g+=f";[{cur}][{n}:v]overlay=0:{band.top}:eof_action=pass,format=yuv420p[v]"
             cmd+=['-filter_complex',g,'-map','[v]']
         else:cmd+=['-map','0:v:0']

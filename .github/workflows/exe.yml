@@ -27,7 +27,7 @@ jobs:
         run: |
           set +e +o pipefail; mkdir -p t shots; ./ffmpeg.exe -v error -y -f lavfi -i testsrc=s=1280x720:r=25:d=15 -f lavfi -i "sine=440:d=15" -c:v libx264 -pix_fmt yuv420p -c:a aac "t/測試歌-小明.mp4"
           ./ffmpeg.exe -v error -y -f lavfi -i testsrc=s=640x360:r=25:d=6 -f lavfi -i "sine=440:d=6" -c:v libvpx-vp9 -deadline realtime -c:a libopus "t/第二首-小華.webm"; echo x > "t/壞掉-檔案.mp4"
-          ./ffmpeg.exe -v error -y -f lavfi -i testsrc=s=1280x720:r=25:d=16 -i sv/test_wavs/zh.wav -filter_complex "[1:a]adelay=6000:all=1,apad[a]" -map 0:v -map "[a]" -t 16 -c:v libx264 -pix_fmt yuv420p -c:a aac "t/字幕歌-小美.mp4"; printf '開放時間早上九點\n至下午五點\n' > "t/字幕歌-小美.txt"
+          ./ffmpeg.exe -v error -y -f lavfi -i testsrc=s=1280x720:r=25:d=16 -i sv/test_wavs/zh.wav -filter_complex "[1:a]adelay=6000:all=1,apad[a]" -map 0:v -map "[a]" -t 16 -c:v libx264 -pix_fmt yuv420p -c:a aac "t/字幕歌-小美.mp4"; printf '作詞：測試甲\n作曲：測試乙\n編曲：測試丙\nMV導演：測試丁\n\n開放時間早上九點\n至下午五點\n' > "t/字幕歌-小美.txt"
           W() { powershell -c "\$p=Start-Process -FilePath dist/KTVMaker.exe -ArgumentList '$1' -PassThru; if(!\$p.WaitForExit(400000)){\$p.Kill()}; 'exit '+\$p.ExitCode"; }
           W '--cli "t/測試歌-小明.mp4" t/dml.mp4'; W '--cli "t/測試歌-小明.mp4" t/cpu.mp4 --cpu'
           for f in t/dml.mp4 t/cpu.mp4; do ./ffmpeg.exe -hide_banner -i $f 2>&1 | grep -E "Stream|handler|Duration"; done

@@ -57,6 +57,12 @@ def plan(lines,o):
         if i+1<len(L) and L[i+1]['s']-x['e']<o['gp']:x['off']=max(x['off'],L[i+1]['s']+.35)
         if i+2<len(L):x['off']=max(x['e']+.1,min(x['off'],L[i+2]['s']-.35))
         pe=x['e']
+    last={}
+    for x in L: # 同一行：上一句完全消失，下一句才出現
+        y=last.get(x['sl']);last[x['sl']]=x
+        if not y or x['on']>=y['off']+.1:continue
+        x['on']=y['off']+.1
+        if x['on']>x['s']-.6:y['off']=min(y['off'],max(y['e'],x['s']-.7));x['on']=y['off']+.1
     return L,D
 def rgb(h):return tuple(int(h[i:i+2],16) for i in(1,3,5))
 class Band:
@@ -105,9 +111,18 @@ def boxes(lines,o):
         if r and a<=r[-1][1]+.5:r[-1][1]=max(r[-1][1],b)
         else:r.append([a,b])
     return [tuple(x) for x in r]
-def title(name,singer,H,path):
+def card(name,singer,cred):
+    """片頭：歌名一行，其他每項一行；項目多就兩項排一行。回傳 [(字, 高度, 字級)]，第一個是歌名"""
+    R=[(k,v) for k,v in ([('主唱',singer)] if singer else [])+[tuple(c) for c in cred or [] if not (re.fullmatch('主唱|演唱|歌手|原唱|Artist|Singer',c[0],re.I) and singer) and not re.fullmatch('歌名|曲名|Title',c[0],re.I)]];R=[f'{k}：{v}' for k,v in R]
+    if len(R)>6:R=['　　'.join(R[i:i+2]) for i in range(0,len(R),2)]
+    n=len(R);g=min(62,350/max(1,n));y=min(230,520-g*n);return [(name,y,78)]+[(s,y+20+g*(i+1),min(46,g*.74)) for i,s in enumerate(R)]
+def titleend(lines,o,n):
+    """片頭顯示到幾秒：項目多就久一點，第一句歌詞出現前收掉"""
+    L,_=plan(lines,o);t=min(10,5+.6*max(0,n-2));return round(max(3,min(t,L[0]['on']-.3)) if L else t,2)
+def title(rows,H,path):
     K=H/720;im=Image.new('RGBA',(int(round(1280*K/2))*2,H));d=ImageDraw.Draw(im)
-    for s,y,px,fill,line,sw in((name,230,78,(80,192,64),(255,255,255),4),('主唱：'+singer if singer else '',312,46,(255,255,255),(0,0,0),3.5)):
+    for i,(s,y,px) in enumerate(rows):
+        fill,line,sw=((0,20,180),(255,255,255),4.5) if i==0 else ((255,255,255),(0,0,0),3.5*px/46+.5)
         if not s:continue
         w=measure(s,px*K,0)[-1];z=min(1,1180*K/w);X=measure(s,px*K*z,0);x0=640*K-X[-1]/2
         for st in(True,False):

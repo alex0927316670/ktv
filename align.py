@@ -2,7 +2,7 @@
 import os,re,sys,unicodedata
 import numpy as np
 SR=16000;HOP=.03 # 每 0.03 秒一格
-FLOOR,STAR,SK0,SK1,TAIL=-5.,-3.,8.,5.,2.5
+FLOOR,STAR,SK0,SK1,TAIL=-5.,-3.,8.,5.,20. # TAIL 太小的話，後半首會整段被丟掉
 def res(n):return os.path.join(getattr(sys,'_MEIPASS',os.path.dirname(os.path.abspath(__file__))),n)
 
 # ---- 歌詞檔 ----
@@ -22,12 +22,32 @@ def text(b):
 COMMON=set('的一是不了在人有我他這这個个們们你來来到時时大地為为子中說说生國国年就那和要她出也得裡里後后自以會会家可下過过天去能對对小多然於于心學学麼么都好看起發发當当沒没成只如事把還还用第樣样道想作種种美總总從从無无情己面最女但現现前些所同日手又行意動动方期它頭头經经長长兒儿回位分愛爱老因很給给名法間间斯知世什兩两次使身者被高已親亲其進进此話话常與与活正感情再唱歌讓让夜夢梦')
 TAG=re.compile(r'\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]')
 INFO=re.compile(r'^\s*(歌手|歌名|曲名|演唱|主唱|原唱|詞|曲|词|作詞|作词|作曲|編曲|编曲|製作人?|制作人?|監製|监制|專輯|专辑|混音|錄音|录音|和聲|和声|OP|SP|Lyrics?|Lyricist|Composer|Arranger|Produce[rd]?|Artist|Title|Album)\s*(by)?\s*[：:]',re.I)
+ROLE=r'(?:作|填|曲|编|編|改)?[詞词](?:人|曲)?|(?:作|譜|谱)?曲(?:人|者)?|編曲|编曲|.{0,8}(?:導演|导演|製作|制作|監製|监制|統籌|统筹|企劃|企划|錄音|录音|混音|母帶|母带|後期|后期|和聲|和声|合聲|合声|和音|吉他|貝斯|贝斯|鋼琴|钢琴|鍵盤|键盘|弦樂|弦乐|二胡|古箏|古筝|笛|鼓|配樂|配乐|演奏|工程|錄音室|录音室|攝影|摄影|剪輯|剪辑|燈光|灯光|美術|美术|造型|化妝|化妆|編舞|编舞|演員|演员|主演|出品|發行|发行|版權|版权|公司|廠牌|厂牌|專輯|专辑|唱片|原唱|翻唱|演唱|主唱|歌手|歌名|曲名|語言|语言).{0,8}|OP|SP|ISRC|(?:MV|Music Video|Written|Composed|Arranged|Produced|Directed|Mixed|Mastered|Recorded|Lyrics?|Lyricist|Composer|Arranger|Producer|Director|Mixing|Mastering|Recording|Executive|Vocal|Backing|Guitars?|Bass|Drums?|Piano|Keyboards?|Strings?|Artist|Singer|Title|Album|Label)[\w .&/]{0,24}'
+CRED=re.compile(r'^\s*((?:%s)(?:\s*[/／&＆、+]\s*(?:%s))*)\s*[：:]\s*(\S.*)$'%(ROLE,ROLE),re.I)
+CRED0=re.compile(r'^\s*((?:作|填)?[詞词]|(?:作|譜|谱)?曲|編曲|编曲|監製|监制|製作人?|制作人?|(?:MV)?\s?(?:導演|导演))[ \u3000]+(\S.*)$',re.I)
+SING=re.compile(r'^\s*(男|女|合|合唱|男女|齊|齐|all|both|rap|[a-z])\s*[：:]',re.I)
+def clean(l):return re.sub(r'\s+',' ',unicodedata.normalize('NFC',re.sub(r'<\d+:\d+(?:[.:]\d+)?>','',TAG.sub('',l)).replace('\u3000',' '))).strip()
+def credits(t):
+    """歌詞檔裡的作詞、作曲、導演等資訊。回傳 (這些行的編號, [(項目, 內容)])。第一句歌詞之前，只要是「項目：內容」都算"""
+    no=set();out=[];head=True
+    for i,l in enumerate(t.replace('\r','\n').split('\n')):
+        s=clean(l)
+        if not s or re.match(r'^\[\w+:.*\]$',s):continue
+        m=CRED.match(s) or (CRED0.match(s) or (None if SING.match(s) else re.match(r'^([^：:，,。！？!?]{1,24})\s*[：:]\s*(\S.*)$',s)) if head else None)
+        if not m:
+            if not INFO.match(s):head=False
+            continue
+        no.add(i);k=(m[1].strip(),m[2].strip())
+        if k not in out:out.append(k)
+    return no,out
 def lrc(t):
     """回傳 [(時間或 None, 這一句)]，時間照順序"""
     out=[];off=0;m=re.search(r'\[offset:\s*([+-]?\d+)\]',t,re.I)
     if m:off=int(m[1])/1000
-    for l in t.replace('\r','\n').split('\n'):
-        g=TAG.findall(l);s=re.sub(r'<\d+:\d+(?:[.:]\d+)?>','',TAG.sub('',l));s=re.sub(r'\s+',' ',unicodedata.normalize('NFC',s.replace('\u3000',' '))).strip()
+    cr=credits(t)[0]
+    for i,l in enumerate(t.replace('\r','\n').split('\n')):
+        if i in cr:continue
+        g=TAG.findall(l);s=clean(l)
         if re.match(r'^\[\w+:.*\]$',s) or not s or INFO.match(s) or re.fullmatch(r'[\[(（【]?\s*(music|instrumental|intro|outro|間奏|间奏|前奏|尾奏|純音樂|纯音乐)\s*[\])）】]?',s,re.I) or not any(units(s)):continue
         if not g:out.append((None,s))
         for a,b,c in g:out.append((int(a)*60+int(b)+(int(c)/10**len(c) if c else 0)-off,s))
@@ -160,6 +180,41 @@ def viterbi(E,blank,star,lines,same,lo,hi,skip,tl=0):
         out.append(r)
     return out
 
+def refill(go,R,flat,on,weak):
+    """聽不清楚而被跳過的句子：前後有空檔、空檔裡又有人聲，就放回去。沒有空檔的（影片裡真的沒唱）維持跳過"""
+    N=len(R);n=len(on);ok=[k for k in range(N) if R[k] and not weak[k]]
+    if not ok or all(R):return R
+    rate=float(np.median([(R[k][-1][0]-R[k][0][0])/max(1,len(flat[k])-1) for k in ok]));need=lambda k:max(.1/HOP,rate*.6)*len(flat[k]) # 照這首歌自己的速度估一句要多久
+    def span(r):
+        s=0;e=len(r)-1;g=2.5/HOP # 頭尾有字被拉到很遠的地方，不算
+        for k in range(1,len(r)):
+            if r[k][0]-r[k-1][0]>g and not on[r[k-1][0]+int(1/HOP):r[k][0]].mean()>.5:
+                if k<=len(r)/2:s=k
+                elif e==len(r)-1:e=k-1
+        return r[s][0],r[e][0],r[e][1]
+    P=[span(r) if r else None for r in R];pick={};i=0
+    while i<N:
+        if R[i]:i+=1;continue
+        j=i
+        while j<N and not R[j]:j+=1
+        s0=i;e0=j # 旁邊沒把握的句子常常是被擠歪的，一起重排
+        while s0>0 and R[s0-1] and weak[s0-1]:s0-=1
+        while e0<N and R[e0] and weak[e0]:e0+=1
+        p=P[s0-1] if s0 else None;q=P[e0] if e0<N else None
+        a=min(p[2],p[1]+int(.6/HOP)) if p else 0;b=q[0] if q else n;v=int(on[a:b].sum())-sum(need(k) for k in range(s0,e0) if R[k]);best=(0,i,i)
+        for s in range(i,j):
+            for e in range(s+1,j+1):
+                if sum(need(k) for k in range(s,e))<=v and e-s>best[0]:best=(e-s,s,e)
+        if best[0]:
+            for k in range(s0,e0):
+                if R[k] or best[1]<=k<best[2]:pick[k]=(a,b)
+        i=max(j,e0)
+    if not pick:return R
+    lo=[n]*N;hi=[n]*N;sk=np.zeros(N);w=int(1.5/HOP);z=int(.3/HOP)
+    for k in range(N):
+        if k in pick:lo[k]=max(0,pick[k][0]-z);hi[k]=min(n,pick[k][1]+z);sk[k]=900
+        elif R[k]:lo[k]=max(0,P[k][0]-w);hi[k]=min(n,P[k][2]+w);sk[k]=900
+    Q=go(lo,hi,sk,900.);return Q if all(Q[k] for k in range(N) if k in pick or R[k]) else R
 def level(x):
     """每格的人聲大小（分貝）"""
     h=int(SR*HOP);n=len(x)//h;return 20*np.log10(np.sqrt((x[:n*h].reshape(n,h)**2).mean(1))+1e-6)
@@ -199,6 +254,7 @@ def align(m,x,lyr,lang,cb=lambda p:None,shift=.06):
             off=float(np.median(d));near=np.mean(np.abs(np.array(d)-off)<1.5)
             if near>=.5:R=go([max(0,int((t+off-2)/HOP)) for t in tm],[min(n,int((tm[i+1]+off+2.5)/HOP)) if i+1<N else n for i in range(N)],skip*1.6)
             else:off=None
+    weak=[bool(r) and np.mean([E[a:b,flat[i][k]].max()<-4 for k,(a,b) in enumerate(r)])>.45 for i,r in enumerate(R)];R=refill(go,R,flat,on,weak)
     cb(.95);out=[]
     for i,((_,s),u,l,r) in enumerate(zip(lyr,U,L,R)):
         if r is None:out.append({'t':s,'u':[],'a':0,'b':0,'w':True,'s':False});continue
