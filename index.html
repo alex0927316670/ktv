@@ -995,7 +995,7 @@ function bxLogTake(x){const now=Date.now(),y=new Date().getFullYear(),no=new Set
     const n=m[6];if(localSet.has(n)||at<localMeta.at-LOC_KEEP||no.has(n)&&at<=localMeta.at)continue;
     no.delete(n);localSet.add(n);locAt[n]=at;ch=sv=true}
   if(sv){locNo=[...no];store.set('ktv.localNo',locNo);store.set('ktv.localAt',locAt);mkLocalRows();fillLocBox()}return ch}
-async function bxLogRead(force){if(bxLogB||!bx||!localMeta||!force&&Date.now()-bxLogT<6e5)return;bxLogB=true;bxLogT=Date.now();
+async function bxLogRead(force){if(shOk)return force&&(shT=0,syncShare());if(bxLogB||!bx||!localMeta||!force&&Date.now()-bxLogT<6e5)return;bxLogB=true;bxLogT=Date.now();
   const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
   try{const q=await fetch(`http://${bxIp}:8898/log`,{...(LOCAL?{}:{targetAddressSpace:'local'}),cache:'no-store',signal:c.signal});if(q.ok&&bxLogTake(await q.text()))rerenderLocal()}
   catch(e){bxLogT=Date.now()-54e4}finally{clearTimeout(t);bxLogB=false}}
@@ -1235,9 +1235,22 @@ async function syncLocal(first){if(!first&&Date.now()-locT<5*6e4)return;locT=Dat
   const a=await Promise.all([first?locGet('local.json','no-cache'):null,locGet(BOXLIST,'no-cache')]);
   let ch=false;a.forEach(j=>{if(applyLocal(j))ch=true});if(ch)rerenderLocal()}
 function fillLocBox(){const i=$('locInfo'),st=$('locState');if(!i)return;const learned=Object.keys(locAt).length,d=localMeta&&localMeta.at?new Date(localMeta.at):null,when=d?`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`:localMeta?localMeta.updated:'';
-  i.textContent=localMeta?`點歌機歌單：${localMeta.count.toLocaleString()} 首（${when} 從主機讀取）${learned?`；之後又新下載 ${learned} 首（播放器的紀錄）`:''}。`:'尚未讀取歌單';
+  i.textContent=localMeta?`點歌機歌單：${localMeta.count.toLocaleString()} 首（${when} 從主機讀取）${learned?`；之後又新下載 ${learned} 首`:''}。`:'尚未讀取歌單';
   if(st)st.textContent=localMeta?`${localMeta.count.toLocaleString()} 首`:''}
-syncLocal(true);setInterval(()=>{if(!document.hidden)syncLocal()},6e4);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncLocal()});
+/* 共用清單：播放器 3.6 起自己送上來，所有手機讀同一份（只能讀）。at＝最後更新、lat＝整份歌單的時間、add＝之後新下載的歌 */
+const SHARE='';
+let shAt='',shT=0,shOk=false;
+async function syncShare(){if(!SHARE||Date.now()-shT<2e4)return;shT=Date.now();
+  const g=async k=>{const r=await fetch(SHARE+'/box/'+k+'.json',{cache:'no-store'});if(!r.ok)throw 0;return r.json()};
+  try{const at=await g('at');shOk=!!at;if(!at||at===shAt)return;let ch=false;
+    const lat=+await g('lat')||0;
+    if(lat&&(!localMeta||lat>localMeta.at)){let c=store.get('ktv.boxList',null);if(!c||c.at!==lat){c={at:lat,l:await g('list')};store.set('ktv.boxList',c)}
+      if(applyLocal({at:lat,updated:'',nos:String(c.l||'').split(',')}))ch=true}
+    const add=await g('add')||{},no=new Set(locNo);let sv=false;
+    for(const n in add)if(!localSet.has(n)&&/^[A-Za-z0-9_]{4,24}$/.test(n)&&(!no.has(n)||+add[n]>localMeta.at)){no.delete(n);localSet.add(n);locAt[n]=+add[n];sv=ch=true}
+    if(sv){locNo=[...no];store.set('ktv.localNo',locNo);store.set('ktv.localAt',locAt);mkLocalRows();fillLocBox()}
+    shAt=at;if(ch)rerenderLocal()}catch(e){}}
+syncLocal(true).then(syncShare);setInterval(()=>{if(!document.hidden){syncLocal();syncShare()}},6e4);document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncLocal();syncShare()}});
 async function updateLocal(){
   const btn=$('locUpd'),pg=$('locProg'),bar=$('locBar'),pct=$('locPct');
   btn.disabled=true;pg.hidden=false;const set=(p,t)=>{bar.style.width=p+'%';pct.textContent=t||Math.round(p)+'%'};set(2,'連線中…');
