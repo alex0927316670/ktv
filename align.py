@@ -221,6 +221,61 @@ def refill(go,R,flat,on,weak):
 def level(x):
     """每格的人聲大小（分貝）"""
     h=int(SR*HOP);n=len(x)//h;return 20*np.log10(np.sqrt((x[:n*h].reshape(n,h)**2).mean(1))+1e-6)
+def finish(s,u,l,r,nx,on,score,shift,e0=None):
+    """一句的格數 → 每個字的時間"""
+    st=[];k=0;sc=[]
+    for q in l:st.append(r[k][0]);sc+=[score(k+z,a,b) for z,(a,b) in enumerate(r[k:k+len(q)])];k+=len(q)
+    e=r[-1][1];q=0 # 最後一個字：人聲停了才算唱完
+    while e<nx and q<8:q=0 if on[min(e,len(on)-1)] else q+1;e+=1
+    e=max(r[-1][1],min(e-q,st[-1]+int(6/HOP)))
+    if len(st)>1 and st[1]-st[0]>.5/HOP: # 第一個字和第二個字中間有停頓：第一個字抓太早了，移到停頓之後
+        z=[k for k in range(st[0]+1,st[1]) if not on[k:k+5].any()]
+        if z:st[0]=max(st[0],min(st[1]-3,next((k for k in range(z[-1]+1,st[1]) if on[k]),st[1]-7)))
+    T=[z*HOP+shift for z in st]+[max(e*HOP+shift,st[-1]*HOP+shift+.2)]
+    for z in range(len(T)-2,-1,-1):T[z]=min(T[z],T[z+1]-.03)
+    return {'t':s,'u':[[a,b,round(T[z],3),round(T[z+1],3)] for z,(a,b,_) in enumerate(u)],'a':round(T[0],3),'b':round(T[-1],3),'w':bool(np.mean(np.array(sc)<-4)>.45),'s':True,'q':round(float(np.mean(sc)),2)}
+def trim(L):
+    """上一句的尾音拖到下一句開口之後：收在下一句開口的時候"""
+    p=None
+    for l in L:
+        if not l['s'] or not l['u']:continue
+        if p and p['u'][-1][2]+.1<l['a']<p['b']:p['b']=p['u'][-1][3]=l['a']
+        p=l
+SLOW=(1,.84,.75,.67,.6)
+def chant(m,x,lyr,lang,win,shift=.06,cb=lambda p:None):
+    """RAP、唸白、唱腔：已經知道這幾句大概在哪裡，只在那裡聽。放慢又降低音調多聽幾次，取最清楚的那次。
+    lyr：這幾句的字。win：每句 (最早幾秒, 最晚幾秒)。一定每句都會排進去"""
+    a0=max(0,min(a for a,_ in win)-.3);b0=min(len(x)/SR,max(b for _,b in win)+.3);n=int((b0-a0)/HOP);U=[units(s) for s in lyr]
+    if n<sum(map(len,U))*2:return None
+    ja=lang=='日語' or sum(kana(c) for s in lyr for c in s)>20;G=groups(m,{(w,ja) for u in U for *_,w in u});gid={};L=[]
+    for u in U:
+        l=[]
+        for *_,w in u:
+            q=[]
+            for g in G[w,ja]:k=tuple(g);gid.setdefault(k,len(gid));q.append(gid[k])
+            l.append(q)
+        L.append(l)
+    allid=sorted({i for k in gid for i in k});at={i:k for k,i in enumerate(allid)};code='ja' if ja else LANGS.get(lang,'auto');en=code!='en' and any(w[0].isascii() for u in U for *_,w in u)
+    E=np.full((n,len(gid)),-12.,'f4');B=np.full(n,-12.,'f4');P=1.5;y=x[int(max(0,a0-P)*SR):int((b0+P)*SR)];p=min(a0,P);J=[(s,c) for s in SLOW for c in([code,'en'] if en else [code])]
+    for z,(sp,cd) in enumerate(J):
+        w=np.interp(np.arange(int(len(y)/sp))*sp,np.arange(len(y)),y).astype('f4') # 放慢，音調也跟著降
+        A_,B_,M_,_=m.run(w,cd,allid);tt=(np.arange(len(B_))*.06+.03)*sp-p;i=np.clip(np.searchsorted(tt,(np.arange(n)+.5)*HOP),0,len(B_)-1);cb((z+1)/len(J))
+        for g,c in gid.items():
+            if g:E[:,c]=np.maximum(E[:,c],A_[i][:,[at[q] for q in g]].max(1)-M_[i])
+        B=np.maximum(B,B_[i]-M_[i])
+    E[:,[c for g,c in gid.items() if not g]]=-3;flat=[[c for q in l for c in q] for l in L];N=len(L);f=lambda s:int(round((s-a0)/HOP))
+    R=viterbi(E,B,np.maximum(B,STAR),flat,lambda a,b:a==b,[max(0,f(a)) for a,_ in win],[min(n,f(b)) for _,b in win],np.full(N,900.),900.)
+    lv=level(x);on=(lv>np.percentile(lv,90)-24)[int(round(a0/HOP)):][:n];out=[]
+    if len(on)<n:on=np.concatenate([on,np.zeros(n-len(on),bool)])
+    for i,(s,u,l,r) in enumerate(zip(lyr,U,L,R)):
+        nx=min(n,next((z[0][0] for z in R[i+1:] if z),f(win[i][1])))
+        if not r or r[-1][0]-r[0][0]<len(u)*.07/HOP: # 擠在一起，表示還是聽不出來：在它的時間裡平均分配
+            a=r[0][0] if r and r[0][0]+len(u)*3<nx else max(0,min(f(win[i][0])+10,nx-len(u)*3));a=max(0,a);b=max(a+len(u)*3,min(nx,a+int(len(u)*.45/HOP)));st=np.linspace(a,b,len(u)+1)*HOP+a0+shift
+            out.append({'t':s,'u':[[p0,p1,round(float(st[k]),3),round(float(st[k+1]),3)] for k,(p0,p1,_) in enumerate(u)],'a':round(float(st[0]),3),'b':round(float(st[-1]),3),'w':True,'s':True,'q':-12.});continue
+        q=finish(s,u,l,r,nx,on,lambda z,a,b:float(E[a:b,flat[i][z]].max()),shift)
+        for k in q['u']:k[2]=round(k[2]+a0,3);k[3]=round(k[3]+a0,3)
+        q['a']=round(q['a']+a0,3);q['b']=round(q['b']+a0,3);out.append(q)
+    return out
 def align(m,x,lyr,lang,cb=lambda p:None,shift=.06):
     """x：16k 單聲道人聲。lyr：lrc() 的結果。回傳 [{t:歌詞, u:[[開始位置,結束位置,開始秒,結束秒]...], a, b, w:沒把握, s:有沒有唱到}]"""
     U=[units(s) for _,s in lyr];ja=lang=='日語' or sum(kana(c) for _,s in lyr for c in s)>20;G=groups(m,{(w,ja) for u in U for *_,w in u})
@@ -257,19 +312,25 @@ def align(m,x,lyr,lang,cb=lambda p:None,shift=.06):
             off=float(np.median(d));near=np.mean(np.abs(np.array(d)-off)<1.5)
             if near>=.5:R=go([max(0,int((t+off-2)/HOP)) for t in tm],[min(n,int((tm[i+1]+off+2.5)/HOP)) if i+1<N else n for i in range(N)],skip*1.6)
             else:off=None
-    weak=[bool(r) and np.mean([E[a:b,flat[i][k]].max()<-4 for k,(a,b) in enumerate(r)])>.45 for i,r in enumerate(R)];R=refill(go,R,flat,on,weak)
+    weak=[bool(r) and np.mean([E[a:b,flat[i][k]].max()<-4 for k,(a,b) in enumerate(r)])>.45 for i,r in enumerate(R)];R=refill(go,R,flat,on,weak) if off is None else R
     cb(.95);out=[]
     for i,((_,s),u,l,r) in enumerate(zip(lyr,U,L,R)):
         if r is None:out.append({'t':s,'u':[],'a':0,'b':0,'w':True,'s':False});continue
-        st=[];k=0;sc=[]
-        for q in l:st.append(r[k][0]);sc+= [float(E[a:b,flat[i][k+z]].max()) for z,(a,b) in enumerate(r[k:k+len(q)])];k+=len(q)
-        nx=next((z[0][0] for z in R[i+1:] if z),n);e=r[-1][1];q=0 # 最後一個字：人聲停了才算唱完
-        while e<nx and q<8:q=0 if on[min(e,len(on)-1)] else q+1;e+=1
-        e=max(r[-1][1],min(e-q,st[-1]+int(6/HOP)))
-        if len(st)>1 and st[1]-st[0]>.5/HOP: # 第一個字和第二個字中間有停頓：第一個字抓太早了，移到停頓之後
-            z=[k for k in range(st[0]+1,st[1]) if not on[k:k+5].any()]
-            if z:st[0]=max(st[0],min(st[1]-3,next((k for k in range(z[-1]+1,st[1]) if on[k]),st[1]-7)))
-        T=[z*HOP+shift for z in st]+[max(e*HOP+shift,st[-1]*HOP+shift+.2)]
-        for z in range(len(T)-2,-1,-1):T[z]=min(T[z],T[z+1]-.03)
-        out.append({'t':s,'u':[[a,b,round(T[z],3),round(T[z+1],3)] for z,(a,b,_) in enumerate(u)],'a':round(T[0],3),'b':round(T[-1],3),'w':bool(np.mean(np.array(sc)<-4)>.45),'s':True,'q':round(float(np.mean(sc)),2)})
+        nx=next((z[0][0] for z in R[i+1:] if z),n);out.append(finish(s,u,l,r,nx,on,lambda z,a,b:float(E[a:b,flat[i][z]].max()),shift))
+    if off is not None: # 動態歌詞：聽不出來、或離歌詞寫的時間太遠的句子，照歌詞的時間再仔細聽一次
+        good=[i for i in range(N) if R[i] and not weak[i] and abs(out[i]['a']-shift-tm[i]-off)<1.2];bad=[i for i in range(N) if i not in set(good)];T0=[0.]*N
+        for i in range(N):near=sorted(good,key=lambda k:abs(k-i))[:5];T0[i]=tm[i]+(float(np.median([out[k]['a']-shift-tm[k] for k in near])) if near else off)
+        end=lambda i:min(T0[i+1] if i+1<N else len(x)/SR,T0[i]+10)
+        i=0
+        while i<len(bad):
+            j=i
+            while j+1<len(bad) and bad[j+1]==bad[j]+1 and T0[bad[j+1]]-T0[bad[j]]<12:j+=1
+            K=[k for k in bad[i:j+1] if T0[k]>-.5 and on[max(0,int(T0[k]/HOP)):int(end(k)/HOP)].sum()*HOP>.3] # 影片沒有這段就不放
+            for k in bad[i:j+1]:
+                if k not in K:out[k]={'t':lyr[k][1],'u':[],'a':0,'b':0,'w':True,'s':False}
+            if K:
+                win=[(max(0,T0[k]-.9,out[k-1]['u'][-1][2]+.3 if k-1 in good else 0),max(end(k)+.9 if k+1<N and k+1 not in good else min(end(k)+.3,out[k+1]['a'] if k+1<N else 1e9),T0[k]+1)) for k in K];C=chant(m,x,[lyr[k][1] for k in K],lang,win,shift)
+                for k,c in zip(K,C or []):out[k]=c
+            i=j+1
+        trim(out)
     cb(1);return out,off

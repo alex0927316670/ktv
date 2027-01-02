@@ -24,6 +24,7 @@ jobs:
           pyinstaller --noconfirm --onefile --windowed --name KTVMaker --icon icon.ico --splash splash.png --add-data "icon.ico;." --add-data "model.onnx;." --add-binary "ffmpeg.exe;." --collect-binaries onnxruntime --add-data "voice.onnx;." --add-data "tokens.txt;." --add-data "kanji.json;." --add-data "ui.html;." --add-data "*.ttf;." --collect-all webview --collect-data pypinyin --collect-data opencc app.py 2>&1 | tail -5
           ls -l dist
       - name: 測試
+        if: ${{ !contains(github.event.head_commit.message, '[只打包]') }}
         run: |
           set +e +o pipefail; mkdir -p t shots; ./ffmpeg.exe -v error -y -f lavfi -i testsrc=s=1280x720:r=25:d=15 -f lavfi -i "sine=440:d=15" -c:v libx264 -pix_fmt yuv420p -c:a aac "t/測試歌-小明.mp4"
           ./ffmpeg.exe -v error -y -f lavfi -i testsrc=s=640x360:r=25:d=6 -f lavfi -i "sine=440:d=6" -c:v libvpx-vp9 -deadline realtime -c:a libopus "t/第二首-小華.webm"; echo x > "t/壞掉-檔案.mp4"

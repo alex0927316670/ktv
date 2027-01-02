@@ -1,11 +1,12 @@
-"""KTV 伴唱製作機 1.4：視窗用 Windows 內建的網頁元件畫（ui.html），這裡負責做事"""
+"""KTV 伴唱製作機 1.5：視窗用 Windows 內建的網頁元件畫（ui.html），這裡負責做事"""
 import os,sys,threading,queue,time,tempfile,re,traceback,json,hashlib,shutil,secrets,urllib.parse,mimetypes
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 import engine as E
 import host as H
 import align as A
 import subs as S
-VER='1.4'
+import lyrics as Y
+VER='1.5'
 JOB={'ks':'去人聲＋加字幕','k':'只去人聲','s':'只加字幕','a':'不用製作（已經做好的影片）','b':'不用製作（這是伴唱版）'}
 HOME=os.environ.get('APPDATA') or os.path.expanduser('~');CONF=os.path.join(HOME,'KTVMaker.json')
 CACHE=os.path.join(os.environ.get('LOCALAPPDATA') or tempfile.gettempdir(),'KTVMaker','work')
@@ -61,7 +62,7 @@ class Row:
         s.raw=raw;s.cred=A.credits(raw)[1] or s.cred;s.kind='動態歌詞' if L[0][0] is not None else '純文字歌詞';s.lines=None
         if not s.langset:s.lang=guess(raw if any(units for units in L) else s.name)
         if s.st in('ok','bad'):s.st='wait';s.txt='等待'
-    def view(s):return {'i':s.i,'n':s.name,'g':s.singer,'l':s.lang,'job':s.job,'sub':s.s,'mk':s.make,'sz':s.sz,'two':s.k and s.st=='ok','at':s.at,'ly':s.kind,'st':s.st,'p':s.p,'txt':s.txt,'sent':s.sent,'up':s.up is not None,'pv':s.st=='ok' and os.path.exists(os.path.join(s.w,'p.wav')),'ed':bool(s.lines),'dirty':s.dirty,'ver':s.ver}
+    def view(s):return {'i':s.i,'n':s.name,'g':s.singer,'l':s.lang,'job':s.job,'sub':s.s,'mk':s.make,'sz':s.sz,'two':s.k and s.st=='ok','at':s.at,'ly':s.kind,'cr':s.cred,'st':s.st,'p':s.p,'txt':s.txt,'sent':s.sent,'up':s.up is not None,'pv':s.st=='ok' and os.path.exists(os.path.join(s.w,'p.wav')),'ed':bool(s.lines),'dirty':s.dirty,'ver':s.ver}
 
 class App:
     def __init__(s):
@@ -269,6 +270,34 @@ class App:
             if x.st in('run','queue'):raise E.Bad('這首正在處理，等一下再改')
             out=x.out;ed=x.lines is not None;x.lyr(p['t']);x.sing()
             if ed and p.get('go'):x.out=out;s.start([x],'align')
+        elif c=='find':
+            x=s.row(p['i'])
+            try:d=E.probe(x.f)['dur']
+            except Exception:d=0
+            return {'dur':d,'L':Y.search(str(p['n']),str(p['g']),d)}
+        elif c=='cred':
+            x=s.row(p['i'])
+            if x.st in('run','queue'):raise E.Bad('這首正在處理，等一下再改')
+            x.cred=[(str(k).strip()[:40],str(v).strip()[:200]) for k,v in p['c'] if str(k).strip() and str(v).strip()][:24]
+            if x.st=='ok' and x.o['tt'] and x.s and x.lines:x.dirty=True;x.sent=False
+        elif c=='span':
+            x=s.row(p['i']);f=os.path.join(x.w,'v.npy')
+            if x.st in('run','queue') or p['ver']!=x.ver:raise E.Bad('這首正在處理，等一下再試')
+            if not x.lines or not os.path.exists(f):raise E.Bad('要先製作一次，才能重新聽')
+            a,b=int(p['a'])-1,int(p['b'])-1;t0,t1=float(p['t0']),float(p['t1'])
+            if not 0<=a<=b<len(x.lines):raise E.Bad(f'第幾句要在 1 到 {len(x.lines)} 之間，前面的不能比後面大')
+            if t1-t0<.5*(b-a+1):raise E.Bad('結束時間要比開始時間晚，而且要夠唱完這幾句')
+            if t1-t0>180:raise E.Bad('一次最多重聽 3 分鐘')
+            import numpy as np
+            v=np.load(f)
+            if t0<0 or t1>len(v)/A.SR+1:raise E.Bad('時間超過影片的長度')
+            r=A.chant(s.model(),v,[l['t'] for l in x.lines[a:b+1]],x.lang,[(t0,t1)]*(b-a+1))
+            if not r:raise E.Bad('這段時間太短，放不下這幾句')
+            if p['ver']!=x.ver or x.st in('run','queue'):raise E.Bad('這首剛才改過了，請再試一次')
+            L=[dict(l) for l in x.lines];L[a:b+1]=[{**l,'d':0} for l in r]
+            for l in L[:a]+L[b+1:]: # 其他句子如果剛好落在這段裡，位置本來就是錯的
+                if l['s'] and t0+.3<(l['a']+l['b'])/2<t1-.3:l.update(s=False,u=[],a=0,b=0,w=True)
+            A.trim(L);x.lines=L;x.ver+=1;x.dirty=x.dirty or x.st=='ok';x.sent=x.sent and not x.dirty;log(f"重聽 {x.name} 第 {a+1} 到 {b+1} 句 {t0:.1f}-{t1:.1f}");s.say('這一段重新排好了，請從第一句播來聽聽看')
         elif c=='start':
             L=[x for x in s.rows if x.make and x.st in('wait','bad')]
             if not L:raise E.Bad('沒有要製作的歌')
@@ -409,7 +438,7 @@ class Web(BaseHTTPRequestHandler):
                 if c=='uploaded':s.app.add(p['f'],{f:os.path.basename(f) for f in p['f']});r=s.app.state()
                 else:r=s.app.do(c,p)
             b=json.dumps({'ok':True,'r':r},ensure_ascii=False).encode()
-        except (E.Bad,H.Err) as e:b=json.dumps({'ok':False,'e':str(e)},ensure_ascii=False).encode()
+        except (E.Bad,H.Err,Y.Err) as e:b=json.dumps({'ok':False,'e':str(e)},ensure_ascii=False).encode()
         except Exception as e:log(traceback.format_exc());b=json.dumps({'ok':False,'e':'出錯了：'+str(e)[:80]},ensure_ascii=False).encode()
         try:s.out(b)
         except ConnectionError:pass
