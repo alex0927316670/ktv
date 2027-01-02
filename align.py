@@ -184,7 +184,7 @@ def refill(go,R,flat,on,weak):
     """聽不清楚而被跳過的句子：前後有空檔、空檔裡又有人聲，就放回去。沒有空檔的（影片裡真的沒唱）維持跳過"""
     N=len(R);n=len(on);ok=[k for k in range(N) if R[k] and not weak[k]]
     if not ok or all(R):return R
-    rate=float(np.median([(R[k][-1][0]-R[k][0][0])/max(1,len(flat[k])-1) for k in ok]));need=lambda k:max(.1/HOP,rate*.6)*len(flat[k]) # 照這首歌自己的速度估一句要多久
+    rate=float(np.median([(R[k][-1][0]-R[k][0][0])/max(1,len(flat[k])-1) for k in ok]));need=lambda k:max(.1/HOP,rate*.75)*len(flat[k]) # 照這首歌自己的速度估一句要多久
     def span(r):
         s=0;e=len(r)-1;g=2.5/HOP # 頭尾有字被拉到很遠的地方，不算
         for k in range(1,len(r)):
@@ -201,11 +201,14 @@ def refill(go,R,flat,on,weak):
         while s0>0 and R[s0-1] and weak[s0-1]:s0-=1
         while e0<N and R[e0] and weak[e0]:e0+=1
         p=P[s0-1] if s0 else None;q=P[e0] if e0<N else None
-        a=min(p[2],p[1]+int(.6/HOP)) if p else 0;b=q[0] if q else n;v=int(on[a:b].sum())-sum(need(k) for k in range(s0,e0) if R[k]);best=(0,i,i)
+        a=min(p[2],p[1]+int(.6/HOP)) if p else 0;b=q[0] if q else n;v=int(on[a:b].sum());near=[k for k in range(s0,e0) if R[k]];best=None
         for s in range(i,j):
             for e in range(s+1,j+1):
-                if sum(need(k) for k in range(s,e))<=v and e-s>best[0]:best=(e-s,s,e)
-        if best[0]:
+                K=near+list(range(s,e))
+                if sum(map(need,K))>v:continue
+                d=abs(sum(rate*len(flat[k]) for k in K)/v-1)-(.1 if e==j else 0) # 唱的時間最接近這段空檔的；差不多就選靠後面的，才接得上下一句
+                if best is None or d<best[0]:best=(d,s,e)
+        if best:
             for k in range(s0,e0):
                 if R[k] or best[1]<=k<best[2]:pick[k]=(a,b)
         i=max(j,e0)
