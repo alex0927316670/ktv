@@ -5,7 +5,7 @@ from PIL import Image,ImageDraw,ImageFont
 import align as A
 DF={'of':.3,'cd':True,'cn':4,'bt':.8,'gp':4.5,'fs':56,'yy':0,'col':'#0014b4','ow':7,'tt':True,'bx':False,'btp':68,'bw':'all'}
 FONTS=['Huninn-Regular.ttf','ZenMaruGothic-Medium.ttf','Jua-Regular.ttf'];SYS=['C:/Windows/Fonts/msjh.ttc','C:/Windows/Fonts/malgun.ttf','C:/Windows/Fonts/segoeui.ttf']
-MAXW=1126;_has={};_font={}
+MAXW=1126;IND=128;_has={};_font={}
 def has(f,c):
     if f not in _has:
         from fontTools.ttLib import TTFont
@@ -51,7 +51,7 @@ def plan(lines,o):
         nb=x['s']-pe>o['gp']
         if nb:
             sl=0;b0=max(x['s']-(o['bt']*o['cn']+1.2 if o['cd'] else 2),pe+.6,0);x['on']=b0
-            if o['cd']:D+=[(k,b0,x['s']-o['bt']*k) for k in range(int(o['cn'])) if x['s']-o['bt']*k>b0+.1]
+            if o['cd']:D+=[(k,b0,x['s']-o['bt']*k,i) for k in range(int(o['cn'])) if x['s']-o['bt']*k>b0+.1]
         else:x['on']=b0 if f else L[i-1]['s']+.4
         f=nb;x['sl']=sl;sl^=1;x['off']=x['e']+.6
         if i+1<len(L) and L[i+1]['s']-x['e']<o['gp']:x['off']=max(x['off'],L[i+1]['s']+.35)
@@ -64,6 +64,9 @@ def plan(lines,o):
         x['on']=y['off']+.1
         if x['on']>x['s']-.6:y['off']=min(y['off'],max(y['e'],x['s']-.7));x['on']=y['off']+.1
     return L,D
+def place(w0,w1):
+    """上下兩句當一組放中間，下句比上句往右縮一點。回傳 (上句左邊, 下句左邊)"""
+    d=max(0,min(IND,MAXW-w1));x=(1280-max(w0,d+w1))/2;return x,x+d
 def rgb(h):return tuple(int(h[i:i+2],16) for i in(1,3,5))
 class Band:
     """畫面下方那一條：每格算一張透明圖"""
@@ -71,6 +74,10 @@ class Band:
         s.L,s.D=plan(lines,o);s.K=K=H/720;s.o=o;s.W=int(round(1280*K/2))*2;Y=[576+o['yy'],659+o['yy']];s.Y=Y
         s.top=max(0,int((Y[0]-o['fs']*1.08-18)*K)//2*2);s.h=max(2,(min(H,int((Y[1]+o['fs']*.75+o['ow'])*K)+2)-s.top)//2*2);s.cache={};s.last=None
         r=12*K;q=int(r*2+8*K);im=Image.new('RGBA',(q*4,q*4));d=ImageDraw.Draw(im);c=q*2;d.ellipse([c-(r+1.5*K)*4,c-(r+1.5*K)*4,c+(r+1.5*K)*4,c+(r+1.5*K)*4],fill=(255,255,255,255));d.ellipse([c-(r-1.5*K)*4,c-(r-1.5*K)*4,c+(r-1.5*K)*4,c+(r-1.5*K)*4],fill=rgb(o['col'])+(255,));s.dot=np.array(im.resize((q,q),Image.LANCZOS))
+    def left(s,i):
+        """這一句的左邊位置（以 1280 為準）"""
+        j=i-s.L[i]['sl'];w=[min(MAXW,measure(s.L[k]['t'],s.o['fs']*s.K,2*s.K)[-1]/s.K) if k<len(s.L) and s.L[k]['sl']==n else 0 for n,k in((0,j),(1,j+1))]
+        return place(*w)[s.L[i]['sl']]
     def art(s,i):
         if i in s.cache:return s.cache[i]
         x=s.L[i];K=s.K;fs=s.o['fs'];w=measure(x['t'],fs*K,2*K)[-1];z=min(1,MAXW*K/w);px=fs*K*z;X=measure(x['t'],px,2*K*z);sw=max(1,round(s.o['ow']*K/2));m=sw+4
@@ -81,7 +88,7 @@ class Band:
                 for c,p in zip(x['t'],X):
                     if c!=' ':d.text((m+p,y),c,font=font(c,px),anchor='ls',fill=(line if stroke else fill)+(255,),stroke_width=sw if stroke else 0,stroke_fill=line+(255,))
             im.append(np.array(g))
-        left=int(round((1216*K-X[-1]) if x['sl'] else 90*K))-m;s.cache={k:v for k,v in s.cache.items() if k>i-4};s.cache[i]=(im[0],im[1],left,[m+p for p in X],m);return s.cache[i]
+        left=int(round(s.left(i)*K))-m;s.cache={k:v for k,v in s.cache.items() if k>i-4};s.cache[i]=(im[0],im[1],left,[m+p for p in X],m);return s.cache[i]
     def cut(s,i,t):
         """唱到第幾個像素"""
         x=s.L[i];_,_,_,X,m=s.art(i);p=0
@@ -91,15 +98,15 @@ class Band:
             if t>=x['u'][-1][3]:p=X[-1]+m
         return int(round(p))
     def frame(s,t):
-        now=[(i,s.cut(i,t)) for i,x in enumerate(s.L) if x['on']<=t<=x['off']];dots=tuple(k for k,a,b in s.D if a<=t<b);key=(tuple(now),dots)
+        now=[(i,s.cut(i,t)) for i,x in enumerate(s.L) if x['on']<=t<=x['off']];dots=tuple((k,i) for k,a,b,i in s.D if a<=t<b);key=(tuple(now),dots)
         if s.last and s.last[0]==key:return s.last[1]
         f=np.zeros((s.h,s.W,4),'u1')
         for i,c in now:
             a,b,l,_,_=s.art(i);w=a.shape[1];q0=max(0,-l);q1=min(w,s.W-l);c=max(q0,min(q1,c))
             for g,u,v in((b,q0,c),(a,c,q1)):
                 if v>u:d=f[:,l+u:l+v];n=g[:,u:v];k=n[...,3:]>=d[...,3:];np.copyto(d,n,where=k)
-        for k in dots:
-            q=len(s.dot);x=int(round((108+k*45)*s.K-q/2));y=int(round((s.Y[0]-s.o['fs']*1.08)*s.K-s.top-q/2));y0=max(0,-y);d=f[y+y0:y+q,x:x+q];np.copyto(d,s.dot[y0:y0+len(d)],where=s.dot[y0:y0+len(d),:,3:]>0)
+        for k,i in dots:
+            q=len(s.dot);x=int(round((s.left(i)+18+k*45)*s.K-q/2));y=int(round((s.Y[0]-s.o['fs']*1.08)*s.K-s.top-q/2));y0=max(0,-y);d=f[y+y0:y+q,x:x+q];np.copyto(d,s.dot[y0:y0+len(d)],where=s.dot[y0:y0+len(d),:,3:]>0)
         b=f.tobytes();s.last=(key,b);return b
 def boxes(lines,o):
     """黑底出現的時間"""
