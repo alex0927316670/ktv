@@ -23,6 +23,13 @@ jobs:
           echo "0e8e550411d3589be9f0af06f1c8fec3  sv/model.int8.onnx" | md5sum -c; mv sv/model.int8.onnx voice.onnx; mv sv/tokens.txt .
           pyinstaller --noconfirm --onefile --windowed --name KTVMaker --icon icon.ico --splash splash.png --add-data "icon.ico;." --add-data "model.onnx;." --add-binary "ffmpeg.exe;." --collect-binaries onnxruntime --add-data "voice.onnx;." --add-data "tokens.txt;." --add-data "kanji.json;." --add-data "ui.html;." --add-data "*.ttf;." --collect-all webview --collect-data pypinyin --collect-data opencc app.py 2>&1 | tail -5
           ls -l dist
+      - name: 抓影片快測
+        timeout-minutes: 4
+        continue-on-error: true
+        run: |
+          set +e; mkdir -p d; (cd d; ../ffmpeg.exe -y -v error -f lavfi -i testsrc=s=640x480:r=25:d=10 -f lavfi -i sine=440:d=10 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -c:a aac -f dash m.mpd; python -m http.server 8799 >/dev/null 2>&1 &) ; sleep 3
+          for u in http://127.0.0.1:8799/m.mpd "https://www.youtube.com/watch?v=qIZ5MAwbeCg"; do powershell -c "\$p=Start-Process -FilePath dist/KTVMaker.exe -ArgumentList '--yt \"$u\" yto' -PassThru; if(!\$p.WaitForExit(90000)){\$p.Kill()}; 'exit '+\$p.ExitCode"; done
+          cat dist/*.txt; ls -l yto; rm -f dist/*.txt
       - name: 測試
         if: ${{ !contains(github.event.head_commit.message, '[只打包]') }}
         run: |

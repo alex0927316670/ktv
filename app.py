@@ -1,4 +1,4 @@
-"""KTV 伴唱製作機 1.8：視窗用 Windows 內建的網頁元件畫（ui.html），這裡負責做事"""
+"""KTV 伴唱製作機 1.9：視窗用 Windows 內建的網頁元件畫（ui.html），這裡負責做事"""
 import os,sys,threading,queue,time,tempfile,re,traceback,json,hashlib,shutil,secrets,urllib.parse,mimetypes
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 import engine as E
@@ -6,7 +6,8 @@ import host as H
 import align as A
 import subs as S
 import lyrics as Y
-VER='1.8'
+import tube as U
+VER='1.9'
 JOB={'ks':'去人聲＋加字幕','k':'只去人聲','s':'只加字幕','a':'不用製作（已經做好的影片）','b':'不用製作（這是伴唱版）'}
 HOME=os.environ.get('APPDATA') or os.path.expanduser('~');CONF=os.path.join(HOME,'KTVMaker.json')
 CACHE=os.path.join(os.environ.get('LOCALAPPDATA') or tempfile.gettempdir(),'KTVMaker','work')
@@ -46,7 +47,7 @@ class Row:
     n=0
     def __init__(s,app,f,name=None):
         Row.n+=1;s.i=Row.n;s.f=f;s.src=name or f;a,b,k=parse(s.src);s.name=a;s.singer=b;s.job='b' if k else app.d['job'];s.at=0;s.touch=False;s.lang=guess(a);s.langset=False
-        s.raw='';s.cred=[];s.kind='';s.st='wait';s.p=0;s.txt='等待';s.out='';s.sent=False;s.up=None;s.lines=None;s.o=dict(app.d['o']);s.box=None;s.vw=None;s.dirty=False;s.ver=0
+        s.raw='';s.cred=[];s.kind='';s.st='wait';s.p=0;s.txt='等待';s.out='';s.sent=False;s.up=None;s.lines=None;s.o=dict(app.d['o']);s.box=None;s.vw=None;s.note='';s.dirty=False;s.ver=0
         try:st=os.stat(f);s.sz=st.st_size;k=f'{os.path.abspath(f)}|{st.st_size}|{st.st_mtime_ns}'
         except OSError:k=f;s.sz=0
         s.w=os.path.join(CACHE,hashlib.sha1(k.encode('utf-8','replace')).hexdigest()[:20])
@@ -59,17 +60,17 @@ class Row:
     def lyr(s,raw):
         L=A.lrc(raw)
         if not L:raise E.Bad('這個檔案裡沒有歌詞')
-        s.raw=raw;s.cred=A.credits(raw)[1] or s.cred;s.kind='動態歌詞' if L[0][0] is not None else '純文字歌詞';s.lines=None
+        s.note='';s.raw=raw;s.cred=A.credits(raw)[1] or s.cred;s.kind='動態歌詞' if L[0][0] is not None else '純文字歌詞';s.lines=None
         if not s.langset:s.lang=guess(raw if any(units for units in L) else s.name)
         if s.st in('ok','bad'):s.st='wait';s.txt='等待'
-    def view(s):return {'i':s.i,'n':s.name,'g':s.singer,'l':s.lang,'job':s.job,'sub':s.s,'mk':s.make,'sz':s.sz,'two':s.k and s.st=='ok','at':s.at,'ly':s.kind,'cr':s.cred,'st':s.st,'p':s.p,'txt':s.txt,'sent':s.sent,'up':s.up is not None,'pv':s.st=='ok' and os.path.exists(os.path.join(s.w,'p.wav')),'ed':bool(s.lines),'dirty':s.dirty,'ver':s.ver}
+    def view(s):return {'i':s.i,'n':s.name,'g':s.singer,'l':s.lang,'job':s.job,'sub':s.s,'mk':s.make,'sz':s.sz,'two':s.k and s.st=='ok','at':s.at,'ly':s.kind,'cr':s.cred,'nt':s.note,'st':s.st,'p':s.p,'txt':s.txt,'sent':s.sent,'up':s.up is not None,'pv':s.st=='ok' and os.path.exists(os.path.join(s.w,'p.wav')),'ed':bool(s.lines),'dirty':s.dirty,'ver':s.ver}
 
 class App:
     def __init__(s):
         c=conf();s.lock=threading.RLock();s.rows=[];s.busy=False;s.cancel=False;s.closing=False;s.rem=None;s.voice=None;s.dev='';s.msg=['',0];s.window=None;s.drops=0
         s.ip=c.get('ip') or '192.168.10.124';s.host=H.Host(s.ip);s.link=None;s.songs=[];s.free=0;s.herr='';s.folder=c.get('folder') or ''
-        o={**S.DF,**{k:v for k,v in (c.get('o') or {}).items() if k in S.DF}};s.d={'job':c['job'] if c.get('job') in JOB else 'ks','o':o};s.jobs=queue.Queue();s.sendq=queue.Queue()
-        for f in(s.worker,s.sender,s.poll,s.prune):threading.Thread(target=f,daemon=True).start()
+        o={**S.DF,**{k:v for k,v in (c.get('o') or {}).items() if k in S.DF}};s.d={'job':c['job'] if c.get('job') in JOB else 'ks','o':o};s.jobs=queue.Queue();s.sendq=queue.Queue();s.tubes=[];s.tubeq=queue.Queue();s.tn=0
+        for f in(s.worker,s.tuber,s.sender,s.poll,s.prune):threading.Thread(target=f,daemon=True).start()
     def say(s,t):s.msg=[t,s.msg[1]+1]
     def save(s):
         try:
@@ -121,6 +122,37 @@ class App:
                     except (E.Bad,OSError):pass
         if lost:s.say('找不到同檔名的影片：'+'、'.join(lost[:3])+'。請在那首歌按「選歌詞檔」')
         elif not n and not ly and L:s.say('這些檔案不是影片或歌詞，沒有加入')
+    # ---- YouTube ----
+    def tuber(s):
+        """一支一支抓；抓好就填歌名歌手、找歌詞，等使用者確認"""
+        while True:
+            q=s.tubeq.get()
+            if q['x'] or s.closing:continue
+            q['st']='run'
+            def cb(p,m):q['p']=p;q['txt']=f'{m} {p*100:.0f}%' if p else m+'…'
+            stop=lambda:q['x'] or s.closing
+            try:
+                f,d=U.fetch('https://www.youtube.com/watch?v='+q['v'],os.path.join(os.path.expanduser('~'),'Videos','KTV原始影片'),cb,stop,log);t=str(d.get('title') or '');n,g=U.title(t,d);q['p']=.98;q['txt']='找歌詞…'
+                x=Row(s,f,t or f);x.name=n or t;x.singer=g;x.lang=guess(x.name);log(f'YouTube {q["v"]} {t} -> {n} / {g}')
+                if x.job=='b':x.job='ks'
+                try:
+                    L=Y.search(x.name,x.singer,float(d.get('duration') or 0));top=L[0] if L else None
+                    if not top and x.singer:
+                        L=Y.search(x.singer,x.name,float(d.get('duration') or 0));top=L[0] if L else None
+                        if top and Y.norm(top['n'])==Y.norm(x.singer):x.name,x.singer=x.singer,x.name # 標題是「歌名 - 歌手」
+                        else:top=None
+                    if top:
+                        x.lyr(top['text']);x.sing();k=abs(top['dur']-float(d.get('duration') or 0)) if top['dur'] else 0;x.note='歌詞是自動找的，請按「換一份歌詞」看內容對不對'+(f'。這份和影片長度差 {k:.0f} 秒，要特別留意' if k>4 else '')
+                    else:x.note='沒找到歌詞。請確認歌名和歌手，再按「上網找歌詞」，或自己貼上'
+                except (Y.Err,E.Bad) as e:x.note=f'歌詞沒找成：{e}'
+                with s.lock:
+                    if stop():continue
+                    if not any(y.f==f and y.st!='ok' for y in s.rows):s.rows.append(x)
+                    s.tubes=[y for y in s.tubes if y is not q]
+                s.say(f'「{x.name}」抓好了，請確認歌名、歌手和歌詞')
+            except U.Stop:pass
+            except U.Err as e:q['st']='bad';q['txt']=str(e);log(f'YouTube {q["v"]} {e}')
+            except Exception as e:log(traceback.format_exc());q['st']='bad';q['txt']='空間不夠' if getattr(e,'errno',0)==28 else '沒抓成：'+str(e)[:80]
     # ---- 製作 ----
     def dest(s,x):
         if s.folder:return s.folder
@@ -223,7 +255,7 @@ class App:
             b=a+max(.8,min(6,n-a-.1));out.append({'t':w,'a':a,'b':b,'u':S.spread(w,a,b),'w':False,'s':True,'d':0})
         return S.split(out,x.o['fs'],s.wide(x))
     # ---- 視窗送來的指令 ----
-    def state(s):return {'rows':[x.view() for x in s.rows],'busy':s.busy or not s.jobs.empty(),'dev':s.dev,'msg':s.msg,'d':s.d,'folder':s.folder,'ip':s.ip,'link':s.link,'herr':s.herr,'songs':s.songs,'free':s.free,'drops':s.drops,'langs':[n for _,n in H.LANG],'ver':VER}
+    def state(s):return {'rows':[x.view() for x in s.rows],'busy':s.busy or not s.jobs.empty(),'dev':s.dev,'msg':s.msg,'d':s.d,'folder':s.folder,'ip':s.ip,'link':s.link,'herr':s.herr,'songs':s.songs,'free':s.free,'drops':s.drops,'yt':[{k:q[k] for k in('i','v','st','p','txt')} for q in s.tubes],'langs':[n for _,n in H.LANG],'ver':VER}
     def dialog(s,kind,**k):
         import webview
         if not s.window:raise E.Bad('請把檔案拖進來')
@@ -233,6 +265,16 @@ class App:
         if c=='state':return s.state()
         if c=='pick':s.add(s.dialog('open',allow_multiple=True,file_types=('影片和歌詞 ('+';'.join('*'+e for e in E.EXT+LEXT)+')','所有檔案 (*.*)')))
         elif c=='paths':s.add(p['f'])
+        elif c=='yt':
+            V=U.ids(str(p['u'])[:20000])
+            if not V:raise E.Bad('這不是 YouTube 影片的網址。請貼像 https://youtu.be/… 這樣的網址')
+            for v in V[:20]:
+                if any(q['v']==v and q['st']!='bad' for q in s.tubes):continue
+                s.tubes=[q for q in s.tubes if q['v']!=v];s.tn+=1;q={'i':s.tn,'v':v,'st':'queue','p':0,'txt':'排隊中','x':False};s.tubes.append(q);s.tubeq.put(q)
+        elif c=='ytx':
+            for q in s.tubes:
+                if q['i']==int(p['i']):q['x']=True
+            s.tubes=[q for q in s.tubes if q['i']!=int(p['i'])]
         elif c=='folder':
             f=s.dialog('folder')
             if f:s.folder=f[0];s.save()
@@ -532,6 +574,11 @@ def shots(a,w):
     except Exception:log(traceback.format_exc());bad.append('例外')
     log(f'自動測試結束，沒過 {len(bad)}');open(os.path.join(d,'result.txt'),'w').write(str(len(bad)));os._exit(0)
 if __name__=='__main__':
+    if '--yt' in sys.argv: # 測試用：抓影片、找歌詞
+        try:
+            k=sys.argv.index('--yt');f,d=U.fetch(sys.argv[k+1],sys.argv[k+2],lambda p,m:None,lambda:False,log);log(f'抓好 {f} {os.path.getsize(f)} {E.probe(f)["video"]}')
+            log('歌詞 '+str([(x['n'],x['dur'],x['timed']) for x in Y.search('止戰之殤','周杰倫',278)][:4]));sys.exit(0)
+        except Exception:log(traceback.format_exc());sys.exit(1)
     if '--cli' in sys.argv:
         try:cli();sys.exit(0)
         except Exception:log(traceback.format_exc());sys.exit(1)
