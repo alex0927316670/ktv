@@ -1238,7 +1238,7 @@ function fillLocBox(){const i=$('locInfo'),st=$('locState');if(!i)return;const l
   i.textContent=localMeta?`點歌機歌單：${localMeta.count.toLocaleString()} 首（${when} 從主機讀取）${learned?`；之後又新下載 ${learned} 首`:''}。`:'尚未讀取歌單';
   if(st)st.textContent=localMeta?`${localMeta.count.toLocaleString()} 首`:''}
 /* 共用清單：播放器 3.6 起自己送上來，所有手機讀同一份（只能讀）。at＝最後更新、lat＝整份歌單的時間、add＝之後新下載的歌 */
-const SHARE='';
+const SHARE='https://ktv-system-926a0-default-rtdb.asia-southeast1.firebasedatabase.app';
 let shAt='',shT=0,shOk=false;
 async function syncShare(){if(!SHARE||Date.now()-shT<2e4)return;shT=Date.now();
   const g=async k=>{const r=await fetch(SHARE+'/box/'+k+'.json',{cache:'no-store'});if(!r.ok)throw 0;return r.json()};
@@ -2582,7 +2582,7 @@ function sizeRoot(){
   document.documentElement.style.fontSize=r.toFixed(2)+'px';
 }
 sizeRoot();
-const BUILD='20270102050444';
+const BUILD='20270102204703';
 /* 有新版時只在背景準備好，不打斷使用者；下次打開（或在設定裡按更新）才換上 */
 let newBuild='',verChk=false;
 const verTx=b=>`${+b.slice(4,6)}/${+b.slice(6,8)} ${b.slice(8,10)}:${b.slice(10,12)}`;
