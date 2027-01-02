@@ -1,0 +1,11 @@
+name: yt-probe
+on: {push: {branches: [yt-probe]}}
+jobs:
+  p:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - shell: cmd
+        env: {KTVNOPAUSE: '1', KTVSIM: '1'}
+        run: call probe.bat
