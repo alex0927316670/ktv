@@ -135,7 +135,7 @@ def card(name,singer,cred):
     """片頭：歌名一行，其他每項一行；項目多就兩項排一行。回傳 [(字, 高度, 字級)]，第一個是歌名"""
     R=[(k,v) for k,v in ([('主唱',singer)] if singer else [])+[tuple(c) for c in cred or [] if not (re.fullmatch('主唱|演唱|歌手|原唱|Artist|Singer',c[0],re.I) and singer) and not re.fullmatch('歌名|曲名|Title',c[0],re.I)]];R=[f'{k}：{v}' for k,v in R]
     if len(R)>6:R=['　　'.join(R[i:i+2]) for i in range(0,len(R),2)]
-    n=len(R);g=min(62,350/max(1,n));y=min(230,520-g*n);return [(name,y,78)]+[(s,y+20+g*(i+1),min(46,g*.74)) for i,s in enumerate(R)]
+    n=len(R);g=min(62,350/max(1,n));y=394-(20+g*n+.1*min(46,g*.74) if n else 8)/2;return [(name,y,78)]+[(s,y+20+g*(i+1),min(46,g*.74)) for i,s in enumerate(R)]
 def titleend(lines,o,n):
     """片頭顯示到幾秒：項目多就久一點，第一句歌詞出現前收掉"""
     L,_=plan(lines,o);t=min(10,5+.6*max(0,n-2));return round(max(3,min(t,L[0]['on']-.3)) if L else t,2)
