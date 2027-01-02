@@ -46,7 +46,7 @@ class Row:
     n=0
     def __init__(s,app,f,name=None):
         Row.n+=1;s.i=Row.n;s.f=f;s.src=name or f;a,b,k=parse(s.src);s.name=a;s.singer=b;s.job='b' if k else app.d['job'];s.at=0;s.touch=False;s.lang=guess(a);s.langset=False
-        s.raw='';s.cred=[];s.kind='';s.st='wait';s.p=0;s.txt='等待';s.out='';s.sent=False;s.up=None;s.lines=None;s.o=dict(app.d['o']);s.box=None;s.dirty=False;s.ver=0
+        s.raw='';s.cred=[];s.kind='';s.st='wait';s.p=0;s.txt='等待';s.out='';s.sent=False;s.up=None;s.lines=None;s.o=dict(app.d['o']);s.box=None;s.vw=None;s.dirty=False;s.ver=0
         try:st=os.stat(f);s.sz=st.st_size;k=f'{os.path.abspath(f)}|{st.st_size}|{st.st_mtime_ns}'
         except OSError:k=f;s.sz=0
         s.w=os.path.join(CACHE,hashlib.sha1(k.encode('utf-8','replace')).hexdigest()[:20])
@@ -147,6 +147,9 @@ class App:
             except E.Bad as e:log(f'{x.f} {e}');x.st='bad';x.txt=str(e)
             except Exception as e:log(traceback.format_exc());x.st='bad';x.txt='空間不夠' if getattr(e,'errno',0)==28 else '出錯了：'+str(e)[:80]
             s.busy=False
+    def wide(s,x,i=None):
+        if x.vw is None:x.vw=E.area(x.f,i or E.check(x.f))
+        return x.vw
     def one(s,x,mode,t):
         i=E.check(x.f);os.makedirs(x.w,exist_ok=True);os.utime(x.w);kar=x.k and not i['two'];sub=x.s and bool(x.kind);need=sub and (x.lines is None or mode=='align');stop=lambda:s.cancel or s.closing
         have=os.path.exists(os.path.join(x.w,'k.f32')) and os.path.exists(os.path.join(x.w,'v.npy'));a=0 if have or not (kar or need) else .6;b=.12 if need else 0
@@ -164,14 +167,14 @@ class App:
             r,off=A.align(s.model(),np.load(os.path.join(x.w,'v.npy')),L,x.lang,lambda p:f(p,'對時'))
             if not any(l['s'] for l in r):raise E.Bad('歌詞和這支影片對不起來，請確認是同一首歌')
             for l in r:l['d']=0
-            x.lines=S.split(r,x.o['fs']);x.ver+=1;log(f"對時 {x.name} {len(r)} 句，沒把握 {sum(l['w'] and l['s'] for l in r)}，沒唱到 {sum(not l['s'] for l in r)}，動態歌詞差 {off}")
+            x.lines=S.split(r,x.o['fs'],s.wide(x,i));x.ver+=1;log(f"對時 {x.name} {len(r)} 句，沒把握 {sum(l['w'] and l['s'] for l in r)}，沒唱到 {sum(not l['s'] for l in r)}，動態歌詞差 {off}")
             if x.box is None:
                 f(1,'找原有字幕');q=E.oldsub(x.f);x.box=q or 0
                 if q and not x.touch:x.o['bx']=True;x.o['btp']=int(max(50,min(90,q-3)))
             if stop():raise E.Stop()
         if mode=='align':x.st='ok' if x.out else 'wait';x.p=0;x.dirty=True;x.txt='已重新對時，按「重新輸出」才會存進影片' if x.out else '已重新對時';s.say('已重新對時');return
         d=s.dest(x);os.makedirs(d,exist_ok=True);o=x.out if x.out and mode=='again' and os.path.dirname(x.out)==d and os.path.basename(x.out)==(E.clean(x.name)+('-'+E.clean(x.singer) if E.clean(x.singer) else ''))+'.mp4' else E.outname(d,x.name,x.singer,x.f)
-        E.write(x.f,o,i,kar,x.w,cb(a+b,1),stop,{'lines':[dict(l) for l in x.lines],'o':dict(x.o),'name':x.name,'singer':x.singer,'cred':x.cred} if sub else None)
+        E.write(x.f,o,i,kar,x.w,cb(a+b,1),stop,{'lines':[dict(l) for l in x.lines],'o':dict(x.o),'name':x.name,'singer':x.singer,'cred':x.cred,'vw':s.wide(x,i)} if sub else None)
         x.out=o;x.dirty=False;x.sent=False;x.at+=1;x.st='ok';x.p=1;e=int(time.time()-t);w=sum(bool(l.get('w')) and l.get('s',True) for l in x.lines or []) if sub else 0;m=[l['t'] for l in x.lines or [] if not l.get('s',True)] if sub else [];log(f'{x.f} -> {o} {e} 秒')
         x.txt=(f'完成，花了 {e//60} 分 {e%60} 秒' if e>59 else f'完成，花了 {e} 秒')+(f'。有 {w} 句沒把握，請先聽這幾句' if w else '')+(f'。有 {len(m)} 句影片裡好像沒唱，沒放進去：{"、".join(m[:2])}{"…" if len(m)>2 else ""}' if m else '')
     # ---- 主機 ----
@@ -218,7 +221,7 @@ class App:
         for k,(t,w) in enumerate(L):
             a=8+k*4+(k//8)*8 if t is None else max(0,t);n=L[k+1][0] if k+1<len(L) and L[k+1][0] is not None else a+3.6
             b=a+max(.8,min(6,n-a-.1));out.append({'t':w,'a':a,'b':b,'u':S.spread(w,a,b),'w':False,'s':True,'d':0})
-        return S.split(out,x.o['fs'])
+        return S.split(out,x.o['fs'],s.wide(x))
     # ---- 視窗送來的指令 ----
     def state(s):return {'rows':[x.view() for x in s.rows],'busy':s.busy or not s.jobs.empty(),'dev':s.dev,'msg':s.msg,'d':s.d,'folder':s.folder,'ip':s.ip,'link':s.link,'herr':s.herr,'songs':s.songs,'free':s.free,'drops':s.drops,'langs':[n for _,n in H.LANG],'ver':VER}
     def dialog(s,kind,**k):
@@ -316,7 +319,7 @@ class App:
             if x.st in('run','queue'):raise E.Bad('這首正在處理')
             s.start([x],'align')
         elif c=='edit':
-            x=s.row(p['i']);made=x.lines is not None;return {'lines':x.lines if made else s.sample(x),'made':made,'job':x.job,'o':x.o,'n':x.name,'g':x.singer,'cr':x.cred,'ver':x.ver,'st':x.st,'raw':x.raw,'box':x.box}
+            x=s.row(p['i']);made=x.lines is not None;return {'lines':x.lines if made else s.sample(x),'made':made,'job':x.job,'o':x.o,'n':x.name,'g':x.singer,'cr':x.cred,'ver':x.ver,'st':x.st,'raw':x.raw,'box':x.box,'vw':s.wide(x)}
         elif c=='save':
             x=s.row(p['i'])
             if x.st in('run','queue') or p['ver']!=x.ver:raise E.Bad('這首正在處理，剛才的修改沒有存到')

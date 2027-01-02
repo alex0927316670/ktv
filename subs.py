@@ -22,15 +22,18 @@ def measure(s,px,gap):
     for c in s:x.append(x[-1]+font(c,px).getlength(c)+gap)
     if len(x)>1:x[-1]-=gap
     return x
-def split(lines,fs=56):
+def lim(vw):
+    """字幕最寬多少：vw＝影片真正有畫面的寬度（1280 是全寬）"""
+    return MAXW*vw/1280
+def split(lines,fs=56,vw=1280):
     """太長的一句從空格處分成兩句，字才不會縮太小"""
-    out=[]
+    out=[];M=lim(vw)
     for l in lines:
-        if not l['s'] or measure(l['t'],fs,2)[-1]<=MAXW:out.append(l);continue
+        if not l['s'] or measure(l['t'],fs,2)[-1]<=M:out.append(l);continue
         sp=[m.start() for m in re.finditer(' ',l['t'])];x=measure(l['t'],fs,2);sp=[p for p in sp if any(u[1]<=p for u in l['u']) and any(u[0]>p for u in l['u'])]
         if not sp:out.append(l);continue
         p=min(sp,key=lambda p:abs(x[p]-x[-1]/2));a=[u for u in l['u'] if u[1]<=p];b=[[u[0]-p-1,u[1]-p-1,u[2],u[3]] for u in l['u'] if u[0]>p]
-        out+=split([{**l,'t':l['t'][:p],'u':a,'b':a[-1][3]},{**l,'t':l['t'][p+1:],'u':b,'a':b[0][2]}],fs)
+        out+=split([{**l,'t':l['t'][:p],'u':a,'b':a[-1][3]},{**l,'t':l['t'][p+1:],'u':b,'a':b[0][2]}],fs,vw)
     return out
 def spread(t,a,b):
     """沒有對時資料的句子：平均分配"""
@@ -64,23 +67,23 @@ def plan(lines,o):
         x['on']=y['off']+.1
         if x['on']>x['s']-.6:y['off']=min(y['off'],max(y['e'],x['s']-.7));x['on']=y['off']+.1
     return L,D
-def place(w0,w1):
+def place(w0,w1,vw=1280):
     """上下兩句當一組放中間，下句比上句往右縮一點。回傳 (上句左邊, 下句左邊)"""
-    d=max(0,min(IND,MAXW-w1));x=(1280-max(w0,d+w1))/2;return x,x+d
+    d=max(0,min(IND*vw/1280,lim(vw)-w1));x=(1280-max(w0,d+w1))/2;return x,x+d
 def rgb(h):return tuple(int(h[i:i+2],16) for i in(1,3,5))
 class Band:
     """畫面下方那一條：每格算一張透明圖"""
-    def __init__(s,lines,o,H):
-        s.L,s.D=plan(lines,o);s.K=K=H/720;s.o=o;s.W=int(round(1280*K/2))*2;Y=[576+o['yy'],659+o['yy']];s.Y=Y
+    def __init__(s,lines,o,H,vw=1280):
+        s.vw=vw;s.M=lim(vw);s.L,s.D=plan(lines,o);s.K=K=H/720;s.o=o;s.W=int(round(1280*K/2))*2;Y=[576+o['yy'],659+o['yy']];s.Y=Y
         s.top=max(0,int((Y[0]-o['fs']*1.08-18)*K)//2*2);s.h=max(2,(min(H,int((Y[1]+o['fs']*.75+o['ow'])*K)+2)-s.top)//2*2);s.cache={};s.last=None
         r=12*K;q=int(r*2+8*K);im=Image.new('RGBA',(q*4,q*4));d=ImageDraw.Draw(im);c=q*2;d.ellipse([c-(r+1.5*K)*4,c-(r+1.5*K)*4,c+(r+1.5*K)*4,c+(r+1.5*K)*4],fill=(255,255,255,255));d.ellipse([c-(r-1.5*K)*4,c-(r-1.5*K)*4,c+(r-1.5*K)*4,c+(r-1.5*K)*4],fill=rgb(o['col'])+(255,));s.dot=np.array(im.resize((q,q),Image.LANCZOS))
     def left(s,i):
         """這一句的左邊位置（以 1280 為準）"""
-        j=i-s.L[i]['sl'];w=[min(MAXW,measure(s.L[k]['t'],s.o['fs']*s.K,2*s.K)[-1]/s.K) if k<len(s.L) and s.L[k]['sl']==n else 0 for n,k in((0,j),(1,j+1))]
-        return place(*w)[s.L[i]['sl']]
+        j=i-s.L[i]['sl'];w=[min(s.M,measure(s.L[k]['t'],s.o['fs']*s.K,2*s.K)[-1]/s.K) if k<len(s.L) and s.L[k]['sl']==n else 0 for n,k in((0,j),(1,j+1))]
+        return place(*w,s.vw)[s.L[i]['sl']]
     def art(s,i):
         if i in s.cache:return s.cache[i]
-        x=s.L[i];K=s.K;fs=s.o['fs'];w=measure(x['t'],fs*K,2*K)[-1];z=min(1,MAXW*K/w);px=fs*K*z;X=measure(x['t'],px,2*K*z);sw=max(1,round(s.o['ow']*K/2));m=sw+4
+        x=s.L[i];K=s.K;fs=s.o['fs'];w=measure(x['t'],fs*K,2*K)[-1];z=min(1,s.M*K/w);px=fs*K*z;X=measure(x['t'],px,2*K*z);sw=max(1,round(s.o['ow']*K/2));m=sw+4
         im=[]
         for fill,line in(((255,255,255),(0,0,0)),(rgb(s.o['col']),(255,255,255))):
             g=Image.new('RGBA',(int(X[-1])+2*m+4,s.h),line+(0,));d=ImageDraw.Draw(g);y=(s.Y[x['sl']]+fs*.34)*K-s.top
@@ -126,12 +129,12 @@ def card(name,singer,cred):
 def titleend(lines,o,n):
     """片頭顯示到幾秒：項目多就久一點，第一句歌詞出現前收掉"""
     L,_=plan(lines,o);t=min(10,5+.6*max(0,n-2));return round(max(3,min(t,L[0]['on']-.3)) if L else t,2)
-def title(rows,H,path):
+def title(rows,H,path,vw=1280):
     K=H/720;im=Image.new('RGBA',(int(round(1280*K/2))*2,H));d=ImageDraw.Draw(im)
     for i,(s,y,px) in enumerate(rows):
         fill,line,sw=((0,20,180),(255,255,255),4.5) if i==0 else ((255,255,255),(0,0,0),3.5*px/46+.5)
         if not s:continue
-        w=measure(s,px*K,0)[-1];z=min(1,1180*K/w);X=measure(s,px*K*z,0);x0=640*K-X[-1]/2
+        w=measure(s,px*K,0)[-1];z=min(1,1180*vw/1280*K/w);X=measure(s,px*K*z,0);x0=640*K-X[-1]/2
         for st in(True,False):
             for c,p in zip(s,X):d.text((x0+p,y*K),c,font=font(c,px*K*z),anchor='ls',fill=(line if st else fill)+(255,),stroke_width=max(1,round(sw*K)) if st else 0,stroke_fill=line+(255,))
     im.save(path)

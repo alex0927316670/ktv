@@ -118,6 +118,19 @@ def oldsub(src):
     r=subs.oldtext(a) if len(a)>=8 else None
     return None if r is None else r[0]
 
+def area(src,i):
+    """影片真正有畫面的寬度，以 1280 為全寬：扣掉 4:3 補上的黑邊和影片自己帶的左右黑邊"""
+    v=i['video'];full=min(1280.,720*v['w']*v.get('sar',1)/max(1,v['h']));d=max(4,i['dur'])
+    try:
+        p=subprocess.run([ffmpeg(),'-v','error','-skip_frame','nokey','-i',src,'-an','-vf',f'fps=1/{max(1,d/60):.3f},scale=320:180','-f','rawvideo','-pix_fmt','gray','-'],capture_output=True,stdin=subprocess.DEVNULL,**NOWIN).stdout
+        a=np.frombuffer(p,'u1');a=a[:a.size//57600*57600].reshape(-1,320)
+        if len(a)<180*8:return round(full)
+        on=np.nonzero(np.percentile(a,99.5,axis=0)>32)[0]
+        if not len(on):return round(full)
+        m=min(on[0],319-on[-1]) # 左右一樣寬的才算黑邊
+        if m<4 or m>110:m=0
+        return round(full*(320-2*m)/320)
+    except (OSError,ValueError):return round(full)
 def grab(args,o):
     """用 ffmpeg 做一個小檔（縮圖、試聽），做完才改名"""
     t=o+'.t';r=subprocess.run([ffmpeg(),'-y','-v','error']+args+[t],capture_output=True,stdin=subprocess.DEVNULL,**NOWIN)
@@ -150,12 +163,12 @@ def write(src,dst,i,karaoke,work,cb,stop,sub=None):
             import subs
             H=max(360,min(1080,v['h']));sar=v.get('sar',1);wide=v['w']*sar/max(1,v['h'])>16/9+.01
             if wide:H=max(360,min(1080,int(v['w']*sar*9/16)))
-            H=H//2*2;W=int(round(H*16/9/2))*2;band=subs.Band(sub['lines'],sub['o'],H);W=band.W
+            H=H//2*2;W=int(round(H*16/9/2))*2;vw=sub.get('vw') or area(src,i);band=subs.Band(sub['lines'],sub['o'],H,vw);W=band.W
             g=f"[0:v:0]scale={W}:{H}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2"
             z=subs.boxes(sub['lines'],sub['o'])
             if z:y=int(H*sub['o']['btp']/100);g+=f",drawbox=x=0:y={y}:w=iw:h={H-y}:color=black:t=fill:enable='"+'+'.join(f'between(t,{a:.2f},{b:.2f})' for a,b in z)+"'"
             g+='[a]';cur='a'
-            if sub['o']['tt']:tf=os.path.join(tmp,'t.png');tr=subs.card(sub['name'],sub['singer'],sub.get('cred'));subs.title(tr,H,tf);te=subs.titleend(sub['lines'],sub['o'],len(tr));cmd+=['-i',tf];g+=f";[{cur}][{n}:v]overlay=0:0:enable='lt(t,{te})'[b]";cur='b';n+=1
+            if sub['o']['tt']:tf=os.path.join(tmp,'t.png');tr=subs.card(sub['name'],sub['singer'],sub.get('cred'));subs.title(tr,H,tf,vw);te=subs.titleend(sub['lines'],sub['o'],len(tr));cmd+=['-i',tf];g+=f";[{cur}][{n}:v]overlay=0:0:enable='lt(t,{te})'[b]";cur='b';n+=1
             cmd+=['-f','rawvideo','-pix_fmt','rgba','-s',f'{band.W}x{band.h}','-r','30','-thread_queue_size','16','-i','pipe:0'];g+=f";[{cur}][{n}:v]overlay=0:{band.top}:eof_action=pass,format=yuv420p[v]"
             cmd+=['-filter_complex',g,'-map','[v]']
         else:cmd+=['-map','0:v:0']
