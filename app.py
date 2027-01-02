@@ -150,7 +150,7 @@ class App:
                     if not any(y.f==f and y.st!='ok' for y in s.rows):s.rows.append(x)
                     s.tubes=[y for y in s.tubes if y is not q]
                 s.say(f'「{x.name}」抓好了，請確認歌名、歌手和歌詞')
-            except U.Stop:pass
+            except U.Stop:q['st']='bad'
             except U.Err as e:q['st']='bad';q['txt']=str(e);log(f'YouTube {q["v"]} {e}')
             except Exception as e:log(traceback.format_exc());q['st']='bad';q['txt']='空間不夠' if getattr(e,'errno',0)==28 else '沒抓成：'+str(e)[:80]
     # ---- 製作 ----
@@ -537,7 +537,7 @@ def main():
         import webbrowser;webbrowser.open(url)
         while True:time.sleep(1)
     a.closing=a.cancel=True;t=time.time()
-    while a.busy and time.time()-t<8:time.sleep(.05)
+    while (a.busy or any(q['st']=='run' for q in a.tubes)) and time.time()-t<8:time.sleep(.05)
     os._exit(0)
 def shots(a,w):
     """自動測試：真的跑一輪再截圖"""
