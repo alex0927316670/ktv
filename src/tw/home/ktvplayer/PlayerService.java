@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 
 /** 播放器本體。做成服務＋最上層視窗：下載時原廠軟體在底下跑，畫面和播放都不中斷。 */
 public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.Host, Relay.Host, Lan.Host, Mine.Host {
-    static final String VER = "3.5", PREF = "ktv";
+    static final String VER = "3.6", PREF = "ktv";
     static final int BG = 0xff160d20, PINK = 0xffff3d8b, GOLD = 0xffffcf33, PANEL = 0xff2a1d38;
     final Handler ui = new Handler(Looper.getMainLooper());
     final Lib lib = new Lib();
@@ -59,6 +59,7 @@ public class PlayerService extends Service implements Deck.Out, Http.App, Fetch.
         OldCore.way = sp.getInt("tw2", 1); Deck.VER = VER; deck.load(sp.getString("deck", ""));
         lan = new Lan(this, Lan.mac()); lan.start();
         fetch = new Fetch(this);
+        share = new Share(new Share.Host() { public void log(String s) { PlayerService.this.log(s); } }, getFilesDir(), conf()); if (share.on()) share.start();
         mine = new Mine(this);
 if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.edit().remove("music").commit(); } // 只做一次：1.6、1.7 關掉的音量
         if (sp.contains("hush")) { am.setStreamVolume(3, sp.getInt("hush", 0), 0); sp.edit().remove("hush").commit(); } // 上次準備到一半就結束，音量先還原
@@ -71,7 +72,7 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
             for (int i = 0; i < 20 && lib.map.isEmpty(); i++) { lib.scan(); if (lib.map.isEmpty()) try { Thread.sleep(3000); } catch (InterruptedException e) { return; } }
             log("歌曲檔 " + lib.map.size() + " 首，" + lib.root + "，" + (System.currentTimeMillis() - t) + "ms");
             if (mine.dir == null) mine.open(getExternalFilesDirs(null));
-            if (!lib.root.isEmpty()) lib.borrow = new Borrow(lib.root); scanned = true;
+            if (!lib.root.isEmpty()) lib.borrow = new Borrow(lib.root); scanned = true; share.all(lib.map.keySet());
             ui.post(new Runnable() { public void run() { changed(); if (mp == null && deck.on) play(deck.now()); if (deck.on) hushVendor(); else giveBack(); } });
         } }.start();
         ((DisplayManager) getSystemService(DISPLAY_SERVICE)).registerDisplayListener(dl, ui);
@@ -510,7 +511,10 @@ if (sp.contains("music")) { am.setStreamVolume(3, sp.getInt("music", 0), 0); sp.
         if (z > 0 && t.lastModified() > System.currentTimeMillis() - 5000) return new long[]{-1, z};
         String p = lib.find(no); long d = p == null ? 0 : new File(p).length(); return new long[]{d > 0 ? d : -1, z};
     }
-    @Override public void ready(Deck.Song s) { deck.add(s); }
+    /* 共用清單：哪些歌在主機裡，送到網路上給所有手機看 */
+    Share share;
+    String conf() { try (DataInputStream in = new DataInputStream(getAssets().open("share.txt"))) { byte[] b = new byte[500]; int n = in.read(b); return n < 1 ? null : new String(b, 0, n, "UTF-8"); } catch (Exception e) { return null; } }
+    @Override public void ready(Deck.Song s) { deck.add(s); share.add(s.no); }
     @Override public void fail(Deck.Song s, String why) { log("下載失敗 " + s.no + " " + s.name + "：" + why); say(why + "　" + s.tv); deck.err = s.tv + "：" + why; deck.touch(); }
     @Override public long used(long add) {
         String d = new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date());
